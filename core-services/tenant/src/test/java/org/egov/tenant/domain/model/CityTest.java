@@ -49,7 +49,7 @@ public class CityTest {
     }
 
     @Test
-    public void test_should_return_true_when_required_fields_are_present() throws Exception {
+    public void test_should_return_true_when_required_fields_are_present() {
         City city = City.builder()
             .name("Bengaluru")
             .ulbGrade("municipality")
@@ -58,5 +58,45 @@ public class CityTest {
         assertThat(city.isValid()).isTrue();
         assertThat(city.isNameAbsent()).isFalse();
         assertThat(city.isULBGradeAbsent()).isFalse();
+    }
+
+    @Test
+    public void isValid_true_whenNameAndUlbGradePresent() {
+        City city = City.builder().name("Bengaluru").ulbGrade("Municipality").build();
+        assertThat(city.isValid()).isTrue();
+        assertThat(city.isNameAbsent()).isFalse();
+        assertThat(city.isULBGradeAbsent()).isFalse();
+    }
+
+    @Test
+    public void isNameAbsent_false_whenNameProvided() {
+        City city = City.builder().name("x").ulbGrade("g").build();
+        assertThat(city.isNameAbsent()).isFalse();
+    }
+
+    @Test
+    public void isULBGradeAbsent_false_whenGradeProvided() {
+        City city = City.builder().name("x").ulbGrade("g").build();
+        assertThat(city.isULBGradeAbsent()).isFalse();
+    }
+
+    @Test
+    public void isValid_false_whenNameEmptyString() {
+        City city = City.builder().name("").ulbGrade("Municipality").build();
+        assertThat(city.isNameAbsent()).isTrue();
+        assertThat(city.isValid()).isFalse();
+    }
+
+    @Test
+    public void isValid_false_whenUlbGradeEmptyString() {
+        City city = City.builder().name("Bengaluru").ulbGrade("").build();
+        assertThat(city.isULBGradeAbsent()).isTrue();
+        assertThat(city.isValid()).isFalse();
+    }
+
+    @Test
+    public void isValid_false_whenBothMissing() {
+        City city = City.builder().build();
+        assertThat(city.isValid()).isFalse();
     }
 }

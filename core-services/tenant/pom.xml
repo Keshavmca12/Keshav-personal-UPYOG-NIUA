@@ -165,18 +165,22 @@
                   <element>CLASS</element>
                   <excludes>
                     <exclude>org.egov.EgovTenantApplication</exclude>
+                    <exclude>org.egov.tenant.persistence.entity.TenantColumnNames</exclude>
+                    <exclude>org.egov.tenant.persistence.entity.CityColumnNames</exclude>
                     <exclude>org.egov.tenant.web.contract.*</exclude>
-                    <exclude>org.egov.tenant.persistence.entity.*</exclude>
-                    <exclude>org.egov.tenant.domain.model.*</exclude>
-                    <exclude>org.egov.tenant.domain.service.TenantService</exclude>
-                    <exclude>org.egov.tenant.persistence.repository.MdmsRepository</exclude>
-                    <exclude>org.egov.tenant.web.controller.TenantController</exclude>
+                    <exclude>org.egov.tenant.domain.model.TenantSearchCriteria</exclude>
+                    <exclude>org.egov.tenant.domain.model.City</exclude>
                   </excludes>
                   <limits>
                     <limit>
                       <counter>LINE</counter>
                       <value>COVEREDRATIO</value>
-                      <minimum>0.00</minimum>
+                      <minimum>0.85</minimum>
+                    </limit>
+                    <limit>
+                      <counter>BRANCH</counter>
+                      <value>COVEREDRATIO</value>
+                      <minimum>0.35</minimum>
                     </limit>
                   </limits>
                 </rule>
@@ -184,9 +188,19 @@
                   <element>BUNDLE</element>
                   <limits>
                     <limit>
+                      <counter>LINE</counter>
+                      <value>COVEREDRATIO</value>
+                      <minimum>0.91</minimum>
+                    </limit>
+                    <limit>
+                      <counter>BRANCH</counter>
+                      <value>COVEREDRATIO</value>
+                      <minimum>0.41</minimum>
+                    </limit>
+                    <limit>
                       <counter>COMPLEXITY</counter>
                       <value>COVEREDRATIO</value>
-                      <minimum>0.3</minimum>
+                      <minimum>0.63</minimum>
                     </limit>
                   </limits>
                 </rule>

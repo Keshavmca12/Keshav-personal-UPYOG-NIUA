@@ -3,13 +3,18 @@ package org.egov.tenant.domain.model;
 import lombok.*;
 import org.egov.tenant.domain.exception.InvalidTenantDetailsException;
 
+import java.io.Serializable;
+
 import static org.springframework.util.ObjectUtils.isEmpty;
 
 @Getter
 @Builder
+@NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode
-public class Tenant {
+public class Tenant implements Serializable {
+
+	private static final long serialVersionUID = 1L;
 
 	private Long id;
 	private String code;
@@ -46,7 +51,7 @@ public class Tenant {
 	public boolean isCodeAbsent() {
 		return isEmpty(code);
 	}
-	
+
 	public boolean isNameAbsent() {
 		return isEmpty(name);
 	}
@@ -77,20 +82,11 @@ public class Tenant {
 	}
 
 	public boolean isContactNumberInvalidLength() {
-
-		if (contactNumber != null && contactNumber.length() > 16)
-			return true;
-
-		return false;
-
+		return contactNumber != null && contactNumber.length() > 16;
 	}
-	
-	public boolean isHelpLineNumberInvalidLength(){
-		
-		if (helpLineNumber != null && helpLineNumber.length() > 16)
-			return true;
 
-		return false;
+	public boolean isHelpLineNumberInvalidLength() {
+		return helpLineNumber != null && helpLineNumber.length() > 16;
 	}
-	
+
 }

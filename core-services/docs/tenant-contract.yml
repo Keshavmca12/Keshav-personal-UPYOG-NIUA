@@ -1,0 +1,183 @@
+openapi: 3.0.1
+info:
+  title: Tenant service API
+  description: APIs to search, create, and update tenant master records.
+  version: 1.0.0
+servers:
+  - url: /tenant
+tags:
+  - name: tenant service
+paths:
+  /v1/tenant/_search:
+    post:
+      tags:
+        - tenant service
+      summary: Search tenants by optional tenant codes.
+      operationId: searchTenants
+      parameters:
+        - name: code
+          in: query
+          required: false
+          schema:
+            type: array
+            items:
+              type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SearchTenantRequest'
+      responses:
+        '200':
+          description: Tenant search response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchTenantResponse'
+        '400':
+          description: Bad request
+  /v1/tenant/_create:
+    post:
+      tags:
+        - tenant service
+      summary: Create a tenant and associated city details.
+      operationId: createTenant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTenantRequest'
+      responses:
+        '200':
+          description: Tenant created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateTenantResponse'
+        '400':
+          description: Validation or duplicate tenant code error
+  /v1/tenant/_update:
+    post:
+      tags:
+        - tenant service
+      summary: Update an existing tenant and city details.
+      operationId: updateTenant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TenantRequest'
+      responses:
+        '200':
+          description: Tenant updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantResponse'
+        '400':
+          description: Validation or invalid tenant code error
+components:
+  schemas:
+    SearchTenantRequest:
+      type: object
+      properties:
+        RequestInfo:
+          $ref: 'common-contract.yml#/components/schemas/RequestInfo'
+    SearchTenantResponse:
+      type: object
+      properties:
+        ResponseInfo:
+          $ref: 'common-contract.yml#/components/schemas/ResponseInfo'
+        tenants:
+          type: array
+          items:
+            $ref: '#/components/schemas/Tenant'
+    CreateTenantRequest:
+      type: object
+      properties:
+        RequestInfo:
+          $ref: 'common-contract.yml#/components/schemas/RequestInfo'
+        tenant:
+          $ref: '#/components/schemas/Tenant'
+    CreateTenantResponse:
+      type: object
+      properties:
+        ResponseInfo:
+          $ref: 'common-contract.yml#/components/schemas/ResponseInfo'
+        tenant:
+          $ref: '#/components/schemas/Tenant'
+    TenantRequest:
+      type: object
+      properties:
+        RequestInfo:
+          $ref: 'common-contract.yml#/components/schemas/RequestInfo'
+        tenant:
+          $ref: '#/components/schemas/Tenant'
+    TenantResponse:
+      type: object
+      properties:
+        ResponseInfo:
+          $ref: 'common-contract.yml#/components/schemas/ResponseInfo'
+        tenant:
+          $ref: '#/components/schemas/Tenant'
+    Tenant:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        logoId:
+          type: string
+        imageId:
+          type: string
+        domainUrl:
+          type: string
+        type:
+          type: string
+        twitterUrl:
+          type: string
+        facebookUrl:
+          type: string
+        emailId:
+          type: string
+        address:
+          type: string
+        contactNumber:
+          type: string
+        helpLineNumber:
+          type: string
+        city:
+          $ref: '#/components/schemas/City'
+    City:
+      type: object
+      properties:
+        name:
+          type: string
+        localName:
+          type: string
+        districtCode:
+          type: string
+        districtName:
+          type: string
+        regionName:
+          type: string
+        ulbGrade:
+          type: string
+        longitude:
+          type: number
+          format: double
+        latitude:
+          type: number
+          format: double
+        shapeFileLocation:
+          type: string
+        captcha:
+          type: string
+        code:
+          type: string

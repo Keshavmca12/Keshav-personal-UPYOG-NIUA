@@ -27,7 +27,7 @@ public class Tenant {
     private String contactNumber;
     private String helpLineNumber;
 
-    public Tenant(org.egov.tenant.domain.model.Tenant tenant, City city) {
+    public Tenant(org.egov.tenant.domain.model.Tenant tenant, City tenantCity) {
         this.code = tenant.getCode();
         this.name = tenant.getName();
         this.description = tenant.getDescription();
@@ -42,7 +42,7 @@ public class Tenant {
         this.helpLineNumber = tenant.getHelpLineNumber();
         this.emailId = tenant.getEmailId();
        
-        this.city = city;
+        this.city = tenantCity;
     }
 
     @JsonIgnore

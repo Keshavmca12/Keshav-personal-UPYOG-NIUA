@@ -117,7 +117,7 @@ public class TenantTest {
 
     @Test(expected = InvalidTenantDetailsException.class)
     public void test_should_throw_exception_when_code_is_more_than_256_characters() {
-        String code = RandomStringUtils.random(257);
+        String code = RandomStringUtils.randomAlphabetic(257);
 
         Tenant tenant = Tenant.builder()
             .code(code)

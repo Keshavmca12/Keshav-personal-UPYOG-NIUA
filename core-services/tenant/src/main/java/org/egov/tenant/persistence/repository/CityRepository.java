@@ -1,6 +1,7 @@
 package org.egov.tenant.persistence.repository;
 
 import org.egov.tenant.domain.model.City;
+import org.egov.tenant.persistence.entity.CityColumnNames;
 import org.egov.tenant.persistence.rowmapper.CityRowMapper;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -8,81 +9,77 @@ import org.springframework.stereotype.Repository;
 import java.util.HashMap;
 import java.util.Map;
 
-import static org.egov.tenant.persistence.entity.City.*;
-
 @Repository
 public class CityRepository {
 
-    private NamedParameterJdbcTemplate namedParameterJdbcTemplate;
-    private final String INSERT_QUERY = "INSERT INTO city(id, name, localname, districtcode, districtname, regionname, longitude, latitude, tenantcode, ulbgrade, createdby, createddate, lastmodifiedby, lastmodifieddate,shapefilelocation,captcha,code) " +
+    private static final String insertQuery = "INSERT INTO city(id, name, localname, districtcode, districtname, regionname, longitude, latitude, tenantcode, ulbgrade, createdby, createddate, lastmodifiedby, lastmodifieddate,shapefilelocation,captcha,code) " +
         "VALUES (nextval('seq_city'), :name, :localname, :districtcode, :districtname, :regionname, :longitude, :latitude, :tenantcode, :ulbgrade, :createdby, :createddate, :lastmodifiedby, :lastmodifieddate,:shapefilelocation, :captcha, :code)";
-    
-    private final String UPDATE_QUERY = "update city set  name =:name, localname = :localname, districtcode = :districtcode, districtname = :districtname, regionname = :regionname, longitude = :longitude, latitude =:latitude, ulbgrade = :ulbgrade, "
-    		+" lastmodifiedby =:lastmodifiedby, lastmodifieddate =:lastmodifieddate, shapefilelocation=:shapefilelocation, captcha = :captcha, code = :code" 
-            +" where tenantcode = :tenantcode ";
-    
-        
-    
-    
-    private final String SELECT_QUERY = "SELECT * FROM city WHERE tenantcode = :tenantcode";
+
+    private static final String updateQuery = "update city set  name =:name, localname = :localname, districtcode = :districtcode, districtname = :districtname, regionname = :regionname, longitude = :longitude, latitude =:latitude, ulbgrade = :ulbgrade, "
+    		+ " lastmodifiedby =:lastmodifiedby, lastmodifieddate =:lastmodifieddate, shapefilelocation=:shapefilelocation, captcha = :captcha, code = :code"
+            + " where tenantcode = :tenantcode ";
+
+    private static final String selectQuery = "SELECT * FROM city WHERE tenantcode = :tenantcode";
+
+    private final NamedParameterJdbcTemplate namedParameterJdbcTemplate;
 
     public CityRepository(NamedParameterJdbcTemplate namedParameterJdbcTemplate) {
         this.namedParameterJdbcTemplate = namedParameterJdbcTemplate;
     }
 
     public City save(City city, String tenantCode) {
-        Map<String, Object> parametersMap = new HashMap<String, Object>() {{
-            put(NAME, city.getName());
-            put(LOCAL_NAME, city.getLocalName());
-            put(DISTRICT_CODE, city.getDistrictCode());
-            put(DISTRICT_NAME, city.getDistrictName());
-            put(REGION_NAME, city.getRegionName());
-            put(LONGITUDE, city.getLongitude());
-            put(LATITUDE, city.getLatitude());
-            put(ULB_GRADE, city.getUlbGrade());
-            put(TENANT_CODE, tenantCode);
-            put(CREATED_BY, city.getCreatedBy());
-            put(CREATED_DATE, city.getCreatedDate());
-            put(LAST_MODIFIED_BY, city.getLastModifiedBy());
-            put(LAST_MODIFIED_DATE, city.getLastModifiedDate());
-            put(SHAPEFILE_LOCATION,city.getShapeFileLocation());
-            put(CAPTCHA, city.getCaptcha());
-            put(CODE, city.getCode());
-        }};
-
-        namedParameterJdbcTemplate.update(INSERT_QUERY, parametersMap);
-
+        namedParameterJdbcTemplate.update(insertQuery, cityMutationParameters(city, tenantCode));
         return city;
     }
-    
+
     public City update(City city, String tenantCode) {
-        Map<String, Object> parametersMap = new HashMap<String, Object>() {{
-            put(NAME, city.getName());
-            put(LOCAL_NAME, city.getLocalName());
-            put(DISTRICT_CODE, city.getDistrictCode());
-            put(DISTRICT_NAME, city.getDistrictName());
-            put(REGION_NAME, city.getRegionName());
-            put(LONGITUDE, city.getLongitude());
-            put(LATITUDE, city.getLatitude());
-            put(ULB_GRADE, city.getUlbGrade());
-            put(LAST_MODIFIED_BY, city.getLastModifiedBy());
-            put(LAST_MODIFIED_DATE, city.getLastModifiedDate());
-            put(SHAPEFILE_LOCATION,city.getShapeFileLocation());
-            put(CAPTCHA, city.getCaptcha());
-            put(CODE, city.getCode());
-            put(TENANT_CODE, tenantCode);
-            
-        }};
-
-        namedParameterJdbcTemplate.update(UPDATE_QUERY, parametersMap);
-
+        namedParameterJdbcTemplate.update(updateQuery, cityUpdateParameters(city, tenantCode));
         return city;
     }
 
     public City find(String tenantCode) {
-        Map<String, Object> parameterMap = new HashMap<String, Object>() {{
-            put(TENANT_CODE, tenantCode);
-        }};
-        return namedParameterJdbcTemplate.query(SELECT_QUERY, parameterMap, new CityRowMapper()).get(0).toDomain();
+        Map<String, Object> parameterMap = new HashMap<>();
+        parameterMap.put(CityColumnNames.tenantCode, tenantCode);
+        return namedParameterJdbcTemplate.query(selectQuery, parameterMap, new CityRowMapper()).get(0).toDomain();
+    }
+
+    private static Map<String, Object> cityMutationParameters(City city, String tenantCode) {
+        Map<String, Object> parametersMap = new HashMap<>();
+        parametersMap.put(CityColumnNames.name, city.getName());
+        parametersMap.put(CityColumnNames.localName, city.getLocalName());
+        parametersMap.put(CityColumnNames.districtCode, city.getDistrictCode());
+        parametersMap.put(CityColumnNames.districtName, city.getDistrictName());
+        parametersMap.put(CityColumnNames.regionName, city.getRegionName());
+        parametersMap.put(CityColumnNames.longitude, city.getLongitude());
+        parametersMap.put(CityColumnNames.latitude, city.getLatitude());
+        parametersMap.put(CityColumnNames.ulbGrade, city.getUlbGrade());
+        parametersMap.put(CityColumnNames.tenantCode, tenantCode);
+        parametersMap.put(CityColumnNames.createdBy, city.getCreatedBy());
+        parametersMap.put(CityColumnNames.createdDate, city.getCreatedDate());
+        parametersMap.put(CityColumnNames.lastModifiedBy, city.getLastModifiedBy());
+        parametersMap.put(CityColumnNames.lastModifiedDate, city.getLastModifiedDate());
+        parametersMap.put(CityColumnNames.shapeFileLocation, city.getShapeFileLocation());
+        parametersMap.put(CityColumnNames.captcha, city.getCaptcha());
+        parametersMap.put(CityColumnNames.code, city.getCode());
+        return parametersMap;
+    }
+
+    private static Map<String, Object> cityUpdateParameters(City city, String tenantCode) {
+        Map<String, Object> parametersMap = new HashMap<>();
+        parametersMap.put(CityColumnNames.name, city.getName());
+        parametersMap.put(CityColumnNames.localName, city.getLocalName());
+        parametersMap.put(CityColumnNames.districtCode, city.getDistrictCode());
+        parametersMap.put(CityColumnNames.districtName, city.getDistrictName());
+        parametersMap.put(CityColumnNames.regionName, city.getRegionName());
+        parametersMap.put(CityColumnNames.longitude, city.getLongitude());
+        parametersMap.put(CityColumnNames.latitude, city.getLatitude());
+        parametersMap.put(CityColumnNames.ulbGrade, city.getUlbGrade());
+        parametersMap.put(CityColumnNames.lastModifiedBy, city.getLastModifiedBy());
+        parametersMap.put(CityColumnNames.lastModifiedDate, city.getLastModifiedDate());
+        parametersMap.put(CityColumnNames.shapeFileLocation, city.getShapeFileLocation());
+        parametersMap.put(CityColumnNames.captcha, city.getCaptcha());
+        parametersMap.put(CityColumnNames.code, city.getCode());
+        parametersMap.put(CityColumnNames.tenantCode, tenantCode);
+        return parametersMap;
     }
 }

@@ -16,8 +16,8 @@ import org.egov.tenant.web.contract.Tenant;
 import org.egov.tenant.web.contract.TenantRequest;
 import org.egov.tenant.web.contract.TenantResponse;
 import org.egov.tenant.web.contract.factory.ResponseInfoFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.util.CollectionUtils;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -28,22 +28,20 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/v1/tenant")
 public class TenantController {
 
-	private TenantService tenantService;
+	private final TenantService tenantService;
+	private final ResponseInfoFactory responseInfoFactory;
 
-	@Autowired
-	private ResponseInfoFactory responseInfoFactory;
-
-	@Autowired
-	public TenantController(TenantService tenantService) {
+	public TenantController(TenantService tenantService, ResponseInfoFactory responseInfoFactory) {
 		this.tenantService = tenantService;
+		this.responseInfoFactory = responseInfoFactory;
 	}
 
 	@PostMapping(value = "_search")
 	public SearchTenantResponse search(@RequestParam(value = "code", required = false) List<String> code,
 			@RequestBody SearchTenantRequest searchTenantRequest) {
-		List<org.egov.tenant.domain.model.Tenant> tenantModel = tenantService.getTenants(code,searchTenantRequest.getRequestInfo());
-		List<Tenant> tenants = new ArrayList<Tenant>();
-		if(tenantModel.size()>0){
+		List<org.egov.tenant.domain.model.Tenant> tenantModel = tenantService.getTenants(code, searchTenantRequest.getRequestInfo());
+		List<Tenant> tenants = new ArrayList<>();
+		if (!CollectionUtils.isEmpty(tenantModel)) {
 			tenants = tenantModel.stream().map(tenant -> new Tenant(tenant, new City(tenant.getCity()))).collect(Collectors.toList());
 		}
 		return new SearchTenantResponse(getResponseInfo(searchTenantRequest.getRequestInfo()), tenants);

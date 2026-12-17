@@ -10,27 +10,45 @@ import java.util.Date;
 @Builder
 public class Tenant {
 
-    public static String ID = "id",
-        CODE = "code",
-        NAME = "name",
-        DESCRIPTION = "description",
-        LOGO_ID = "logoid",
-        IMAGE_ID = "imageid",
-        DOMAIN_URL = "domainurl",
-        TYPE = "type",
-        CREATED_BY = "createdby",
-        CREATED_DATE = "createddate",
-        LAST_MODIFIED_BY = "lastmodifiedby",
-        LAST_MODIFIED_DATE = "lastmodifieddate",
-        TWITTER_URL = "twitterurl",
-       	FACEBOOK_URL = "facebookurl",
-        EMAILID = "emailid",
-       	ADDRESS = "address",
-        CONTACTNUMBER = "contactnumber",
-        HELPLINENUMBER="helplinenumber";
-
-       
-        
+    /**
+     * @deprecated use {@link TenantColumnNames} for JDBC column keys
+     */
+    @Deprecated
+    public static final String ID = TenantColumnNames.id;
+    @Deprecated
+    public static final String CODE = TenantColumnNames.code;
+    @Deprecated
+    public static final String NAME = TenantColumnNames.name;
+    @Deprecated
+    public static final String DESCRIPTION = TenantColumnNames.description;
+    @Deprecated
+    public static final String LOGO_ID = TenantColumnNames.logoId;
+    @Deprecated
+    public static final String IMAGE_ID = TenantColumnNames.imageId;
+    @Deprecated
+    public static final String DOMAIN_URL = TenantColumnNames.domainUrl;
+    @Deprecated
+    public static final String TYPE = TenantColumnNames.type;
+    @Deprecated
+    public static final String CREATED_BY = TenantColumnNames.createdBy;
+    @Deprecated
+    public static final String CREATED_DATE = TenantColumnNames.createdDate;
+    @Deprecated
+    public static final String LAST_MODIFIED_BY = TenantColumnNames.lastModifiedBy;
+    @Deprecated
+    public static final String LAST_MODIFIED_DATE = TenantColumnNames.lastModifiedDate;
+    @Deprecated
+    public static final String TWITTER_URL = TenantColumnNames.twitterUrl;
+    @Deprecated
+    public static final String FACEBOOK_URL = TenantColumnNames.facebookUrl;
+    @Deprecated
+    public static final String EMAILID = TenantColumnNames.emailId;
+    @Deprecated
+    public static final String ADDRESS = TenantColumnNames.address;
+    @Deprecated
+    public static final String CONTACTNUMBER = TenantColumnNames.contactNumber;
+    @Deprecated
+    public static final String HELPLINENUMBER = TenantColumnNames.helplineNumber;
 
     private Long id;
     private String code;
@@ -50,8 +68,6 @@ public class Tenant {
     private String address;
     private String contactNumber;
     private String helplineNumber;
-
-
 
     public org.egov.tenant.domain.model.Tenant toDomain() {
         return org.egov.tenant.domain.model.Tenant.builder()
