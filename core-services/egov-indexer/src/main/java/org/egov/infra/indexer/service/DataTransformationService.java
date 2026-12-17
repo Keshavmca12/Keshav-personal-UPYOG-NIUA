@@ -8,6 +8,7 @@ import java.util.regex.Pattern;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jayway.jsonpath.DocumentContext;
 import com.jayway.jsonpath.JsonPath;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.egov.infra.indexer.util.IndexerConstants;
@@ -29,13 +30,14 @@ import java.util.Map;
 
 @Service
 @Slf4j
+@RequiredArgsConstructor
 public class DataTransformationService {
 
-    @Autowired
-    private RestTemplate restTemplate;
+    
+    private final RestTemplate restTemplate;
 
-    @Autowired
-    private IndexerUtils indexerUtils;
+    
+    private final IndexerUtils indexerUtils;
 
     @Value("${egov.core.reindex.topic.name}")
     private String reindexTopic;

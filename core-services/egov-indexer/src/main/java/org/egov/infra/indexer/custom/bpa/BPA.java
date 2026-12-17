@@ -3,7 +3,7 @@ package org.egov.infra.indexer.custom.bpa;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import lombok.*;
-import org.egov.infra.indexer.custom.bpa.landInfo.LandInfo;
+import org.egov.infra.indexer.custom.bpa.landinfo.LandInfo;
 import org.springframework.validation.annotation.Validated;
 
 import jakarta.validation.Valid;

@@ -21,14 +21,16 @@ import org.springframework.web.client.RestTemplate;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jayway.jsonpath.JsonPath;
 
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 @Component
 @Slf4j
+@RequiredArgsConstructor
 public class PGRCustomDecorator {
 	
-	@Autowired
-	private IndexerUtils indexerUtils;
+	
+	private final IndexerUtils indexerUtils;
 	
 	@Value("${egov.mdms.host}")
 	private String mdmsHost;
@@ -36,8 +38,8 @@ public class PGRCustomDecorator {
 	@Value("${egov.mdms.search.endpoint}")
 	private String mdmsEndpoint;
 	
-	@Autowired
-	private RestTemplate restTemplate;
+	
+	private final RestTemplate restTemplate;
 
 	@Value("${egov.statelevel.tenantId}")
 	private  String stateLevelTenantId ;

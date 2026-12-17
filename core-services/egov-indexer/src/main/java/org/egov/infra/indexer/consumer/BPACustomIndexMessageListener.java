@@ -1,6 +1,7 @@
 package org.egov.infra.indexer.consumer;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.egov.infra.indexer.custom.bpa.BPACustomDecorator;
@@ -18,19 +19,20 @@ import org.springframework.stereotype.Service;
 
 @Service
 @Slf4j
+@RequiredArgsConstructor
 public class BPACustomIndexMessageListener implements MessageListener<String, String> {
 
-    @Autowired
-    private IndexerService indexerService;
+    
+    private final IndexerService indexerService;
 
-    @Autowired
-    private IndexerUtils indexerUtils;
+    
+    private final IndexerUtils indexerUtils;
 
-    @Autowired
-    private BPACustomDecorator bpaCustomDecorator;
+    
+    private final BPACustomDecorator bpaCustomDecorator;
 
-    @Autowired
-    private IndexerProducer  indexerProducer;
+    
+    private final IndexerProducer  indexerProducer;
 
     @Override
     /**

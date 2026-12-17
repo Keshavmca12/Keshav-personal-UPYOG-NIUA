@@ -6,14 +6,16 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.kafka.listener.MessageListener;
 import org.springframework.stereotype.Service;
 
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 @Service
 @Slf4j
+@RequiredArgsConstructor
 public class CoreIndexMessageListener implements MessageListener<String, String> {
 
-	@Autowired
-	private IndexerService indexerService;
+	
+	private final IndexerService indexerService;
 
 	@Override
 	/**

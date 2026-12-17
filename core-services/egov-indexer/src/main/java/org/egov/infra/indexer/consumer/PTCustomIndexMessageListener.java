@@ -12,20 +12,22 @@ import org.springframework.stereotype.Service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 @Service
 @Slf4j
+@RequiredArgsConstructor
 public class PTCustomIndexMessageListener implements MessageListener<String, String> {
 
-	@Autowired
-	private IndexerService indexerService;
+	
+	private final IndexerService indexerService;
 
-	@Autowired
-	private IndexerUtils indexerUtils;
+	
+	private final IndexerUtils indexerUtils;
 
-	@Autowired
-	private PTCustomDecorator ptCustomDecorator;
+	
+	private final PTCustomDecorator ptCustomDecorator;
 
 	@Value("${egov.indexer.pt.update.topic.name}")
 	private String ptUpdateTopic;

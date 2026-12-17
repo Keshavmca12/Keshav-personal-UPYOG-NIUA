@@ -20,24 +20,24 @@ public class LegacyIndexRequest {
 	
 	@NotNull
 	@JsonProperty("RequestInfo")
-	public RequestInfo requestInfo;
+	private RequestInfo requestInfo;
 	
 	@NotNull
 	@JsonProperty("apiDetails")
-	public APIDetails apiDetails;
+	private APIDetails apiDetails;
 	
 	@NotNull
 	@JsonProperty("legacyIndexTopic")
-	public String legacyIndexTopic;
+	private String legacyIndexTopic;
 	
 	@NotNull
 	@JsonProperty("tenantId")
-	public String tenantId;
+	private String tenantId;
 	
-	public String jobId;
+	private String jobId;
 	
-	public Long startTime;
+	private Long startTime;
 	
-	public Integer totalRecords;
+	private Integer totalRecords;
 
 }

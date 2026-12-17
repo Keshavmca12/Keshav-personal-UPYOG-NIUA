@@ -2,6 +2,7 @@ package org.egov.infra.indexer.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jayway.jsonpath.JsonPath;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.egov.IndexerApplicationRunnerImpl;
 import org.egov.infra.indexer.custom.pgr.PGRCustomDecorator;
@@ -33,22 +34,23 @@ import java.util.concurrent.TimeUnit;
 
 @Service
 @Slf4j
+@RequiredArgsConstructor
 public class LegacyIndexService {
 
-    @Autowired
-    private IndexerApplicationRunnerImpl runner;
+    
+    private final IndexerApplicationRunnerImpl runner;
 
-    @Autowired
-    private RestTemplate restTemplate;
+    
+    private final RestTemplate restTemplate;
 
-    @Autowired
-    private IndexerUtils indexerUtils;
+    
+    private final IndexerUtils indexerUtils;
 
-    @Autowired
-    private ResponseInfoFactory factory;
+    
+    private final ResponseInfoFactory factory;
 
-    @Autowired
-    private IndexerProducer indexerProducer;
+    
+    private final IndexerProducer indexerProducer;
 
     @Value("${egov.core.reindex.topic.name}")
     private String reindexTopic;
@@ -80,11 +82,11 @@ public class LegacyIndexService {
     @Value("${egov.infra.indexer.host}")
     private String esHostUrl;
 
-    @Autowired
-    private PGRCustomDecorator pgrCustomDecorator;
+    
+    private final PGRCustomDecorator pgrCustomDecorator;
 
-    @Autowired
-    private PTCustomDecorator ptCustomDecorator;
+    
+    private final PTCustomDecorator ptCustomDecorator;
 
     @Value("${egov.core.no.of.index.threads}")
     private Integer noOfIndexThreads;
@@ -223,7 +225,7 @@ public class LegacyIndexService {
                                 } else {
                                     if (count > size) {
                                         count = (count - size) + presentCount;
-                                    }else if(count == size) {
+                                    } else if (Objects.equals(count, size)) {
                                         count = presentCount;
                                     }
                                     log.info("Size Count FINAL: " + count);

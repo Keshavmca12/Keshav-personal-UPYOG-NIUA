@@ -1,5 +1,8 @@
 package org.egov.infra.indexer.controller;
 
+import lombok.RequiredArgsConstructor;
+
+
 import jakarta.validation.Valid;
 
 import org.egov.infra.indexer.producer.IndexerProducer;
@@ -24,22 +27,23 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/index-operations")
+@RequiredArgsConstructor
 public class IndexerController {
 
 	public static final Logger logger = LoggerFactory.getLogger(IndexerController.class);
 	
-	@Autowired
-	private IndexerProducer indexerProducer;
 	
-	@Autowired
-	private ReindexService reindexService;
+	private final IndexerProducer indexerProducer;
 	
-	@Autowired
-	private LegacyIndexService legacyIndexService;
+	
+	private final ReindexService reindexService;
+	
+	
+	private final LegacyIndexService legacyIndexService;
 
 	
-	@Autowired
-	private Validator validator;
+	
+	private final Validator validator;
 
 	
 	@PostMapping("/{key}/_index")

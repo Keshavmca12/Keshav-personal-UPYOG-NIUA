@@ -16,21 +16,21 @@ import lombok.NoArgsConstructor;
 public class Address {
 
 	@JsonProperty("uuid")
-	public String uuid;
+	private String uuid;
 
 	@JsonProperty("houseNoAndStreetName")
-	public String houseNoAndStreetName;
+	private String houseNoAndStreetName;
 
 	@NotNull
 	@JsonProperty("mohalla")
-	public String mohalla;
+	private String mohalla;
 	
 	@JsonProperty("locality")
-	public String locality;
+	private String locality;
 
 	@NotNull
 	@JsonProperty("city")
-	public String city;
+	private String city;
 
 	@JsonProperty("latitude")
 	private Double latitude;
@@ -39,12 +39,12 @@ public class Address {
 	private Double longitude;
 
 	@JsonProperty("landmark")
-	public String landmark;
+	private String landmark;
 	
 	@JsonProperty("tenantId")
-	public String tenantId;
+	private String tenantId;
 	
 	@JsonProperty("auditDetails")
-	public AuditDetails auditDetails;
+	private AuditDetails auditDetails;
 
 }

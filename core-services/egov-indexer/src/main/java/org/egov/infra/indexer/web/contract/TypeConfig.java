@@ -18,8 +18,8 @@ import lombok.ToString;
 public class TypeConfig {
 
 	@JsonProperty("dayWiseIndex")
-	public Boolean dayWiseIndex;
+	private Boolean dayWiseIndex;
 	
 	@JsonProperty("timeField")
-	public String timeField;
+	private String timeField;
 }

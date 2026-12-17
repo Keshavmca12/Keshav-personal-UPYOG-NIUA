@@ -2,6 +2,7 @@ package org.egov.infra.indexer.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jayway.jsonpath.JsonPath;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.egov.IndexerApplicationRunnerImpl;
 import org.egov.infra.indexer.bulkindexer.BulkIndexer;
@@ -28,22 +29,23 @@ import java.util.concurrent.TimeUnit;
 
 @Service
 @Slf4j
+@RequiredArgsConstructor
 public class ReindexService {
 
-	@Autowired
-	private BulkIndexer bulkIndexer;
+	
+	private final BulkIndexer bulkIndexer;
 
-	@Autowired
-	private IndexerApplicationRunnerImpl runner;
+	
+	private final IndexerApplicationRunnerImpl runner;
 
-	@Autowired
-	private IndexerUtils indexerUtils;
+	
+	private final IndexerUtils indexerUtils;
 
-	@Autowired
-	private ResponseInfoFactory factory;
+	
+	private final ResponseInfoFactory factory;
 
-	@Autowired
-	private IndexerProducer indexerProducer;
+	
+	private final IndexerProducer indexerProducer;
 
 	@Value("${egov.core.reindex.topic.name}")
 	private String reindexTopic;

@@ -13,7 +13,6 @@ import org.egov.infra.indexer.consumer.CoreIndexMessageListener;
 import org.egov.infra.indexer.web.contract.Mapping;
 import org.egov.infra.indexer.web.contract.Mapping.ConfigKeyEnum;
 import org.egov.tracer.KafkaConsumerErrorHandler;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -29,6 +28,7 @@ import org.springframework.kafka.listener.ConcurrentMessageListenerContainer;
 import org.springframework.kafka.listener.ContainerProperties;
 import org.springframework.kafka.listener.KafkaMessageListenerContainer;
 
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 
@@ -38,9 +38,10 @@ import lombok.extern.slf4j.Slf4j;
 @PropertySource("classpath:application.properties")
 @Order(2)
 @Slf4j
+@RequiredArgsConstructor
 public class CoreIndexConsumerConfig implements ApplicationRunner {
 
-	public static KafkaMessageListenerContainer<String, String> kafkContainer;
+	private KafkaMessageListenerContainer<String, String> kafkaListenerContainer;
 	
 	@Value("${spring.kafka.bootstrap.servers}")
     private String brokerAddress;
@@ -78,19 +79,18 @@ public class CoreIndexConsumerConfig implements ApplicationRunner {
 	@Value("${egov.indexer.bpa.update.workflow.topic.name}")
 	private String bpaUpdateWorkflowTopic;
 	
-//    @Autowired
 //    private StoppingErrorHandler stoppingErrorHandler;
 
-	@Autowired
-	private KafkaConsumerErrorHandler kafkaConsumerErrorHandler;
+	
+	private final KafkaConsumerErrorHandler kafkaConsumerErrorHandler;
     
-    @Autowired
-    private CoreIndexMessageListener indexerMessageListener;
     
-	@Autowired
-	private IndexerApplicationRunnerImpl runner;
+    private final CoreIndexMessageListener indexerMessageListener;
     
-    public String[] topics = {};
+	
+	private final IndexerApplicationRunnerImpl runner;
+    
+    private String[] listenerTopics = {};
     
      
     @Override
@@ -116,11 +116,11 @@ public class CoreIndexConsumerConfig implements ApplicationRunner {
     		if(Arrays.asList(excludeArray).contains(topic)) continue;
     		topicsArray[i] = topic; i++;
     	}
-    	this.topics = topicsArray;  
+    	this.listenerTopics = topicsArray;  
     	
     	log.info("Core: Topics intialized..");
     	
-    	return Arrays.toString(topics);
+    	return Arrays.toString(topicsArray);
     }
     
     
@@ -156,9 +156,7 @@ public class CoreIndexConsumerConfig implements ApplicationRunner {
      
     public KafkaMessageListenerContainer<String, String> container() throws Exception { 
     	 setTopics();
-    	 ContainerProperties properties = new ContainerProperties(this.topics); // set more properties
-//    	 properties.setPauseEnabled(true);
-//    	 properties.setPauseAfter(0);
+    	 ContainerProperties properties = new ContainerProperties(listenerTopics); // set more properties
     	 properties.setMessageListener(indexerMessageListener);
     	 
          log.info("Custom KafkaListenerContainer built...");
@@ -170,12 +168,12 @@ public class CoreIndexConsumerConfig implements ApplicationRunner {
     	KafkaMessageListenerContainer<String, String> container = null;
     	try {
 			    container = container();
-			    kafkContainer = container;
+			    kafkaListenerContainer = container;
 		} catch (Exception e) {
 			log.error("Container couldn't be started: ",e);
 			return false;
 		}
-    	kafkContainer.start();
+    	kafkaListenerContainer.start();
     	log.info("Custom KakfaListenerContainer STARTED...");    	
     	return true;
     	
@@ -183,7 +181,7 @@ public class CoreIndexConsumerConfig implements ApplicationRunner {
     
     public boolean pauseContainer(){
     	try {
-        	kafkContainer.stop();
+        	kafkaListenerContainer.stop();
 		} catch (Exception e) {
 			log.error("Container couldn't be started: ",e);
 			return false;

@@ -12,21 +12,23 @@ import org.springframework.stereotype.Service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 @Service
 @Slf4j
+@RequiredArgsConstructor
 public class LegacyIndexMessageListener implements MessageListener<String, String> {
 
 
-	@Autowired
-	private IndexerUtils indexerUtils;
 	
-	@Autowired
-	private LegacyIndexService legacyIndexService;
+	private final IndexerUtils indexerUtils;
 	
-	@Autowired
-	private IndexerService indexerService;
+	
+	private final LegacyIndexService legacyIndexService;
+	
+	
+	private final IndexerService indexerService;
 	
 	@Value("${egov.core.legacyindex.topic.name}")
 	private String legacyIndexTopic;

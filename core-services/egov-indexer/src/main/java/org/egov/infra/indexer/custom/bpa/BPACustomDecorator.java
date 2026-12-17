@@ -5,13 +5,14 @@ import com.jayway.jsonpath.Configuration;
 import com.jayway.jsonpath.DocumentContext;
 import com.jayway.jsonpath.Filter;
 import com.jayway.jsonpath.JsonPath;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.minidev.json.JSONArray;
 import org.apache.commons.lang3.StringUtils;
 import org.egov.common.contract.request.RequestInfo;
-import org.egov.infra.indexer.custom.bpa.landInfo.EnrichedLandInfo;
-import org.egov.infra.indexer.custom.bpa.landInfo.EnrichedUnit;
-import org.egov.infra.indexer.custom.bpa.landInfo.Unit;
+import org.egov.infra.indexer.custom.bpa.landinfo.EnrichedLandInfo;
+import org.egov.infra.indexer.custom.bpa.landinfo.EnrichedUnit;
+import org.egov.infra.indexer.custom.bpa.landinfo.Unit;
 import org.egov.mdms.model.MasterDetail;
 import org.egov.mdms.model.MdmsCriteria;
 import org.egov.mdms.model.MdmsCriteriaReq;
@@ -34,13 +35,14 @@ import static com.jayway.jsonpath.Filter.filter;
 
 @Service
 @Slf4j
+@RequiredArgsConstructor
 public class BPACustomDecorator {
 
-	@Autowired
-	private RestTemplate restTemplate;
+	
+	private final RestTemplate restTemplate;
 
-	@Autowired
-	private ObjectMapper mapper;
+	
+	private final ObjectMapper mapper;
 
 	@Value("${egov.mdms.host}")
 	private String mdmsHost;

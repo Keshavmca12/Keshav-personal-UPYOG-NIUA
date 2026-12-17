@@ -20,32 +20,32 @@ public class ReindexRequest {
 
 	@NotNull
 	@JsonProperty("RequestInfo")
-	public RequestInfo requestInfo;
+	private RequestInfo requestInfo;
 	
 	@NotNull
 	@JsonProperty("index")
-	public String index;
+	private String index;
 	
 	@NotNull
 	@JsonProperty("type")
-	public String type;
+	private String type;
 	
 	@NotNull
 	@JsonProperty("reindexTopic")
-	public String reindexTopic;
+	private String reindexTopic;
 	
 	@NotNull
 	@JsonProperty("tenantId")
-	public String tenantId;
+	private String tenantId;
 	
 	@JsonProperty("batchSize")
-	public Integer batchSize;
+	private Integer batchSize;
 	
-	public String jobId;
+	private String jobId;
 	
-	public Long startTime;
+	private Long startTime;
 	
-	public Integer totalRecords;
+	private Integer totalRecords;
 	
 }
 

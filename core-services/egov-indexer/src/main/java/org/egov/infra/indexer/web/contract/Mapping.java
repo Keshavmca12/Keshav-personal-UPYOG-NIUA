@@ -18,7 +18,7 @@ public class Mapping   {
   private String topic;
   
   @JsonProperty("configKey")
-  public ConfigKeyEnum configKey;
+  private ConfigKeyEnum configKey;
 
   @JsonProperty("indexes")
   private List<Index> indexes;

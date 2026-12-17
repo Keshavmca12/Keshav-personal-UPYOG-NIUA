@@ -14,23 +14,25 @@ import org.springframework.stereotype.Service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 @Service
 @Slf4j
+@RequiredArgsConstructor
 public class PGRCustomIndexMessageListener implements MessageListener<String, String> {
 
-	@Autowired
-	private IndexerService indexerService;
+	
+	private final IndexerService indexerService;
 
-	@Autowired
-	private DataTransformationService transformationService;
+	
+	private final DataTransformationService transformationService;
 
-	@Autowired
-	private IndexerUtils indexerUtils;
+	
+	private final IndexerUtils indexerUtils;
 
-	@Autowired
-	private PGRCustomDecorator pgrCustomDecorator;
+	
+	private final PGRCustomDecorator pgrCustomDecorator;
 
 	@Override
 	/**

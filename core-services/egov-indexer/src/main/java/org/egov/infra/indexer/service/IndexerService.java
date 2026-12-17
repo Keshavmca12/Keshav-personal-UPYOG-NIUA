@@ -4,6 +4,7 @@ import com.github.zafarkhaja.semver.Version;
 import com.jayway.jsonpath.Configuration;
 import com.jayway.jsonpath.JsonPath;
 import com.jayway.jsonpath.PathNotFoundException;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.egov.IndexerApplicationRunnerImpl;
@@ -23,19 +24,20 @@ import java.util.Map;
 
 @Service
 @Slf4j
+@RequiredArgsConstructor
 public class IndexerService {
 
-	@Autowired
-	private BulkIndexer bulkIndexer;
+	
+	private final BulkIndexer bulkIndexer;
 
-	@Autowired
-	private IndexerApplicationRunnerImpl runner;
+	
+	private final IndexerApplicationRunnerImpl runner;
 
-	@Autowired
-	private DataTransformationService dataTransformationService;
+	
+	private final DataTransformationService dataTransformationService;
 
-	@Autowired
-	private IndexerUtils utils;
+	
+	private final IndexerUtils utils;
 
 	@Value("${egov.core.reindex.topic.name}")
 	private String reindexTopic;

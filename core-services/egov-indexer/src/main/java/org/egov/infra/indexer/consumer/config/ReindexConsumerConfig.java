@@ -12,7 +12,6 @@ import org.egov.IndexerApplicationRunnerImpl;
 import org.egov.infra.indexer.consumer.ReindexMessageListener;
 import org.egov.infra.indexer.web.contract.Mapping.ConfigKeyEnum;
 import org.egov.tracer.KafkaConsumerErrorHandler;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -28,6 +27,7 @@ import org.springframework.kafka.listener.ConcurrentMessageListenerContainer;
 import org.springframework.kafka.listener.ContainerProperties;
 import org.springframework.kafka.listener.KafkaMessageListenerContainer;
 
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 
@@ -37,9 +37,10 @@ import lombok.extern.slf4j.Slf4j;
 @PropertySource("classpath:application.properties")
 @Order(3)
 @Slf4j
+@RequiredArgsConstructor
 public class ReindexConsumerConfig implements ApplicationRunner {
 
-	public static KafkaMessageListenerContainer<String, String> kafkContainer;
+	private KafkaMessageListenerContainer<String, String> kafkaListenerContainer;
 	
 	@Value("${spring.kafka.bootstrap.servers}")
     private String brokerAddress;
@@ -50,17 +51,17 @@ public class ReindexConsumerConfig implements ApplicationRunner {
 	@Value("${egov.core.reindex.topic.name}")
 	private String reindexTopic;
 
-	@Autowired
-	private KafkaConsumerErrorHandler kafkaConsumerErrorHandler;
-    
-    @Autowired
-    private ReindexMessageListener indexerMessageListener;
-    
-	@Autowired
-	private IndexerApplicationRunnerImpl runner;
+	
+	private final KafkaConsumerErrorHandler kafkaConsumerErrorHandler;
     
     
-    public String[] topics = {};
+    private final ReindexMessageListener indexerMessageListener;
+    
+	
+	private final IndexerApplicationRunnerImpl runner;
+    
+    
+    private String[] listenerTopics = {};
     
      
     @Override
@@ -82,10 +83,10 @@ public class ReindexConsumerConfig implements ApplicationRunner {
     	for(String topic : topicsMap.get(ConfigKeyEnum.REINDEX.toString())){
     		topicsArray[i] = topic; i++;
     	}
-    	this.topics = topicsArray;  
+    	this.listenerTopics = topicsArray;  
     	log.info("Reindex: Topics intialized..");
     	
-    	return Arrays.toString(topics);
+    	return Arrays.toString(topicsArray);
     }
     
     
@@ -121,9 +122,7 @@ public class ReindexConsumerConfig implements ApplicationRunner {
      
     public KafkaMessageListenerContainer<String, String> container() throws Exception { 
     	 setTopics();
-    	 ContainerProperties properties = new ContainerProperties(this.topics); // set more properties
-//    	 properties.setPauseEnabled(true);
-//    	 properties.setPauseAfter(0);
+    	 ContainerProperties properties = new ContainerProperties(listenerTopics); // set more properties
     	 properties.setMessageListener(indexerMessageListener);
     	 
          log.info("Reindex KafkaListenerContainer built...");
@@ -135,12 +134,12 @@ public class ReindexConsumerConfig implements ApplicationRunner {
     	KafkaMessageListenerContainer<String, String> container = null;
     	try {
 			    container = container();
-			    kafkContainer = container;
+			    kafkaListenerContainer = container;
 		} catch (Exception e) {
 			log.error("Container couldn't be started: ",e);
 			return false;
 		}
-    	kafkContainer.start();
+    	kafkaListenerContainer.start();
     	log.info("Custom KakfaListenerContainer STARTED...");    	
     	return true;
     	
@@ -148,7 +147,7 @@ public class ReindexConsumerConfig implements ApplicationRunner {
     
     public boolean pauseContainer(){
     	try {
-        	kafkContainer.stop();
+        	kafkaListenerContainer.stop();
 		} catch (Exception e) {
 			log.error("Container couldn't be started: ",e);
 			return false;

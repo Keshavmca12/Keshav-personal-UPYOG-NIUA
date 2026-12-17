@@ -46,6 +46,6 @@ public class Index {
 	  private TypeConfig typeConfig;
 	  
 	  @JsonProperty("customJsonMapping")
-	  public CustomJsonMapping customJsonMapping;
+	  private CustomJsonMapping customJsonMapping;
 	 
 }

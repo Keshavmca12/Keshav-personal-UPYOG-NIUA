@@ -17,15 +17,15 @@ public class PaginationDetails {
 	
 	@NotNull
 	@JsonProperty("offsetKey")
-	public String offsetKey;
+	private String offsetKey;
 	
 	@NotNull
 	@JsonProperty("sizeKey")
-	public String sizeKey;
+	private String sizeKey;
 	
 	@NotNull
 	@JsonProperty("maxPageSize")
-	public Integer maxPageSize;
+	private Integer maxPageSize;
 
 	@JsonProperty("startingOffset")
 	public Integer startingOffset = 0;

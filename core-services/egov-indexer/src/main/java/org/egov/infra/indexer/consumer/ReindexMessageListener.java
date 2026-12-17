@@ -13,20 +13,22 @@ import org.springframework.stereotype.Service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 @Service
 @Slf4j
+@RequiredArgsConstructor
 public class ReindexMessageListener implements MessageListener<String, String> {
 
-	@Autowired
-	private IndexerUtils indexerUtils;
 	
-	@Autowired
-	private ReindexService reindexService;
+	private final IndexerUtils indexerUtils;
 	
-	@Autowired
-	private IndexerService indexerService;
+	
+	private final ReindexService reindexService;
+	
+	
+	private final IndexerService indexerService;
 	
 	@Value("${egov.core.reindex.topic.name}")
 	private String reindexTopic;

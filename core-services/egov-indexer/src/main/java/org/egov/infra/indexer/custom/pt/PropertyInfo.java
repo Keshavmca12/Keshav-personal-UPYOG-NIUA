@@ -33,20 +33,20 @@ import com.fasterxml.jackson.annotation.JsonValue;
 
     @Size(max=64)
     @JsonProperty("propertyId")
-    public String propertyId;
+    private String propertyId;
 
     @Size(max=256)
     @JsonProperty("tenantId")
-    public String tenantId;
+    private String tenantId;
 
     @Size(max=64)
     @JsonProperty("acknowldgementNumber")
-    public String acknowldgementNumber;
+    private String acknowldgementNumber;
 
     @Size(max=256)
     @Pattern(regexp = "^[//a-zA-Z0-9#://-]*$", message = "Invalid existing property Id. should be AlphaNumeric with -, /, #, : special characters allowed")
     @JsonProperty("oldPropertyId")
-    public String oldPropertyId;
+    private String oldPropertyId;
 
               /**
    * status of the Property
@@ -80,16 +80,16 @@ import com.fasterxml.jackson.annotation.JsonValue;
     }
 
     @JsonProperty("status")
-    public StatusEnum status;
+    private StatusEnum status;
 
     @Valid
     @JsonProperty("address")
-    public Address address;
+    private Address address;
 
 
     @Size(max=256)
     @JsonProperty("usageCategory")
-    public String usageCategory;
+    private String usageCategory;
 
    /* protected PropertyInfo(String propertyId, String tenantId, String acknowldgementNumber, String oldPropertyId, StatusEnum status, Address address) {
         this.propertyId = propertyId;

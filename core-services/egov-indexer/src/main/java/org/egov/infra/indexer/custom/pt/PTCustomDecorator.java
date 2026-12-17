@@ -11,10 +11,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import org.springframework.web.client.RestTemplate;
 
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 @Service
 @Slf4j
+@RequiredArgsConstructor
 public class PTCustomDecorator {
 	
 	@Value("${egov.pt.host}")
@@ -24,8 +26,8 @@ public class PTCustomDecorator {
 	private String ptSearchEndPoint;
 	
 	
-	@Autowired
-	private RestTemplate restTemplate;
+	
+	private final RestTemplate restTemplate;
 	
 	/**
 	 * Transforms data by adding consumer codes at the root level, this is needed for denormalization later on.

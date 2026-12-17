@@ -17,7 +17,6 @@ import org.egov.infra.indexer.consumer.config.LegacyIndexConsumerConfig;
 import org.egov.infra.indexer.consumer.config.ReindexConsumerConfig;
 import org.egov.infra.indexer.models.AuditDetails;
 import org.egov.infra.indexer.producer.IndexerProducer;
-//import org.egov.infra.indexer.service.ServiceRequestRepository;
 import org.egov.infra.indexer.web.contract.*;
 import org.egov.mdms.model.MasterDetail;
 import org.egov.mdms.model.MdmsCriteria;
@@ -25,7 +24,6 @@ import org.egov.mdms.model.MdmsCriteriaReq;
 import org.egov.mdms.model.ModuleDetail;
 import org.egov.tracer.model.ServiceCallException;
 import org.json.JSONArray;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.context.annotation.Lazy;
@@ -46,21 +44,13 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
-import java.util.Base64;
-
 @Service
 @Slf4j
 public class IndexerUtils {
 
-	@Autowired
-	private RestTemplate restTemplate;
+	private final RestTemplate restTemplate;
 
-	@Autowired
-	@Lazy
-	private ReindexConsumerConfig kafkaConsumerConfig;
+	private final ReindexConsumerConfig kafkaConsumerConfig;
 
 	private Version defaultSemVer;
 
@@ -101,12 +91,19 @@ public class IndexerUtils {
 	@Value("${egov.indexer.es.password}")
 	private String esPassword;
 
-	@Autowired
-	private IndexerProducer producer;
+	
+	private final IndexerProducer producer;
 
 	private ObjectMapper mapper = new ObjectMapper();
 
 	private final ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(1);
+
+	public IndexerUtils(RestTemplate restTemplate, @Lazy ReindexConsumerConfig kafkaConsumerConfig,
+			IndexerProducer producer) {
+		this.restTemplate = restTemplate;
+		this.kafkaConsumerConfig = kafkaConsumerConfig;
+		this.producer = producer;
+	}
 
 	/**
 	 * A Poll thread that polls es for its status and keeps the kafka container

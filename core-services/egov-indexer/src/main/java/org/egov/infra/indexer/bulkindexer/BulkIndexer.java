@@ -16,17 +16,19 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jayway.jsonpath.JsonPath;
 import org.springframework.http.HttpMethod;
 
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 @Service
 @Slf4j
+@RequiredArgsConstructor
 public class BulkIndexer {
 
-	@Autowired
-	private RestTemplate restTemplate;
+	
+	private final RestTemplate restTemplate;
 
-	@Autowired
-	private IndexerUtils indexerUtils;
+	
+	private final IndexerUtils indexerUtils;
 
 	/**
 	 * Methods that makes a REST API call to /_bulk API of the ES. This method

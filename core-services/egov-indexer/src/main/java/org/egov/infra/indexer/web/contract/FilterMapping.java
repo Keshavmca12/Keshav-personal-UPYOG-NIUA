@@ -18,9 +18,9 @@ import lombok.ToString;
 public class FilterMapping{
 	
 	@JsonProperty("variable")
-	public String variable;
+	private String variable;
     
 	@JsonProperty("valueJsonpath")
-	public String valueJsonpath;
+	private String valueJsonpath;
 
 }

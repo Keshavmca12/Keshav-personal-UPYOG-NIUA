@@ -21,21 +21,21 @@ public class ESSearchCriteria {
 
 	@NotNull
 	@JsonProperty("RequestInfo")
-	public RequestInfo requestInfo;
+	private RequestInfo requestInfo;
 	
 	@NotNull
 	@JsonProperty("index")
-	public String index;
+	private String index;
 	
 	@NotNull
 	@JsonProperty("type")
-	public String type;
+	private String type;
 	
 	@NotNull
 	@JsonProperty("id")
-	public String id;
+	private String id;
 	
 	@JsonProperty("fields")
-	public List<String> fields;
+	private List<String> fields;
 	
 }

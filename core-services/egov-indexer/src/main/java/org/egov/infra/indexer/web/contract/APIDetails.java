@@ -17,23 +17,23 @@ public class APIDetails {
 	
 	@NotNull
 	@JsonProperty("uri")
-	public String uri;
+	private String uri;
 	
 	@JsonProperty("request")
-	public Object request;
+	private Object request;
 	
 	@JsonProperty("tenantIdForOpenSearch")
-	public String tenantIdForOpenSearch;
+	private String tenantIdForOpenSearch;
 
 	@JsonProperty("customQueryParam")
-	public String customQueryParam;
+	private String customQueryParam;
 	
 	@NotNull
 	@JsonProperty("paginationDetails")
-	public PaginationDetails paginationDetails;
+	private PaginationDetails paginationDetails;
 	
 	@NotNull
 	@JsonProperty("responseJsonPath")
-	public String responseJsonPath;
+	private String responseJsonPath;
 
 }

@@ -18,20 +18,22 @@ import org.springframework.util.CollectionUtils;
 
 import com.jayway.jsonpath.JsonPath;
 
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 @Component
 @Slf4j
+@RequiredArgsConstructor
 public class Validator {
 	
-	@Autowired
-	private IndexerApplicationRunnerImpl runner;
 	
-	@Autowired
-	private IndexerUtils indexerUtils;
+	private final IndexerApplicationRunnerImpl runner;
 	
-	@Autowired
-	private BulkIndexer bulkIndexer;
+	
+	private final IndexerUtils indexerUtils;
+	
+	
+	private final BulkIndexer bulkIndexer;
 	
 	/**
 	 * Validates reindex request as follows:

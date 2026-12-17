@@ -2,7 +2,7 @@ package org.egov.infra.indexer.custom.bpa;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.*;
-import org.egov.infra.indexer.custom.bpa.landInfo.EnrichedLandInfo;
+import org.egov.infra.indexer.custom.bpa.landinfo.EnrichedLandInfo;
 import org.springframework.validation.annotation.Validated;
 
 import jakarta.validation.Valid;
