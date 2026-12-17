@@ -8,7 +8,6 @@ import org.egov.pg.models.AuditDetails;
 import org.egov.pg.models.BankAccount;
 import org.egov.pg.models.TaxAndPayment;
 import org.egov.pg.models.Transaction;
-import org.egov.pg.models.Transaction.TxnStatusEnum;
 import org.egov.pg.repository.BankAccountRepository;
 import org.egov.pg.web.models.TransactionRequest;
 import org.egov.pg.web.models.User;
@@ -20,12 +19,10 @@ import org.mockito.junit.MockitoJUnitRunner;
 
 import java.math.BigDecimal;
 import java.util.Collections;
-import java.util.HashMap;
-import java.util.Map;
 
-import static junit.framework.TestCase.assertEquals;
-import static junit.framework.TestCase.assertNotNull;
-import static junit.framework.TestCase.assertTrue;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
@@ -39,8 +36,8 @@ public class EnrichmentServiceTest {
     @Mock
     private UserService userService;
 
-    private ObjectMapper objectMapper;
     private EnrichmentService enrichmentService;
+    private ObjectMapper objectMapper;
 
     @Before
     public void setUp() {
@@ -49,98 +46,114 @@ public class EnrichmentServiceTest {
     }
 
     @Test
-    public void enrichCreateTransactionWithNullAdditionalDetailsTest() {
-        TransactionRequest request = buildRequest(null);
-        when(bankAccountRepository.getBankAccountsById(any(), any())).thenReturn(bankAccount("ACC1"));
-        when(idGenService.generateTxnId(request)).thenReturn("TXN_GEN_1");
-        when(userService.createOrSearchUser(request)).thenReturn(request.getTransaction().getUser());
+    public void enrichCreateTransaction_setsIdsAndCallbackWhenAdditionalDetailsNull() {
+        User user = User.builder().uuid("u").userName("n").name("N").mobileNumber("9").tenantId("pg.city").build();
+        Transaction txn = Transaction.builder()
+                .tenantId("pg.city")
+                .callbackUrl("http://localhost/callback")
+                .taxAndPayments(Collections.singletonList(TaxAndPayment.builder().billId("B1").amountPaid(BigDecimal.TEN).build()))
+                .user(user)
+                .build();
+        RequestInfo requestInfo = new RequestInfo();
+        requestInfo.setUserInfo(org.egov.common.contract.request.User.builder().uuid("creator").build());
+        TransactionRequest request = TransactionRequest.builder().requestInfo(requestInfo).transaction(txn).build();
+
+        when(bankAccountRepository.getBankAccountsById(any(), any())).thenReturn(bankAccount("ACC"));
+        when(idGenService.generateTxnId(request)).thenReturn("PG-1");
+        when(userService.createOrSearchUser(request)).thenReturn(user);
 
         enrichmentService.enrichCreateTransaction(request);
 
-        Transaction txn = request.getTransaction();
-        assertEquals("TXN_GEN_1", txn.getTxnId());
-        assertEquals(TxnStatusEnum.PENDING, txn.getTxnStatus());
+        assertEquals("PG-1", txn.getTxnId());
+        assertEquals(Transaction.TxnStatusEnum.PENDING, txn.getTxnStatus());
         assertEquals(PgConstants.TXN_INITIATED, txn.getTxnStatusMsg());
+        assertTrue(txn.getCallbackUrl().contains(PgConstants.PG_TXN_IN_LABEL + "=PG-1"));
         assertNotNull(txn.getAdditionalDetails());
-        assertTrue(txn.getCallbackUrl().contains(PgConstants.PG_TXN_IN_LABEL + "=TXN_GEN_1"));
-        assertNotNull(txn.getAuditDetails());
+        assertEquals("creator", txn.getAuditDetails().getCreatedBy());
     }
 
     @Test
-    public void enrichCreateTransactionMergesExistingAdditionalDetailsTest() {
-        Map<String, Object> existing = new HashMap<>();
-        existing.put("existingKey", "existingValue");
-        TransactionRequest request = buildRequest(existing);
-        when(bankAccountRepository.getBankAccountsById(any(), any())).thenReturn(bankAccount("ACC1"));
-        when(idGenService.generateTxnId(request)).thenReturn("TXN_GEN_2");
-        when(userService.createOrSearchUser(request)).thenReturn(request.getTransaction().getUser());
-
-        enrichmentService.enrichCreateTransaction(request);
-
-        Transaction txn = request.getTransaction();
-        assertNotNull(txn.getAdditionalDetails());
-    }
-
-    @Test
-    public void enrichUpdateTransactionCopiesFieldsTest() {
-        AuditDetails existingAudit = AuditDetails.builder().createdBy("creator").createdTime(100L).build();
-        ObjectNode additional = objectMapper.createObjectNode();
-        additional.put("key", "value");
-
-        Transaction current = Transaction.builder()
-                .txnId("TXN1")
-                .gateway("PAYTM")
-                .billId("BILL1")
-                .productInfo("Tax")
-                .tenantId("pb.amritsar")
-                .user(User.builder().name("U").build())
-                .additionalDetails(additional)
-                .taxAndPayments(Collections.singletonList(TaxAndPayment.builder().billId("B1").amountPaid(new BigDecimal("10")).build()))
-                .consumerCode("CC1")
-                .txnStatusMsg("msg")
-                .auditDetails(existingAudit)
+    public void enrichCreateTransaction_mergesExistingAdditionalDetails() {
+        User user = User.builder().uuid("u").userName("n").name("N").mobileNumber("9").tenantId("pg.city").build();
+        ObjectNode details = objectMapper.createObjectNode();
+        details.put("existing", true);
+        Transaction txn = Transaction.builder()
+                .tenantId("pg.city")
+                .callbackUrl("http://localhost/cb")
+                .additionalDetails(details)
+                .taxAndPayments(Collections.singletonList(TaxAndPayment.builder().billId("B1").amountPaid(BigDecimal.valueOf(5)).build()))
+                .user(user)
+                .build();
+        TransactionRequest request = TransactionRequest.builder()
+                .requestInfo(new RequestInfo())
+                .transaction(txn)
                 .build();
 
-        Transaction updated = Transaction.builder().txnStatus(TxnStatusEnum.SUCCESS).build();
+        when(bankAccountRepository.getBankAccountsById(any(), any())).thenReturn(bankAccount("ACC"));
+        when(idGenService.generateTxnId(request)).thenReturn("PG-2");
+        when(userService.createOrSearchUser(request)).thenReturn(user);
+
+        enrichmentService.enrichCreateTransaction(request);
+
+        assertNotNull(txn.getAdditionalDetails());
+    }
+
+    @Test
+    public void enrichUpdateTransaction_copiesFieldsAndAudit() {
+        AuditDetails created = AuditDetails.builder().createdBy("c").createdTime(1L).build();
+        Transaction current = Transaction.builder()
+                .txnId("T1")
+                .gateway("PAYTM")
+                .billId("B")
+                .tenantId("pg")
+                .auditDetails(created)
+                .build();
+        Transaction updated = Transaction.builder().txnStatus(Transaction.TxnStatusEnum.SUCCESS).build();
         RequestInfo requestInfo = new RequestInfo();
         requestInfo.setUserInfo(org.egov.common.contract.request.User.builder().uuid("modifier").build());
-        TransactionRequest request = TransactionRequest.builder()
-                .requestInfo(requestInfo)
-                .transaction(current)
-                .build();
 
-        enrichmentService.enrichUpdateTransaction(request, updated);
+        enrichmentService.enrichUpdateTransaction(
+                TransactionRequest.builder().requestInfo(requestInfo).transaction(current).build(),
+                updated);
 
-        assertEquals("TXN1", updated.getTxnId());
+        assertEquals("T1", updated.getTxnId());
         assertEquals("PAYTM", updated.getGateway());
+        assertEquals("c", updated.getAuditDetails().getCreatedBy());
         assertEquals("modifier", updated.getAuditDetails().getLastModifiedBy());
-        assertEquals("creator", updated.getAuditDetails().getCreatedBy());
-        assertEquals(additional, updated.getAdditionalDetails());
+        assertNotNull(updated.getAuditDetails().getLastModifiedTime());
     }
 
-    private TransactionRequest buildRequest(Object additionalDetails) {
-        User user = User.builder()
-                .uuid("u1")
-                .name("Citizen")
-                .userName("Citizen")
-                .mobileNumber("9999999999")
-                .tenantId("pb.amritsar")
-                .build();
-        Transaction transaction = Transaction.builder()
-                .callbackUrl("https://example.org/citizen/pay/return")
-                .tenantId("pb.amritsar")
-                .taxAndPayments(Collections.singletonList(TaxAndPayment.builder().billId("BILL").amountPaid(new BigDecimal("100")).build()))
+    @Test
+    public void enrichCreateTransaction_auditCreatedByNullWhenNoUserInfo() {
+        User user = User.builder().uuid("u").userName("n").name("N").mobileNumber("9").tenantId("pg").build();
+        Transaction txn = Transaction.builder()
+                .tenantId("pg")
+                .callbackUrl("http://localhost/cb")
                 .user(user)
-                .additionalDetails(additionalDetails)
                 .build();
-        RequestInfo requestInfo = new RequestInfo();
-        requestInfo.setUserInfo(org.egov.common.contract.request.User.builder().uuid("req-user").build());
-        return TransactionRequest.builder().requestInfo(requestInfo).transaction(transaction).build();
+        TransactionRequest request = TransactionRequest.builder().requestInfo(new RequestInfo()).transaction(txn).build();
+        when(bankAccountRepository.getBankAccountsById(any(), any())).thenReturn(bankAccount("A"));
+        when(idGenService.generateTxnId(request)).thenReturn("PG-3");
+        when(userService.createOrSearchUser(request)).thenReturn(user);
+
+        enrichmentService.enrichCreateTransaction(request);
+        assertEquals(null, txn.getAuditDetails().getCreatedBy());
+    }
+
+    @Test
+    public void enrichUpdateTransaction_lastModifiedByNullWhenNoUserInfo() {
+        AuditDetails created = AuditDetails.builder().createdBy("c").createdTime(1L).build();
+        Transaction current = Transaction.builder().txnId("T").auditDetails(created).build();
+        Transaction updated = Transaction.builder().build();
+        enrichmentService.enrichUpdateTransaction(
+                TransactionRequest.builder().requestInfo(new RequestInfo()).transaction(current).build(),
+                updated);
+        assertEquals(null, updated.getAuditDetails().getLastModifiedBy());
     }
 
     private static BankAccount bankAccount(String accountNumber) {
-        BankAccount bankAccount = new BankAccount();
-        bankAccount.setAccountNumber(accountNumber);
-        return bankAccount;
+        BankAccount account = new BankAccount();
+        account.setAccountNumber(accountNumber);
+        return account;
     }
 }
