@@ -117,7 +117,26 @@ class TokenServiceTest {
 
     @Test void extractRoles_mapThrows() {
         Map<String, Object> brokenRole = new HashMap<>();
-        brokenRole.put("roles", List.of(Map.of("code", "EMP")));
+        Object badRole = mock(Object.class, withSettings().defaultAnswer(invocation -> { throw new RuntimeException("bad"); }));
+        brokenRole.put("roles", List.of(badRole));
+        @SuppressWarnings("unchecked")
+        HashSet<Role> roles = ReflectionTestUtils.invokeMethod(tokenService, "extractRolesFromUserRequest", brokenRole);
+        assertTrue(roles.isEmpty());
+        @SuppressWarnings("unchecked")
+        Map<String, Object> evilMap = mock(Map.class);
+        when(evilMap.get(anyString())).thenThrow(new RuntimeException("map get"));
+        brokenRole.put("roles", List.of(evilMap));
+        @SuppressWarnings("unchecked")
+        HashSet<Role> fromEvilMap = ReflectionTestUtils.invokeMethod(tokenService, "extractRolesFromUserRequest", brokenRole);
+        assertTrue(fromEvilMap.isEmpty());
+    }
+
+    @Test void extractRoles_collectionThrows() {
+        Map<String, Object> brokenRole = new HashMap<>();
+        @SuppressWarnings("unchecked")
+        Collection<Object> evil = mock(Collection.class);
+        when(evil.stream()).thenThrow(new RuntimeException("stream"));
+        brokenRole.put("roles", evil);
         @SuppressWarnings("unchecked")
         HashSet<Role> roles = ReflectionTestUtils.invokeMethod(tokenService, "extractRolesFromUserRequest", brokenRole);
         assertTrue(roles.isEmpty());
@@ -141,6 +160,12 @@ class TokenServiceTest {
     @Test void convertNulls() {
         assertNull(ReflectionTestUtils.invokeMethod(tokenService, "convertContractToDomainUser", new Object[]{null}));
         assertNull(ReflectionTestUtils.invokeMethod(tokenService, "convertToContractUser", new Object[]{null}));
+    }
+
+    @Test void getUser_returnsOpaqueDetailWithoutSecureUser() {
+        TokenService spy = spy(tokenService);
+        doReturn(new UserDetail(null, null)).when(spy).getUserFromOpaqueToken("opaque-null");
+        assertNull(spy.getUser("opaque-null").getSecureUser());
     }
 
     private static User sampleUser() {

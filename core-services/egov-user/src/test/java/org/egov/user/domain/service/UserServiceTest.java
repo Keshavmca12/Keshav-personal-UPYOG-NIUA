@@ -195,7 +195,9 @@ class UserServiceTest {
         ReflectionTestUtils.setField(userService, "addressMandatoryFieldsEnabled", true);
         Address bad = Address.builder().id(1L).type(AddressType.OTHER).build();
         assertThrows(CustomException.class, () -> userService.updateAddress(bad));
-        when(addressRepository.getAddressV2(any())).thenReturn(new ArrayList<>(List.of((Address) null)));
+        List<Address> withNull = new ArrayList<>();
+        withNull.add(null);
+        when(addressRepository.getAddressV2(any())).thenReturn(withNull);
         assertThrows(IllegalArgumentException.class, () -> userService.updateAddress(
                 Address.builder().id(1L).userId(1L).city("c").pinCode("1").address("a").type(AddressType.OTHER).tenantId("t").build()));
     }

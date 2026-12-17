@@ -115,7 +115,7 @@ public class TokenService {
      * @return UserDetail
      */
     @SuppressWarnings("unchecked")
-    private UserDetail getUserFromOpaqueToken(String accessToken) {
+    UserDetail getUserFromOpaqueToken(String accessToken) {
         String tokenKey = "access_token:" + accessToken;
         Map<String, Object> tokenMetadata = (Map<String, Object>) redisTemplate.opsForValue().get(tokenKey);
         
