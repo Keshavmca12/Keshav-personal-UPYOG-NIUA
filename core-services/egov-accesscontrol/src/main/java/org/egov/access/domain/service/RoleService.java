@@ -11,17 +11,15 @@ import org.egov.access.persistence.repository.querybuilder.RoleFinderQueryBuilde
 import org.egov.access.persistence.repository.rowmapper.RoleRowMapper;
 import org.egov.access.web.contract.role.RoleRequest;
 import org.json.JSONException;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 @Service
 public class RoleService {
 
-	private BaseRepository repository;
+	private final BaseRepository repository;
 
-	private RoleRepository roleRepository;
+	private final RoleRepository roleRepository;
 
-	@Autowired
 	public RoleService(BaseRepository repository, RoleRepository roleRepository) {
 		this.repository = repository;
 		this.roleRepository = roleRepository;
@@ -29,11 +27,12 @@ public class RoleService {
 
 	public List<Role> getRoles(RoleSearchCriteria roleSearchCriteria) {
 		RoleFinderQueryBuilder queryBuilder = new RoleFinderQueryBuilder(roleSearchCriteria);
-		return (List<Role>) (List<?>) repository.run(queryBuilder, new RoleRowMapper());
+		return repository.run(queryBuilder, new RoleRowMapper());
 	}
-	public List<Role> getRolesfromMDMS(RoleSearchCriteria roleSearchCriteria) throws UnsupportedEncodingException, JSONException {
-		List<Role> roles = roleRepository.getAllMDMSRoles(roleSearchCriteria);
-		return roles;
+
+	public List<Role> getRolesfromMDMS(RoleSearchCriteria roleSearchCriteria)
+			throws UnsupportedEncodingException, JSONException {
+		return roleRepository.getAllMDMSRoles(roleSearchCriteria);
 	}
 
 	public List<Role> createRole(RoleRequest roleRequest) {

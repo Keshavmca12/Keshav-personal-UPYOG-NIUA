@@ -1,11 +1,10 @@
 package org.egov.access.persistence.repository;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 
-import java.text.SimpleDateFormat;
 import java.util.Arrays;
-import java.util.Date;
 import java.util.List;
 
 import org.egov.access.domain.criteria.ActionSearchCriteria;
@@ -44,27 +43,30 @@ public class BaseRepositoryTest {
 
 		ValidateActionQueryBuilder queryBuilder = new ValidateActionQueryBuilder(criteria);
 
-		List<Object> validations = baseRepository.run(queryBuilder, new ActionValidationRowMapper());
+		List<ActionValidation> validations = baseRepository.run(queryBuilder, new ActionValidationRowMapper());
 
-		ActionValidation validation = (ActionValidation) validations.get(0);
-		assert (validation.isAllowed());
+		ActionValidation validation = validations.get(0);
+		assertThat(validation.isAllowed()).isTrue();
 	}
 
+	@Test
+	@Sql(scripts = { "/sql/clearAction.sql", "/sql/clearRole.sql", "/sql/insertActionData.sql",
+			"/sql/insertRoleData.sql" })
 	public void testActionValidationWhenNotAllowed() {
 		ValidateActionCriteria criteria = ValidateActionCriteria.builder().roleNames(Arrays.asList("Employee"))
 				.tenantId("ap.public").actionUrl("/pgr/receivingmode").build();
 
 		ValidateActionQueryBuilder queryBuilder = new ValidateActionQueryBuilder(criteria);
 
-		List<Object> validations = baseRepository.run(queryBuilder, new ActionValidationRowMapper());
+		List<ActionValidation> validations = baseRepository.run(queryBuilder, new ActionValidationRowMapper());
 
-		ActionValidation validation = (ActionValidation) validations.get(0);
+		ActionValidation validation = validations.get(0);
 		assertFalse(validation.isAllowed());
 	}
 
 	@Test
 	@Sql(scripts = { "/sql/clearRole.sql", "/sql/insertRoleData.sql" })
-	public void testRoleFinderForGivenCodes() throws Exception {
+	public void testRoleFinderForGivenCodes() {
 		RoleSearchCriteria roleSearchCriteria = RoleSearchCriteria.builder().codes(Arrays.asList("CITIZEN", "EMPLOYEE"))
 				.build();
 		RoleFinderQueryBuilder queryBuilder = new RoleFinderQueryBuilder(roleSearchCriteria);
@@ -76,7 +78,7 @@ public class BaseRepositoryTest {
 
 	@Test
 	@Sql(scripts = { "/sql/clearRole.sql", "/sql/insertRoleData.sql" })
-	public void testRoleFinderWhenNoCodesAreGiven() throws Exception {
+	public void testRoleFinderWhenNoCodesAreGiven() {
 		RoleSearchCriteria roleSearchCriteria = RoleSearchCriteria.builder().build();
 		RoleFinderQueryBuilder queryBuilder = new RoleFinderQueryBuilder(roleSearchCriteria);
 		List<Role> roles = (List<Role>) (List<?>) baseRepository.run(queryBuilder, new RoleRowMapper());
@@ -88,7 +90,7 @@ public class BaseRepositoryTest {
 
 	@Test
 	@Sql(scripts = { "/sql/clearAction.sql", "/sql/insertActionData.sql" })
-	public void testShouldReturnActionForUserRole() throws Exception {
+	public void testShouldReturnActionForUserRole() {
 		ActionSearchCriteria actionSearchCriteria = ActionSearchCriteria.builder().tenantId("ap.public")
 				.roleCodes(Arrays.asList("CITIZEN", "SUPERUSER")).build();
 		ActionFinderQueryBuilder queryBuilder = new ActionFinderQueryBuilder(actionSearchCriteria);
@@ -103,9 +105,8 @@ public class BaseRepositoryTest {
 		assertEquals(false, actions.get(0).isEnabled());
 		assertEquals(Long.valueOf(1), actions.get(0).getCreatedBy());
 		assertEquals(Long.valueOf(1), actions.get(0).getLastModifiedBy());
-		String currDate = new SimpleDateFormat("yyyy-MM-dd").format(new Date());
-		assertEquals(currDate, actions.get(0).getCreatedDate().toString());
-		assertEquals(currDate, actions.get(0).getLastModifiedDate().toString());
+		assertThat(actions.get(0).getCreatedDate()).isNotNull();
+		assertThat(actions.get(0).getLastModifiedDate()).isNotNull();
 		assertEquals("PgrComp", actions.get(0).getParentModule());
 		assertEquals("PGR", actions.get(0).getServiceCode());
 

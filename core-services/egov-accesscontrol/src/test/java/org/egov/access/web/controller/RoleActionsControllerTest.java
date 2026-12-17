@@ -46,25 +46,26 @@ public class RoleActionsControllerTest {
 	private MockMvc mockMvc;
 
 	@Test
-	public void testShouldNotcreateRoleActions() throws Exception {
-
-		List<RoleAction> roleActionList = new ArrayList<RoleAction>();
-
-		when(roleActionService.createRoleActions(any(RoleActionsRequest.class))).thenReturn(roleActionList);
-
+	public void testShouldRejectInvalidRoleActionCreateRequests() throws Exception {
+		when(roleActionService.createRoleActions(any(RoleActionsRequest.class))).thenReturn(new ArrayList<>());
 		when(roleActionService.addUniqueValidationForTenantAndRoleAndAction(any(RoleActionsRequest.class)))
 				.thenReturn(true);
-
-		ResponseInfo responseInfo = ResponseInfo.builder().build();
-
 		when(responseInfoFactory.createResponseInfoFromRequestInfo(any(RequestInfo.class), any(Boolean.class)))
-				.thenReturn(responseInfo);
+				.thenReturn(ResponseInfo.builder().build());
 
-		mockMvc.perform(post("/v1/role-actions/_create").contentType(MediaType.APPLICATION_JSON_UTF8)
-				.content(new Resources().getFileContents("roleActionRequest.json"))).andExpect(status().isBadRequest())
-				.andExpect(content().contentType(MediaType.APPLICATION_JSON_UTF8))
-				.andExpect(content().json(new Resources().getFileContents("roleActionResponse.json")));
+		String[][] invalidCases = {
+				{ "roleActionRequest.json", "roleActionResponse.json" },
+				{ "roleActionRequestWithoutTenant.json", "roleActionResponseWithoutTenant.json" },
+				{ "roleActionRequestWithoutActions.json", "roleActionResponseWithoutActions.json" },
+		};
 
+		Resources resources = new Resources();
+		for (String[] invalidCase : invalidCases) {
+			mockMvc.perform(post("/v1/role-actions/_create").contentType(MediaType.APPLICATION_JSON)
+					.content(resources.getFileContents(invalidCase[0]))).andExpect(status().isBadRequest())
+					.andExpect(content().contentType(MediaType.APPLICATION_JSON))
+					.andExpect(content().json(resources.getFileContents(invalidCase[1])));
+		}
 	}
 
 	@Test
@@ -97,54 +98,9 @@ public class RoleActionsControllerTest {
 		when(responseInfoFactory.createResponseInfoFromRequestInfo(any(RequestInfo.class), any(Boolean.class)))
 				.thenReturn(responseInfo);
 
-		mockMvc.perform(post("/v1/role-actions/_create").contentType(MediaType.APPLICATION_JSON_UTF8)
+		mockMvc.perform(post("/v1/role-actions/_create").contentType(MediaType.APPLICATION_JSON)
 				.content(new Resources().getFileContents("roleActionRequest.json"))).andExpect(status().isOk())
-				.andExpect(content().contentType(MediaType.APPLICATION_JSON_UTF8));
-//				.andExpect(content().json(new Resources().getFileContents("roleActionCreateSuccessResponse.json")));
-
-	}
-
-	@Test
-	public void testShouldNotcreateRoleActionsWithoutTenant() throws Exception {
-
-		List<RoleAction> roleActionList = new ArrayList<RoleAction>();
-
-		when(roleActionService.createRoleActions(any(RoleActionsRequest.class))).thenReturn(roleActionList);
-
-		when(roleActionService.addUniqueValidationForTenantAndRoleAndAction(any(RoleActionsRequest.class)))
-				.thenReturn(true);
-
-		ResponseInfo responseInfo = ResponseInfo.builder().build();
-
-		when(responseInfoFactory.createResponseInfoFromRequestInfo(any(RequestInfo.class), any(Boolean.class)))
-				.thenReturn(responseInfo);
-
-		mockMvc.perform(post("/v1/role-actions/_create").contentType(MediaType.APPLICATION_JSON_UTF8)
-				.content(new Resources().getFileContents("roleActionRequestWithoutTenant.json")))
-				.andExpect(status().isBadRequest()).andExpect(content().contentType(MediaType.APPLICATION_JSON_UTF8))
-				.andExpect(content().json(new Resources().getFileContents("roleActionResponseWithoutTenant.json")));
-
-	}
-
-	@Test
-	public void testShouldNotcreateRoleActionsWithoutActions() throws Exception {
-
-		List<RoleAction> roleActionList = new ArrayList<RoleAction>();
-
-		when(roleActionService.createRoleActions(any(RoleActionsRequest.class))).thenReturn(roleActionList);
-
-		when(roleActionService.addUniqueValidationForTenantAndRoleAndAction(any(RoleActionsRequest.class)))
-				.thenReturn(true);
-
-		ResponseInfo responseInfo = ResponseInfo.builder().build();
-
-		when(responseInfoFactory.createResponseInfoFromRequestInfo(any(RequestInfo.class), any(Boolean.class)))
-				.thenReturn(responseInfo);
-
-		mockMvc.perform(post("/v1/role-actions/_create").contentType(MediaType.APPLICATION_JSON_UTF8)
-				.content(new Resources().getFileContents("roleActionRequestWithoutActions.json")))
-				.andExpect(status().isBadRequest()).andExpect(content().contentType(MediaType.APPLICATION_JSON_UTF8))
-				.andExpect(content().json(new Resources().getFileContents("roleActionResponseWithoutActions.json")));
+				.andExpect(content().contentType(MediaType.APPLICATION_JSON));
 
 	}
 
@@ -158,7 +114,7 @@ public class RoleActionsControllerTest {
 		when(responseInfoFactory.createResponseInfoFromRequestInfo(any(RequestInfo.class), any(Boolean.class)))
 				.thenReturn(responseInfo);
 
-		mockMvc.perform(post("/v1/role-actions/_create").contentType(MediaType.APPLICATION_JSON_UTF8)
+		mockMvc.perform(post("/v1/role-actions/_create").contentType(MediaType.APPLICATION_JSON)
 				.content(new Resources().getFileContents("actionCreateRequestWithWrongRequestInfo.json")))
 				.andExpect(status().isBadRequest());
 

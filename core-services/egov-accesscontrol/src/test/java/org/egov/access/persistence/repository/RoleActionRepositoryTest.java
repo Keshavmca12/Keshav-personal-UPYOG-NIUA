@@ -61,13 +61,13 @@ public class RoleActionRepositoryTest {
 
 		List<RoleAction> roleActions = roleActionRepository.createRoleActions(roleRequest);
 
-		assertThat(roleActions.size()).isEqualTo(2);
+		assertThat(roleActions).hasSize(2);
 
-		assertThat(roleActions.get(0).getRoleCode().equals("CITIZEN"));
+		assertThat(roleActions.get(0).getRoleCode()).isEqualTo("CITIZEN");
 
-		assertThat(roleActions.get(1).getRoleCode().equals("CITIZEN"));
+		assertThat(roleActions.get(1).getRoleCode()).isEqualTo("CITIZEN");
 
-		assertThat(roleActions.get(1).getRoleCode().equals("default"));
+		assertThat(roleRequest.getTenantId()).isEqualTo("default");
 
 	}
 
@@ -96,9 +96,7 @@ public class RoleActionRepositoryTest {
 
 		roleRequest.setRequestInfo(getRequestInfo());
 
-		List<RoleAction> roleActions = roleActionRepository.createRoleActions(roleRequest);
-
-		assertThat(roleActions.size()).isEqualTo(2);
+		roleActionRepository.createRoleActions(roleRequest);
 
 	}
 
@@ -117,9 +115,7 @@ public class RoleActionRepositoryTest {
 
 		roleRequest.setRole(role);
 
-		List<RoleAction> roleActions = roleActionRepository.createRoleActions(roleRequest);
-
-		assertThat(roleActions.size()).isEqualTo(2);
+		roleActionRepository.createRoleActions(roleRequest);
 
 	}
 
@@ -142,9 +138,7 @@ public class RoleActionRepositoryTest {
 
 		roleRequest.setActions(actions);
 
-		List<RoleAction> roleActions = roleActionRepository.createRoleActions(roleRequest);
-
-		assertThat(roleActions.size()).isEqualTo(2);
+		roleActionRepository.createRoleActions(roleRequest);
 
 	}
 
@@ -167,7 +161,7 @@ public class RoleActionRepositoryTest {
 
 		boolean exist = roleActionRepository.checkActionNamesAreExistOrNot(roleActionRequest);
 
-		assertThat(exist == true);
+		assertThat(exist).isTrue();
 	}
 
 	@Test
@@ -189,7 +183,7 @@ public class RoleActionRepositoryTest {
 
 		boolean exist = roleActionRepository.checkActionNamesAreExistOrNot(roleActionRequest);
 
-		assertThat(exist == false);
+		assertThat(exist).isFalse();
 	}
 
 	@Test
@@ -215,7 +209,7 @@ public class RoleActionRepositoryTest {
 
 		boolean exist = roleActionRepository.addUniqueValidationForTenantAndRoleAndAction(roleActionRequest);
 
-		assertThat(exist == true);
+		assertThat(exist).isTrue();
 	}
 
 	private RequestInfo getRequestInfo() {

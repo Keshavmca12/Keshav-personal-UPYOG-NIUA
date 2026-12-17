@@ -5,15 +5,13 @@ import java.util.List;
 import org.egov.access.domain.model.RoleAction;
 import org.egov.access.persistence.repository.RoleActionRepository;
 import org.egov.access.web.contract.action.RoleActionsRequest;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 @Service
 public class RoleActionService {
 
-	private RoleActionRepository roleActionRepository;
+	private final RoleActionRepository roleActionRepository;
 
-	@Autowired
 	public RoleActionService(RoleActionRepository roleActionRepository) {
 		this.roleActionRepository = roleActionRepository;
 

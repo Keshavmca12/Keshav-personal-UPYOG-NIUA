@@ -14,24 +14,23 @@ import org.springframework.stereotype.Component;
 @Component
 public class ActionSearchRowMapper implements RowMapper<Action> {
 
-	public Map<String, List<Action>> actionMap = new HashMap<String, List<Action>>();
+	private static final String SERVICE_CODE = "servicecode";
+
+	private final Map<String, List<Action>> actionMap = new HashMap<>();
+
+	public Map<String, List<Action>> getActionMap() {
+		return actionMap;
+	}
 
 	@Override
 	public Action mapRow(final ResultSet rs, final int rowNum) throws SQLException {
-
-		if (!actionMap.containsKey(rs.getString("servicecode"))) {
-
-			List<Action> actionList = new ArrayList<Action>();
-
-			actionMap.put(rs.getString("servicecode"), prepareActionObject(rs, actionList));
-
-		} else if (actionMap.containsKey(rs.getString("servicecode"))) {
-
-			List<Action> actionList = actionMap.get(rs.getString("servicecode"));
-
-			prepareActionObject(rs, actionList);
+		String serviceCode = rs.getString(SERVICE_CODE);
+		if (!actionMap.containsKey(serviceCode)) {
+			List<Action> actionList = new ArrayList<>();
+			actionMap.put(serviceCode, prepareActionObject(rs, actionList));
+		} else {
+			prepareActionObject(rs, actionMap.get(serviceCode));
 		}
-
 		return null;
 	}
 
@@ -40,7 +39,7 @@ public class ActionSearchRowMapper implements RowMapper<Action> {
 		action.setId(rs.getLong("id"));
 		action.setUrl(rs.getString("url"));
 		action.setName(rs.getString("name"));
-		action.setServiceCode(rs.getString("servicecode"));
+		action.setServiceCode(rs.getString(SERVICE_CODE));
 		action.setDisplayName(rs.getString("displayname"));
 		action.setEnabled(rs.getBoolean("enabled"));
 		action.setParentModule(rs.getString("parentmodule"));

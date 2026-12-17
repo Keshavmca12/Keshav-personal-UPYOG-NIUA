@@ -11,7 +11,7 @@ public class RoleTest {
 		Role role1 = Role.builder().id(1L).name("Employee").code("EMP").description("Employee of an org").build();
 		Role role2 = Role.builder().id(1L).name("Employee").code("EMP").description("Employee of an org").build();
 
-		assertTrue(role1.equals(role2));
+		assertEquals(role1, role2);
 		assertEquals(role1.hashCode(), role2.hashCode());
 	}
 
@@ -21,7 +21,7 @@ public class RoleTest {
 		Role role2 = Role.builder().id(1L).name("Another Employee").code("EMP").description("Employee of an org")
 				.build();
 
-		assertFalse(role1.equals(role2));
+		assertNotEquals(role1, role2);
 		assertNotEquals(role1.hashCode(), role2.hashCode());
 	}
 }

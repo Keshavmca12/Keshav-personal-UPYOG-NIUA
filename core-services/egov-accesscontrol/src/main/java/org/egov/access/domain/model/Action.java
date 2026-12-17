@@ -1,5 +1,6 @@
 package org.egov.access.domain.model;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -8,7 +9,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-import java.util.Date;
+import java.time.Instant;
 
 @Getter
 @Setter
@@ -43,11 +44,13 @@ public class Action {
 	@Size(max = 50)
 	private String tenantId;
 
-	private Date createdDate;
+	@JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "dd-MM-yyyy HH:mm:ss", timezone = "UTC")
+	private Instant createdDate;
 
 	private Long createdBy;
 
-	private Date lastModifiedDate;
+	@JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "dd-MM-yyyy HH:mm:ss", timezone = "UTC")
+	private Instant lastModifiedDate;
 
 	private Long lastModifiedBy;
 

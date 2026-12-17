@@ -13,15 +13,15 @@ import java.util.List;
 @Slf4j
 public class BaseRepository {
 
-    private JdbcTemplate jdbcTemplate;
+    private final JdbcTemplate jdbcTemplate;
 
     public BaseRepository(JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
 
-    public List<Object> run(BaseQueryBuilder queryBuilder, RowMapper rowMapper) {
+    public <T> List<T> run(BaseQueryBuilder queryBuilder, RowMapper<T> rowMapper) {
         String query = queryBuilder.build();
-        log.debug("Query : " + query);
+        log.debug("Query : {}", query);
         return jdbcTemplate.query(query, rowMapper);
     }
 }

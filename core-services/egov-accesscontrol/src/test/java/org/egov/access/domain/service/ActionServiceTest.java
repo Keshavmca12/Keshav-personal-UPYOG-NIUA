@@ -2,9 +2,9 @@ package org.egov.access.domain.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.when;
 
-import java.io.UnsupportedEncodingException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -23,7 +23,6 @@ import org.egov.access.persistence.repository.rowmapper.ActionValidationRowMappe
 import org.egov.access.web.contract.action.ActionRequest;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.request.User;
-import org.json.JSONException;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -32,15 +31,6 @@ import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnitRunner;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
-
-import java.io.UnsupportedEncodingException;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.Assert.assertEquals;
-import static org.mockito.Mockito.when;
 
 @RunWith(MockitoJUnitRunner.class)
 public class ActionServiceTest {
@@ -69,12 +59,11 @@ public class ActionServiceTest {
 	}
 
 	@Test
-	public void testShouldReturnActionsForUserRole() throws Exception {
+	public void testShouldReturnActionsForUserRole() {
 
 		ActionSearchCriteria actionSearchCriteria = ActionSearchCriteria.builder().build();
 
-		List<Object> actionsExpected = getActions();
-		ActionFinderQueryBuilder queryBuilder = new ActionFinderQueryBuilder(actionSearchCriteria);
+		List<Action> actionsExpected = getActions();
 		when(repository.run(Mockito.any(ActionFinderQueryBuilder.class), Mockito.any(ActionRowMapper.class)))
 				.thenReturn(actionsExpected);
 
@@ -88,11 +77,11 @@ public class ActionServiceTest {
 		when(repository.run(Mockito.any(ValidateActionQueryBuilder.class),
 				Mockito.any(ActionValidationRowMapper.class))).thenReturn(Arrays.asList(expectedValidation));
 
-		assert (actionService.validate(ValidateActionCriteria.builder().build()).isAllowed());
+		assertTrue(actionService.validate(ValidateActionCriteria.builder().build()).isAllowed());
 	}
 
-	private List<Object> getActions() {
-		List<Object> actions = new ArrayList<>();
+	private List<Action> getActions() {
+		List<Action> actions = new ArrayList<>();
 		Action action1 = Action.builder().id(1L).name("Create Complaint").displayName("Create Complaint").createdBy(1L)
 				.lastModifiedBy(1L).url("/createcomplaint").build();
 		Action action2 = Action.builder().id(2L).name("Update Complaint").displayName("Update Complaint").createdBy(1L)
@@ -126,7 +115,7 @@ public class ActionServiceTest {
 
 		Boolean exist = actionService.checkActionNameExit("test");
 
-		assertThat(exist == false);
+		assertThat(exist).isFalse();
 	}
 
 	@Test
@@ -136,7 +125,7 @@ public class ActionServiceTest {
 
 		Boolean exist = actionService.checkCombinationOfUrlAndqueryparamsExist("/test", "tenant");
 
-		assertThat(exist == false);
+		assertThat(exist).isFalse();
 	}
 
 	@Test
@@ -157,18 +146,19 @@ public class ActionServiceTest {
 	}
 
 	@Test
-	public void testShouldGetModules() throws UnsupportedEncodingException, JSONException {
+	public void testShouldGetModules() {
 
 		ActionRequest actionRequest = new ActionRequest();
 
 		actionRequest.setRequestInfo(getRequestInfo());
 
-		when(actionRepository.getAllActions(actionRequest)).thenReturn(getActionList());
+		List<Action> expected = getActionList();
+		when(actionRepository.getAllActions(actionRequest)).thenReturn(expected);
 
 		List<Action> actions = actionService.getAllActions(actionRequest);
 
-		assertThat(getActionList().size() == actions.size());
-		assertThat(actions.equals(getActionList()));
+		assertThat(actions).hasSameSizeAs(expected);
+		assertThat(actions).isEqualTo(expected);
 
 	}
 

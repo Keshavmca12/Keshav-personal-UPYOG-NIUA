@@ -19,7 +19,6 @@ import org.egov.access.util.Utils;
 import org.egov.access.web.contract.action.ActionRequest;
 import org.egov.access.web.contract.action.Module;
 import org.json.JSONException;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.io.UnsupportedEncodingException;
@@ -30,13 +29,12 @@ import java.util.stream.Collectors;
 @Slf4j
 public class ActionService {
 
-	private BaseRepository repository;
+	private final BaseRepository repository;
 
-	private ActionRepository actionRepository;
+	private final ActionRepository actionRepository;
 
-	private MdmsRepository mdmsRepository;
+	private final MdmsRepository mdmsRepository;
 
-	@Autowired
 	public ActionService(BaseRepository repository, ActionRepository actionRepository, MdmsRepository mdmsRepository) {
 		this.repository = repository;
 		this.actionRepository = actionRepository;
@@ -115,9 +113,8 @@ public class ActionService {
 
 		boolean isAuthorized = uris.contains(uriToBeAuthorized) || containsRegexUri(regexUris, uriToBeAuthorized);
 
-		log.info("Request tenant ids:  " + authorizeRequest.getTenantIds());
-		log.info("Role {} has access to requested URI {} : {}", applicableRoles, uriToBeAuthorized,
-                isAuthorized);
+		log.info("Request tenant ids: {}", authorizeRequest.getTenantIds());
+		log.info("Role {} has access to requested URI {} : {}", applicableRoles, uriToBeAuthorized, isAuthorized);
 
 		return isAuthorized;
 	}

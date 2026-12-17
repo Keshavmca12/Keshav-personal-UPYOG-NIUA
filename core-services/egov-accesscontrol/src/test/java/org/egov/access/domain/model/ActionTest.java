@@ -13,7 +13,7 @@ public class ActionTest {
 		Action action2 = Action.builder().id(1L).name("Create Complaint").url("/createcomplaint")
 				.displayName("Create Complaint").serviceCode("test").build();
 
-		assertTrue(action1.equals(action2));
+		assertEquals(action1, action2);
 		assertEquals(action1.hashCode(), action2.hashCode());
 	}
 
@@ -24,7 +24,7 @@ public class ActionTest {
 		Action action2 = Action.builder().id(2L).name("Update Complaint").url("/updatecomplaint")
 				.displayName("Update Complaint").serviceCode("test").build();
 
-		assertFalse(action1.equals(action2));
+		assertNotEquals(action1, action2);
 		assertNotEquals(action1.hashCode(), action2.hashCode());
 	}
 }

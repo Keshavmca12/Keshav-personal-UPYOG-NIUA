@@ -4,8 +4,8 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.*;
 import org.egov.access.domain.model.Action;
 
+import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
 
 @Getter
@@ -25,16 +25,16 @@ public class ActionContract {
 	private String serviceCode;
 
 	@JsonFormat(pattern = "dd/MM/yyyy")
-	private Date createdDate;
+	private Instant createdDate;
 
 	private Long createdBy;
 
-	private Date lastModifiedDate;
+	private Instant lastModifiedDate;
 
 	private Long lastModifiedBy;
 
 	public List<ActionContract> getActions(List<Action> actions) {
-		List<ActionContract> actionsContractList = new ArrayList<ActionContract>();
+		List<ActionContract> actionsContractList = new ArrayList<>();
 		for (Action action : actions) {
 			ActionContract actionContract = ActionContract.builder().name(action.getName()).id(action.getId())
 					.createdBy(action.getCreatedBy()).createdDate(action.getCreatedDate())

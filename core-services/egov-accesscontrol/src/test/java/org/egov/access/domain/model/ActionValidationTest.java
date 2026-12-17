@@ -1,5 +1,7 @@
 package org.egov.access.domain.model;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import org.junit.Test;
 
 public class ActionValidationTest {
@@ -8,7 +10,7 @@ public class ActionValidationTest {
 	public void testActionValidationContainsInfoAboutAnActionIsAllowedOrNot() {
 		ActionValidation actionValidation = ActionValidation.builder().allowed(true).build();
 
-		assert (actionValidation.isAllowed());
+		assertThat(actionValidation.isAllowed()).isTrue();
 	}
 
 }

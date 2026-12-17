@@ -22,7 +22,7 @@ public class RoleContract {
 	private String description;
 
 	public List<RoleContract> getRoles(List<Role> roles) {
-		List<RoleContract> roleContracts = new ArrayList<RoleContract>();
+		List<RoleContract> roleContracts = new ArrayList<>();
 		for (Role role : roles) {
 			RoleContract roleContract = RoleContract.builder().name(role.getName()).code(role.getCode())
 					.description(role.getDescription()).build();

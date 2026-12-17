@@ -10,8 +10,6 @@ import org.junit.Test;
 
 public class ActionFinderQueryBuilderTest {
 
-	private ActionQueryBuilder actionQueryBuilder;
-
 	@Test
 	public void testQueryToFindRoles() {
 		ActionSearchCriteria criteria = ActionSearchCriteria.builder().tenantId("ap.public")
@@ -71,12 +69,17 @@ public class ActionFinderQueryBuilderTest {
 	}
 
 	@Test
-	public void testQueryCreateAction() {
-
-		actionQueryBuilder.insertActionQuery();
-
-		String expectedQuery = "";
-
+	public void testActionQueryBuilderStaticQueries() {
+		assertEquals(
+				"INSERT INTO eg_action(id,name,url,servicecode,queryparams,parentmodule,ordernumber,displayname,enabled,createdby,lastmodifiedby,createddate,lastmodifieddate) values "
+						+ "(nextval('seq_eg_action'),:name,:url,:servicecode,:queryparams,:parentmodule,:ordernumber,:displayname,:enabled,:createdby,:lastmodifiedby,:createddate,:lastmodifieddate)",
+				ActionQueryBuilder.insertActionQuery());
+		assertEquals(
+				"update eg_action set url=:url,servicecode=:servicecode, queryparams=:queryparams, parentmodule=:parentmodule,ordernumber=:ordernumber,displayname=:displayname,enabled=:enabled,lastmodifiedby=:lastmodifiedby,lastmodifieddate=:lastmodifieddate where name=:name",
+				ActionQueryBuilder.updateActionQuery());
+		assertEquals("select id from eg_action where name= :name", ActionQueryBuilder.checkActionNameExit());
+		assertEquals("select id from eg_action where url=:url and queryparams=:queryparams",
+				ActionQueryBuilder.checkCombinationOfUrlAndqueryparamsExist());
 	}
 
 }

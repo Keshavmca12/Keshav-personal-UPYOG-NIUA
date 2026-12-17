@@ -70,9 +70,10 @@ public class RoleActionServiceTest {
 
 		lenient().when(roleActionRepository.checkActionNamesAreExistOrNot(any(RoleActionsRequest.class))).thenReturn(false);
 
-		boolean exist = roleActionService.checkActionNamesAreExistOrNot(any(RoleActionsRequest.class));
+		RoleActionsRequest request = new RoleActionsRequest();
+		boolean exist = roleActionService.checkActionNamesAreExistOrNot(request);
 
-		assertThat(exist == false);
+		assertThat(exist).isFalse();
 	}
 
 	@Test
@@ -81,9 +82,10 @@ public class RoleActionServiceTest {
 		lenient().when(roleActionRepository.addUniqueValidationForTenantAndRoleAndAction(any(RoleActionsRequest.class)))
 				.thenReturn(false);
 
-		boolean exist = roleActionService.addUniqueValidationForTenantAndRoleAndAction(any(RoleActionsRequest.class));
+		RoleActionsRequest request = new RoleActionsRequest();
+		boolean exist = roleActionService.addUniqueValidationForTenantAndRoleAndAction(request);
 
-		assertThat(exist == false);
+		assertThat(exist).isFalse();
 
 	}
 

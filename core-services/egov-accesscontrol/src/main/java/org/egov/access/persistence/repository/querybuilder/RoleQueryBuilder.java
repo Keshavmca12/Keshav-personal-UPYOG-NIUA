@@ -2,12 +2,14 @@ package org.egov.access.persistence.repository.querybuilder;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Component;
-
-@Component
 public class RoleQueryBuilder {
 
+	private RoleQueryBuilder() {
+	}
+
 	private static final Logger logger = LoggerFactory.getLogger(RoleQueryBuilder.class);
+
+	private static final String CHECK_ROLE_NAME_DUPLICATION_QUERY = "select code from eg_ms_role where name=:name";
 
 	public static String insertRoleQuery() {
 
@@ -22,9 +24,7 @@ public class RoleQueryBuilder {
 	}
 
 	public static String checkRoleNameDuplicationValidationErrors() {
-
-		return "select code from eg_ms_role where name=:name";
-
+		return CHECK_ROLE_NAME_DUPLICATION_QUERY;
 	}
 
 }
