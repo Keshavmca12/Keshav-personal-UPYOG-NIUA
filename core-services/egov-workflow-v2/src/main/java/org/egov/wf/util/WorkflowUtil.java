@@ -24,17 +24,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import org.egov.wf.web.models.*;
-
-import java.util.*;
-import java.util.stream.Collectors;
-
-
 @Component
 public class WorkflowUtil {
-
-    private ObjectMapper mapper;
 
     private WorkflowConfig config;
 
@@ -42,8 +33,7 @@ public class WorkflowUtil {
 
 
     @Autowired
-    public WorkflowUtil(ObjectMapper mapper, WorkflowConfig config, BusinessServiceRepository businessServiceRepository) {
-        this.mapper = mapper;
+    public WorkflowUtil(WorkflowConfig config, BusinessServiceRepository businessServiceRepository) {
         this.config = config;
         this.businessServiceRepository = businessServiceRepository;
     }
@@ -58,7 +48,7 @@ public class WorkflowUtil {
      */
     public AuditDetails getAuditDetails(String by, Boolean isCreate) {
         Long time = System.currentTimeMillis();
-        if(isCreate)
+        if (Boolean.TRUE.equals(isCreate))
             return AuditDetails.builder().createdBy(by).lastModifiedBy(by).createdTime(time).lastModifiedTime(time).build();
         else
             return AuditDetails.builder().lastModifiedBy(by).lastModifiedTime(time).build();
@@ -73,15 +63,13 @@ public class WorkflowUtil {
      */
     public Boolean isRoleAvailable(String tenantId,List<Role> userRoles, List<String> actionRoles){
         Boolean flag = false;
- //       List<String> allowedRoles = Arrays.asList(actionRoles.get(0).split(","));
         if(CollectionUtils.isEmpty(userRoles))
             return false;
         for(Role role : userRoles) {
-            if(isTenantIdValid(role.getTenantId(),tenantId)){
-                if (actionRoles.contains(role.getCode()) || actionRoles.contains("*")) {
-                    flag = true;
-                    break;
-                }
+            if(isTenantIdValid(role.getTenantId(),tenantId)
+                    && (actionRoles.contains(role.getCode()) || actionRoles.contains("*"))) {
+                flag = true;
+                break;
             }
         }
         return flag;
@@ -96,7 +84,6 @@ public class WorkflowUtil {
      */
     public Boolean isRoleAvailable(List<String> userRoles, List<String> actionRoles){
         Boolean flag = false;
-        //       List<String> allowedRoles = Arrays.asList(actionRoles.get(0).split(","));
         if(CollectionUtils.isEmpty(userRoles))
             return false;
 

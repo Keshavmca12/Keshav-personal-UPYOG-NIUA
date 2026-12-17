@@ -35,18 +35,15 @@ public class BusinessMasterService {
 
     private BusinessServiceRepository repository;
 
-    private MDMSService mdmsService;
-
     private CacheManager cacheManager;
 
     @Autowired
     public BusinessMasterService(Producer producer, WorkflowConfig config, EnrichmentService enrichmentService,
-                                 BusinessServiceRepository repository, MDMSService mdmsService, CacheManager cacheManager) {
+                                 BusinessServiceRepository repository, CacheManager cacheManager) {
         this.producer = producer;
         this.config = config;
         this.enrichmentService = enrichmentService;
         this.repository = repository;
-        this.mdmsService = mdmsService;
         this.cacheManager = cacheManager;
     }
 
@@ -92,7 +89,10 @@ public class BusinessMasterService {
 
 
     private void evictAllCacheValues(String cacheName) {
-        cacheManager.getCache(cacheName).clear();
+        org.springframework.cache.Cache cache = cacheManager.getCache(cacheName);
+        if (cache != null) {
+            cache.clear();
+        }
     }
     
     public Long getMaxBusinessServiceSla(ProcessInstanceSearchCriteria criteria) {
@@ -101,10 +101,8 @@ public class BusinessMasterService {
         searchCriteria.setTenantId(tenantId);
         searchCriteria.setBusinessServices(Collections.singletonList(criteria.getBusinessService()));
         List<BusinessService> businessServices = repository.getBusinessServices(searchCriteria);
-        enrichmentService.enrichTenantIdForStateLevel(tenantId,businessServices);
-
-        Long maxSla = businessServices.get(0).getBusinessServiceSla();
-        return maxSla;
+        enrichmentService.enrichTenantIdForStateLevel(tenantId, businessServices);
+        return businessServices.get(0).getBusinessServiceSla();
     }
 
 

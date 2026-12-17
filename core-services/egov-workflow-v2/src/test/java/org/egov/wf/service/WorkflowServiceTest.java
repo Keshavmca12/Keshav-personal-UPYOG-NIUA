@@ -1044,7 +1044,7 @@ class WorkflowServiceTest {
 
     @Test
     void testStatusCount() {
-        ArrayList<Object> objectList = new ArrayList<>();
+        ArrayList<Map<String, Object>> objectList = new ArrayList<>();
         when(this.worKflowRepository.getProcessInstancesStatusCount((ProcessInstanceSearchCriteria) any()))
                 .thenReturn(objectList);
         RequestInfo requestInfo = new RequestInfo();
@@ -1160,7 +1160,7 @@ class WorkflowServiceTest {
     void testStatusCountWithTrueService() {
         doNothing().when(this.workflowUtil)
                 .enrichStatusesInSearchCriteria((RequestInfo) any(), (ProcessInstanceSearchCriteria) any());
-        ArrayList<Object> objectList = new ArrayList<>();
+        ArrayList<Map<String, Object>> objectList = new ArrayList<>();
         when(this.worKflowRepository.getInboxStatusCount((ProcessInstanceSearchCriteria) any())).thenReturn(objectList);
         when(this.worKflowRepository.getProcessInstancesStatusCount((ProcessInstanceSearchCriteria) any()))
                 .thenReturn(new ArrayList<>());
@@ -1246,7 +1246,7 @@ class WorkflowServiceTest {
                 .enrichStatusesInSearchCriteria((RequestInfo) any(), (ProcessInstanceSearchCriteria) any());
         when(this.worKflowRepository.getInboxStatusCount((ProcessInstanceSearchCriteria) any()))
                 .thenReturn(new ArrayList<>());
-        ArrayList<Object> objectList = new ArrayList<>();
+        ArrayList<Map<String, Object>> objectList = new ArrayList<>();
         when(this.worKflowRepository.getProcessInstancesStatusCount((ProcessInstanceSearchCriteria) any()))
                 .thenReturn(objectList);
 

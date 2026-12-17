@@ -18,9 +18,11 @@ import org.springframework.util.ObjectUtils;
 import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Map;
 
 @Repository
 @Slf4j
+@SuppressWarnings("java:S1874")
 public class WorKflowRepository {
 
     private WorkflowQueryBuilder queryBuilder;
@@ -111,14 +113,14 @@ public class WorKflowRepository {
      * @param criteria
      * @return
      */
-    public List getInboxStatusCount(ProcessInstanceSearchCriteria criteria) {
+    public List<Map<String, Object>> getInboxStatusCount(ProcessInstanceSearchCriteria criteria) {
         List<Object> preparedStmtList = new ArrayList<>();
         String query = queryBuilder.getInboxCount(criteria, preparedStmtList,Boolean.TRUE);
         log.info(query);
         return jdbcTemplate.queryForList(query, preparedStmtList.toArray());
     }
 
-    public List getProcessInstancesStatusCount(ProcessInstanceSearchCriteria criteria){
+    public List<Map<String, Object>> getProcessInstancesStatusCount(ProcessInstanceSearchCriteria criteria){
         List<Object> preparedStmtList = new ArrayList<>();
         String query = queryBuilder.getProcessInstanceCount(criteria, preparedStmtList,Boolean.TRUE);
         return  jdbcTemplate.queryForList(query, preparedStmtList.toArray());

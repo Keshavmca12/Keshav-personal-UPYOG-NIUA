@@ -13,6 +13,7 @@ import java.util.LinkedList;
 import java.util.List;
 
 @Component
+@SuppressWarnings("java:S1874")
 public class EscalationRepository {
 
 

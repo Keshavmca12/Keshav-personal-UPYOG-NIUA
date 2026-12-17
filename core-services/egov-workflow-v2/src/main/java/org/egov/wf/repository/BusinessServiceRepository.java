@@ -29,6 +29,7 @@ import java.util.*;
 
 @Slf4j
 @Repository
+@SuppressWarnings("java:S1874")
 public class BusinessServiceRepository {
 
 

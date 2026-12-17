@@ -103,7 +103,7 @@ public class EscalationUtil {
         if(day == null)
             return null;
 
-        return Double.valueOf(day*24*60*60*1000).longValue();
+        return (long) (day * 24L * 60 * 60 * 1000);
     }
 
 
@@ -118,7 +118,7 @@ public class EscalationUtil {
         HashMap<String, String> errorMap = new HashMap<>();
         List<Escalation> escalations = new LinkedList<>();
 
-        for(HashMap map : configs){
+        for (HashMap<String, Object> map : configs) {
             String configBusinessService = (String) map.get("businessService");
 
             if(!configBusinessService.equalsIgnoreCase(businessService))
@@ -159,9 +159,7 @@ public class EscalationUtil {
      */
     public List<String> getTenantIds(Object mdmsData){
 
-        List<String> tenantIds = JsonPath.read(mdmsData, JSONPATH_TEANANTIDS);
-        return tenantIds;
-
+        return JsonPath.read(mdmsData, JSONPATH_TEANANTIDS);
     }
 
 
