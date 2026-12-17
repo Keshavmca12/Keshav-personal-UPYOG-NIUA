@@ -109,6 +109,76 @@ public class RedirectControllerTest {
     }
 
     @Test
+    public void redirectResolvesPaygovTxnIdFromNttLabelTest() throws Exception {
+        when(transactionService.getTransactions(any(TransactionCriteria.class))).thenReturn(Collections.emptyList());
+        mockMvc.perform(post("/transaction/v1/_redirect")
+                        .param(PgConstants.PG_TXN_IN_LABEL_NTTDATA, "TXN_NTT2")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED))
+                .andExpect(status().isFound());
+    }
+
+    @Test
+    public void redirectPaygovWithReturnUrlKeyInFormDataTest() throws Exception {
+        Transaction txn = Transaction.builder().txnId("TXN_PG").gateway("PAYGOV").build();
+        when(transactionService.getTransactions(any(TransactionCriteria.class))).thenReturn(Collections.singletonList(txn));
+
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        form.add("originalreturnurl", "https://example.org/return");
+        form.add("eg_pg_txnid", "TXN_PG");
+        form.add("checksum", "1");
+
+        mockMvc.perform(post("/transaction/v1/_redirect")
+                        .params(form)
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED))
+                .andExpect(status().isFound());
+    }
+
+    @Test
+    public void redirectResolvesTxnFromReturnUrlWhenFormLabelNullTest() throws Exception {
+        when(transactionService.getTransactions(any(TransactionCriteria.class))).thenReturn(Collections.emptyList());
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        form.add(PgConstants.PG_TXN_IN_LABEL, "");
+        mockMvc.perform(post("/transaction/v1/_redirect")
+                        .params(form)
+                        .param("originalreturnurl", "https://example.org?" + PgConstants.PG_TXN_IN_LABEL + "=TXN_SPLIT")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED))
+                .andExpect(status().isFound());
+    }
+
+    @Test
+    public void redirectFallbackUsesFormReturnUrlWhenOriginalParamMissingTest() throws Exception {
+        when(transactionService.getTransactions(any(TransactionCriteria.class))).thenReturn(Collections.emptyList());
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        form.add("originalreturnurl", "https://example.org/from-form");
+        mockMvc.perform(post("/transaction/v1/_redirect")
+                        .params(form)
+                        .param("eg_pg_txnid", "TXN_FORM")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED))
+                .andExpect(status().isFound());
+    }
+
+    @Test
+    public void redirectResolvesTxnIdFromNttLabelWhenPaygovLabelAbsentTest() throws Exception {
+        when(transactionService.getTransactions(any(TransactionCriteria.class))).thenReturn(Collections.emptyList());
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        form.add(PgConstants.PG_TXN_IN_LABEL_NTTDATA, "TXN_NTT_ONLY");
+        mockMvc.perform(post("/transaction/v1/_redirect")
+                        .params(form)
+                        .param("originalreturnurl", "https://example.org/return")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED))
+                .andExpect(status().isFound());
+    }
+
+    @Test
+    public void redirectResolvesTxnIdFromReturnUrlWhenTxnParamsMissingTest() throws Exception {
+        when(transactionService.getTransactions(any(TransactionCriteria.class))).thenReturn(Collections.emptyList());
+        mockMvc.perform(post("/transaction/v1/_redirect")
+                        .param("originalreturnurl", "https://example.org/return?" + PgConstants.PG_TXN_IN_LABEL + "=TXN_URL_ONLY")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED))
+                .andExpect(status().isFound());
+    }
+
+    @Test
     public void redirectExceptionHandlerFallsBackToDefaultTest() throws Exception {
         when(transactionService.getTransactions(any(TransactionCriteria.class)))
                 .thenThrow(new RuntimeException("boom"));

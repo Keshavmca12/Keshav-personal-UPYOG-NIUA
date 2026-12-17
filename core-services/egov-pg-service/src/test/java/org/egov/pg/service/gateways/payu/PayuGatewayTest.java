@@ -84,6 +84,41 @@ public class PayuGatewayTest {
     }
 
     @Test
+    public void generateRedirectUriWithNullEmailTest() throws Exception {
+        Transaction txn = GatewayTestFixtures.sampleTransaction();
+        txn.getUser().setEmailId(null);
+        when(restTemplate.postForLocation(anyString(), any())).thenReturn(new URI("https://test.payu.in/pay"));
+        assertNotNull(payuGateway.generateRedirectURI(txn));
+    }
+
+    @Test
+    public void fetchStatusCallbackSuccessWithValidHashUsesVerifyTest() throws Exception {
+        PayuResponse payuResponse = buildCallbackResponse("success", "100.00");
+        Map<String, String> params = objectMapper.convertValue(payuResponse, Map.class);
+        String verifyBody = "{\"transaction_details\":{\"PG_TXN_001\":{\"status\":\"success\",\"amt\":\"100.00\",\"mihpayid\":\"MID2\",\"unmappedstatus\":\"captured\",\"mode\":\"CC\"}}}";
+        when(restTemplate.postForEntity(anyString(), any(), eq(String.class)))
+                .thenReturn(ResponseEntity.ok(verifyBody));
+
+        Transaction result = payuGateway.fetchStatus(GatewayTestFixtures.sampleTransaction(), params);
+        assertEquals(Transaction.TxnStatusEnum.SUCCESS, result.getTxnStatus());
+        assertEquals("MID2", result.getGatewayTxnId());
+    }
+
+    @Test(expected = ServiceCallException.class)
+    public void fetchStatusVerifyPaymentInvalidJsonTest() {
+        when(restTemplate.postForEntity(anyString(), any(), eq(String.class)))
+                .thenReturn(ResponseEntity.ok("not-json"));
+        payuGateway.fetchStatus(GatewayTestFixtures.sampleTransaction(), Collections.emptyMap());
+    }
+
+    @Test(expected = ServiceCallException.class)
+    public void fetchStatusVerifyPaymentRestErrorTest() {
+        when(restTemplate.postForEntity(anyString(), any(), eq(String.class)))
+                .thenThrow(new RestClientException("down"));
+        payuGateway.fetchStatus(GatewayTestFixtures.sampleTransaction(), Collections.emptyMap());
+    }
+
+    @Test
     public void fetchStatusFromCallbackWithValidHashTest() throws Exception {
         PayuResponse payuResponse = new PayuResponse();
         payuResponse.setTxnid("PG_TXN_001");
@@ -119,6 +154,33 @@ public class PayuGatewayTest {
         Transaction result = payuGateway.fetchStatus(GatewayTestFixtures.sampleTransaction(), params);
         assertEquals(Transaction.TxnStatusEnum.FAILURE, result.getTxnStatus());
         assertNotNull(result.getGatewayStatusCode());
+    }
+
+    private PayuResponse buildCallbackResponse(String status, String amount) throws Exception {
+        PayuResponse payuResponse = new PayuResponse();
+        payuResponse.setTxnid("PG_TXN_001");
+        payuResponse.setAmount(amount);
+        payuResponse.setProductinfo("Property Tax");
+        payuResponse.setFirstname("Test User");
+        payuResponse.setEmail("test@example.com");
+        payuResponse.setStatus(status);
+        payuResponse.setUdf1("");
+        payuResponse.setUdf2("");
+        payuResponse.setUdf3("");
+        payuResponse.setUdf4("");
+        payuResponse.setUdf5("");
+        payuResponse.setMihpayid("MID1");
+        payuResponse.setMode("CC");
+        payuResponse.setUnmappedstatus("captured");
+        payuResponse.setErrorCode("");
+        payuResponse.setErrorMessage("");
+
+        String hashSequence = "eCwWELxi|" + status + "||||||" + payuResponse.getUdf5() + "|"
+                + payuResponse.getUdf4() + "|" + payuResponse.getUdf3() + "|" + payuResponse.getUdf2() + "|"
+                + payuResponse.getUdf1() + "|" + payuResponse.getEmail() + "|" + payuResponse.getFirstname() + "|"
+                + payuResponse.getProductinfo() + "|" + amount + "|" + payuResponse.getTxnid() + "|gtKFFx";
+        payuResponse.setHash(sha512(hashSequence));
+        return payuResponse;
     }
 
   private static String sha512(String input) throws Exception {

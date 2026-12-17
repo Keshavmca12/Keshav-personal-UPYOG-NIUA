@@ -49,6 +49,39 @@ public class TransactionQueryBuilderTest {
     }
 
     @Test
+    public void buildTimeRangeQueryAppendsAndWhenWherePresentTest() {
+        TransactionCriteria criteria = TransactionCriteria.builder()
+                .tenantId("pb")
+                .userUuid("u1")
+                .billId("b1")
+                .consumerCode("c1")
+                .receipt("r1")
+                .build();
+        List<Object> params = new ArrayList<>();
+
+        String query = TransactionQueryBuilder.getPaymentSearchQueryByCreatedTimeRange(criteria, 1000L, 2000L, params);
+
+        assertTrue(query.contains(" AND "));
+        assertTrue(query.contains("pg.created_time >= ?"));
+        assertEquals(7, params.size());
+    }
+
+    @Test
+    public void buildQueryWithOffsetOnlyWhenLimitZeroTest() {
+        TransactionCriteria criteria = TransactionCriteria.builder()
+                .tenantId("pb")
+                .limit(0)
+                .offset(3)
+                .build();
+        List<Object> params = new ArrayList<>();
+
+        String query = TransactionQueryBuilder.getPaymentSearchQueryByCreatedTimeRange(criteria, params);
+
+        assertTrue(query.contains("offset ?"));
+        assertEquals(2, params.size());
+    }
+
+    @Test
     public void buildQueryWithoutCriteriaOmitsWhereClause() {
         TransactionCriteria criteria = new TransactionCriteria();
         List<Object> params = new ArrayList<>();

@@ -44,4 +44,11 @@ public class QuartzConfigTest {
     public void quartzDataSourceBeanCanBeCreated() {
         assertNotNull(quartzConfig.quartzDataSource());
     }
+
+    @Test
+    public void postConstructInitDoesNotFailTest() throws Exception {
+        java.lang.reflect.Method init = QuartzConfig.class.getDeclaredMethod("init");
+        init.setAccessible(true);
+        init.invoke(quartzConfig);
+    }
 }

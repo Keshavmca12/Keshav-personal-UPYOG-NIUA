@@ -51,4 +51,22 @@ public class HexTest {
         assertNotNull(hex.encode("hi"));
         assertNotNull(hex.encode("hi".getBytes()));
     }
+
+    @Test
+    public void decodeUnsupportedCharsetReturnsNullTest() {
+        Hex hex = new Hex("INVALID-CHARSET-NAME");
+        assertEquals(null, hex.decode("ab".getBytes()));
+    }
+
+    @Test
+    public void decodeObjectInvalidTypeTest() {
+        Hex hex = new Hex();
+        assertEquals(null, hex.decode(Integer.valueOf(1)));
+    }
+
+    @Test
+    public void encodeObjectInvalidTypeTest() throws Exception {
+        Hex hex = new Hex();
+        assertEquals(null, hex.encode(Integer.valueOf(1)));
+    }
 }

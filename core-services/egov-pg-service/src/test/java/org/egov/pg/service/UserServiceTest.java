@@ -204,6 +204,28 @@ public class UserServiceTest {
         verify(centralInstanceUtil).getStateLevelTenant("pb.amritsar");
     }
 
+    @Test(expected = NullPointerException.class)
+    public void getUserSearchExceptionTest() {
+        RequestInfo requestInfo = new RequestInfo();
+        when(restTemplate.postForObject(anyString(), any(), eq(UserResponse.class)))
+                .thenThrow(new RestClientException("search down"));
+        userService.getUser(requestInfo, "9999999999", "pb.amritsar", "Citizen");
+    }
+
+    @Test
+    public void initalizeSystemuserCreateReturnsEmptyUsersTest() throws Exception {
+        UserResponse emptySearch = new UserResponse();
+        emptySearch.setUser(Collections.emptyList());
+        when(restTemplate.postForObject(anyString(), any(), eq(UserResponse.class)))
+                .thenReturn(emptySearch, new UserResponse());
+        try {
+            invokeInitSystemUser();
+            org.junit.Assert.fail("Expected CustomException");
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            assertTrue(e.getCause() instanceof CustomException);
+        }
+    }
+
     @Test
     public void createUserBuildsTenantFromTransactionTest() {
         User created = validCitizen();

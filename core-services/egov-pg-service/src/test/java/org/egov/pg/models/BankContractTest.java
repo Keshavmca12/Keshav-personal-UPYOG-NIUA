@@ -22,4 +22,18 @@ public class BankContractTest {
         built.setCode("test");
     }
 
+    @Test
+    public void coversAdditionalConstructors() {
+        assertEquals(Long.valueOf(5L), new BankContract("5").getId());
+        Bank bank = new Bank();
+        bank.setId(1L);
+        bank.setCode("c");
+        bank.setName("n");
+        bank.setType("t");
+        bank.setActive(true);
+        BankContract fromBank = new BankContract(bank);
+        assertEquals(bank.getCode(), fromBank.getCode());
+        assertEquals(bank.getName(), fromBank.getName());
+    }
+
 }
