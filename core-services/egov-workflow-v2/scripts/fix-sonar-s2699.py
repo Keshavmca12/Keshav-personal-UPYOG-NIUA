@@ -6,9 +6,21 @@ import sys
 from pathlib import Path
 
 MODULE = Path(__file__).resolve().parents[1]
-ISSUES_JSON = Path(
-    "/home/ubuntu/.cursor/projects/agent-repos-Keshav-personal-UPYOG-NIUA/uploads/egov-workflow-v2_c48c.json"
-)
+def _issues_json_path() -> Path:
+    for path in (
+        MODULE / "sonar-issues-export.json",
+        Path(
+            "/home/ubuntu/.cursor/projects/agent-repos-Keshav-personal-UPYOG-NIUA/uploads/egov-workflow-v2_c48c.json"
+        ),
+    ):
+        if path.is_file():
+            return path
+    raise FileNotFoundError(
+        "Sonar export missing: add core-services/egov-workflow-v2/sonar-issues-export.json"
+    )
+
+
+ISSUES_JSON = _issues_json_path()
 
 
 def load_s2699_lines() -> dict[str, set[int]]:

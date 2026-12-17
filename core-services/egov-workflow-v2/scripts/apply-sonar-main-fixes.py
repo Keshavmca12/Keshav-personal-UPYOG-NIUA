@@ -7,11 +7,21 @@ import re
 from pathlib import Path
 
 MODULE = Path(__file__).resolve().parents[1]
-ISSUES = json.loads(
-    Path(
-        "/home/ubuntu/.cursor/projects/agent-repos-Keshav-personal-UPYOG-NIUA/uploads/egov-workflow-v2_c48c.json"
-    ).read_text()
-)["issues"]
+def _issues_json_path() -> Path:
+    for path in (
+        MODULE / "sonar-issues-export.json",
+        Path(
+            "/home/ubuntu/.cursor/projects/agent-repos-Keshav-personal-UPYOG-NIUA/uploads/egov-workflow-v2_c48c.json"
+        ),
+    ):
+        if path.is_file():
+            return path
+    raise FileNotFoundError(
+        "Sonar export missing: add core-services/egov-workflow-v2/sonar-issues-export.json"
+    )
+
+
+ISSUES = json.loads(_issues_json_path().read_text())["issues"]
 
 
 def remove_imports_for_s1128():
