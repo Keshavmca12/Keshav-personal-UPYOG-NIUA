@@ -182,4 +182,36 @@ class UserRepositoryUnitTest {
         assertThrows(IllegalStateException.class, () -> userRepository.create(
                 User.builder().tenantId("pb").username("u").roles(new HashSet<>()).build()));
     }
+
+    @Test void remainingBranchCoverage() {
+        User unknownRoleUser = User.builder().id(1L).tenantId("pb.amritsar").uuid("u1")
+                .roles(new HashSet<>(Set.of(Role.builder().code("UNKNOWN").build()))).build();
+        when(jdbcTemplate.query(anyString(), any(Object[].class), eq(userResultSetExtractor)))
+                .thenReturn(List.of(unknownRoleUser), List.of(User.builder().id(2L).tenantId("pb").uuid("u2").roles(null).build()));
+        when(roleRepository.findRolesByCode(any(), eq("pb"))).thenReturn(Set.of(
+                Role.builder().code("CITIZEN").name("Citizen").description("d").tenantId("pb").build()));
+        userRepository.findAll(UserSearchCriteria.builder().tenantId("pb.amritsar").build());
+        userRepository.findAll(UserSearchCriteria.builder().tenantId("pb").build());
+
+        Role roleNoTenant = Role.builder().code("CITIZEN").build();
+        when(roleRepository.findRolesByCode(any(), any())).thenReturn(Set.of(
+                Role.builder().code("CITIZEN").name("C").description("d").tenantId("pb").build()));
+        userRepository.create(User.builder().tenantId("pb.amritsar").username("nt").type(UserType.CITIZEN)
+                .roles(new HashSet<>(Set.of(roleNoTenant))).loggedInUserId(3L).build());
+
+        when(jdbcTemplate.queryForList(anyString(), any(Object[].class), eq(Long.class))).thenReturn(Collections.emptyList());
+        userRepository.findAllV2(UserSearchCriteria.builder().tenantId("pb").roleCodes(List.of("R")).build());
+        when(jdbcTemplate.queryForList(anyString(), any(Object[].class), eq(Long.class))).thenReturn(List.of(1L));
+        when(jdbcTemplate.query(anyString(), any(Object[].class), eq(userResultSetExtractor))).thenReturn(Collections.emptyList());
+        userRepository.findAll(UserSearchCriteria.builder().tenantId("pb").roleCodes(List.of("R")).id(List.of(99L)).build());
+
+        Role role = Role.builder().code("CITIZEN").tenantId("pb").build();
+        User oldUser = User.builder().id(1L).username("u").tenantId("pb").type(UserType.CITIZEN)
+                .roles(new HashSet<>(Set.of(role))).password("pwd").mobileNumber("9").dob(new Date())
+                .bloodGroup(BloodGroup.B_POSITIVE).photo("stored").passwordExpiryDate(new Date()).build();
+        User sparse = User.builder().tenantId("pb").roles(new HashSet<>(Set.of(role))).gender(Gender.TRANSGENDER).build();
+        userRepository.update(sparse, oldUser, 1L, "uuid");
+        userRepository.findUsersWithRole(UserSearchCriteria.builder().tenantId("pb").roleCodes(List.of("CITIZEN")).build());
+    }
+
 }
