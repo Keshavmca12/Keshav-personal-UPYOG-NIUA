@@ -28,6 +28,20 @@ class UserModelBranchCoverageTest {
     }
 
     @Test
+    void permanentAddressAndDualAddressListBranches() {
+        assertFalse(User.builder().permanentAddress(null).build().isPermanentAddressInvalid());
+        assertFalse(User.builder().permanentAddress(validAddress()).build().isPermanentAddressInvalid());
+        User dual = User.builder()
+                .correspondenceAddress(Address.builder().city("c").build())
+                .permanentAddress(Address.builder().pinCode("1").build()).build();
+        assertEquals(2, dual.getPermanentAndCorrespondenceAddresses().size());
+        assertEquals(1, User.builder().permanentAddress(Address.builder().pinCode("1").build()).build()
+                .getPermanentAndCorrespondenceAddresses().size());
+        assertEquals(1, User.builder().correspondenceAddress(Address.builder().city("c").build()).build()
+                .getPermanentAndCorrespondenceAddresses().size());
+    }
+
+    @Test
     void validateNewUser_eachFailureBranch() {
         assertThrows(InvalidUserCreateException.class, () -> validBase().toBuilder().username(null).build().validateNewUser());
         assertThrows(InvalidUserCreateException.class, () -> validBase().toBuilder().name(null).build().validateNewUser(true));

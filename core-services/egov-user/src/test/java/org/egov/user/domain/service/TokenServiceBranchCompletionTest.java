@@ -185,6 +185,22 @@ class TokenServiceBranchCompletionTest {
     }
 
     @Test
+    void getUser_stateLevelTenantWithoutDot() {
+        Map<String, Object> userReq = new HashMap<>();
+        userReq.put("id", 30L);
+        userReq.put("uuid", "u");
+        userReq.put("userName", "n");
+        userReq.put("tenantId", "pb");
+        userReq.put("active", true);
+        when(valueOperations.get("access_token:state")).thenReturn(Map.of("UserRequest", userReq));
+        when(userService.decryptUserWithContext(any(), any())).thenReturn(
+                org.egov.user.domain.model.User.builder().id(30L).username("n").tenantId("pb").active(true).build());
+        ReflectionTestUtils.setField(tokenService, "isRoleStateLevel", true);
+        when(actionRestRepository.getActionByRoleCodes(any(), eq("pb"), any())).thenReturn(List.of());
+        assertNotNull(tokenService.getUser("state").getActions());
+    }
+
+    @Test
     void opaque_nullUserDetailBranch() {
         when(valueOperations.get("access_token:missing")).thenReturn(null);
         assertThrows(org.egov.user.domain.exception.InvalidAccessTokenException.class,

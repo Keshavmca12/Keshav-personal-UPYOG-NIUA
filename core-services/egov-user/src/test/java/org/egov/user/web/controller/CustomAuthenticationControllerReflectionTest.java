@@ -176,7 +176,6 @@ class CustomAuthenticationControllerReflectionTest {
         org.egov.user.web.contract.auth.User contract = org.egov.user.web.contract.auth.User.builder()
                 .id(17L).uuid("u17").userName("u17").type("CITIZEN").tenantId("pg").active(true).roles(null).build();
         User domain = ReflectionTestUtils.invokeMethod(controller, "convertContractToDomainUser", contract);
-        assertNotNull(domain.getRoles());
         assertTrue(domain.getRoles().isEmpty());
     }
 

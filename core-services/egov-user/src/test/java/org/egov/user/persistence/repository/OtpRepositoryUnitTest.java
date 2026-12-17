@@ -23,8 +23,10 @@ class OtpRepositoryUnitTest {
   @Test void otp(){
     when(rest.postForObject(contains("s"),any(),eq(OtpResponse.class))).thenReturn(new OtpResponse(Otp.builder().validationSuccessful(true).identity("9").build(),null));
     assertTrue(repo.isOtpValidationComplete(OtpValidationRequest.builder().mobileNumber("9").tenantId("t").otpReference("r").build()));
-    when(rest.postForObject(contains("v"),any(),eq(OtpResponse.class))).thenReturn(new OtpResponse(Otp.builder().validationSuccessful(true).build(),null),new OtpResponse(null,null));
+    when(rest.postForObject(contains("v"),any(),eq(OtpResponse.class))).thenReturn(new OtpResponse(Otp.builder().validationSuccessful(true).build(),null),
+        new OtpResponse(null, null), new OtpResponse(null, null));
     assertTrue(repo.validateOtp(OtpValidateRequest.builder().build()));
+    when(rest.postForObject(contains("v"),any(),eq(OtpResponse.class))).thenReturn(null);
     assertFalse(repo.validateOtp(OtpValidateRequest.builder().build()));
     doThrow(HttpClientErrorException.create(HttpStatus.BAD_REQUEST,"b",null,"e".getBytes(),StandardCharsets.UTF_8)).when(rest).postForObject(contains("v"),any(),eq(OtpResponse.class));
     assertThrows(ServiceCallException.class,()->repo.validateOtp(OtpValidateRequest.builder().build()));

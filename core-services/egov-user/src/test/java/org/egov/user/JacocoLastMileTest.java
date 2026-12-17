@@ -74,6 +74,17 @@ class JacocoLastMileTest {
         doReturn(List.of(User.builder().uuid("y").roles(null).build()))
                 .when(encService).decryptJson(any(), any(), anyString(), anyString(), any());
         util.decryptObject(enc, "User", User.class, null);
+
+        assertTrue(util.isUserDecryptingForSelf(
+                List.of(User.builder().uuid("self").build()),
+                org.egov.common.contract.request.User.builder().uuid("self").build()));
+        assertTrue((Boolean) ReflectionTestUtils.invokeMethod(util, "isUserObjectEncrypted",
+                User.builder().pan("4|secret").build()));
+        var withUuid = User.builder().uuid("solo").mobileNumber("2|c").build();
+        doReturn(List.of(User.builder().uuid("solo").build())).when(encService).decryptJson(any(), any(), anyString(), anyString(), any());
+        util.decryptObject(withUuid, null, User.class,
+                org.egov.common.contract.request.RequestInfo.builder()
+                        .userInfo(org.egov.common.contract.request.User.builder().uuid("solo").build()).build());
     }
 
     @Test
@@ -145,5 +156,8 @@ class JacocoLastMileTest {
     void secureUser_nullRolesListPath() {
         assertTrue(new SecureUser(org.egov.user.web.contract.auth.User.builder().userName("u").active(true).roles(null).build())
                 .getRoleCodes().isEmpty());
+        var withRoles = org.egov.user.web.contract.auth.User.builder().userName("u").active(true)
+                .roles(Set.of(new org.egov.user.web.contract.auth.Role("N", "ADMIN", "pb"))).build();
+        assertEquals(1, new SecureUser(withRoles).getRoleCodes().size());
     }
 }

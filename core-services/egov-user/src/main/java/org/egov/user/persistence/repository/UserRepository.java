@@ -165,7 +165,7 @@ public class UserRepository {
         if (user.getRoles().size() > 0) {
             saveUserRoles(user);
         }
-        if (user.getPermanentAndCorrespondenceAddresses() != null) {
+        if (!user.getPermanentAndCorrespondenceAddresses().isEmpty()) {
             saveAddressIfValid(user.getCorrespondenceAddress(), savedUser, "correspondence");
             saveAddressIfValid(user.getPermanentAddress(), savedUser, "permanent");
         }
@@ -200,11 +200,11 @@ public class UserRepository {
         }else {
             updateAuditDetails(oldUser, userId, uuid);
             namedParameterJdbcTemplate.update(userTypeQueryBuilder.getUpdateUserQuery(), updateuserInputs);
-            if (user.getRoles() != null && !CollectionUtils.isEmpty(user.getRoles()) && !oldUser.getRoles().equals(user.getRoles())) {
+            if (!CollectionUtils.isEmpty(user.getRoles()) && !oldUser.getRoles().equals(user.getRoles())) {
                 validateAndEnrichRoles(Collections.singletonList(user));
                 updateRoles(user);
             }
-            if (user.getPermanentAndCorrespondenceAddresses() != null) {
+            if (!user.getPermanentAndCorrespondenceAddresses().isEmpty()) {
                 // this will update the addresses only if the address soft update flag is enabled from properties file
             // this is put to bypass existing logic of updating addresses where addresses were deleted and recreated
             if (addressSoftUpdateFlag) {
@@ -273,7 +273,7 @@ public class UserRepository {
         Map<String, Role> roleCodeMap = fetchRolesFromMdms(users);
 
         for (User user : users) {
-            if (!isNull(user.getRoles())) {
+            if (!CollectionUtils.isEmpty(user.getRoles())) {
                 for (Role role : user.getRoles()) {
                     if (roleCodeMap.containsKey(role.getCode())) {
                         role.setDescription(roleCodeMap.get(role.getCode()).getDescription());
@@ -298,7 +298,7 @@ public class UserRepository {
         for (User user : users) {
             log.info("enrichRoles - User {} (UUID: {}) has {} roles before enrichment",
                     user.getId(), user.getUuid(), RoleLogUtil.collectionSize(user.getRoles()));
-            if (user.getRoles() != null) {
+            if (!CollectionUtils.isEmpty(user.getRoles())) {
                 for (Role role : user.getRoles()) {
                     log.info("  - Role: code={}, tenantId={}, name={}", role.getCode(), role.getTenantId(), role.getName());
                 }
@@ -309,7 +309,7 @@ public class UserRepository {
         log.info("enrichRoles - fetched {} role definitions from MDMS", roleCodeMap.size());
 
         for (User user : users) {
-            if (!isNull(user.getRoles())) {
+            if (!CollectionUtils.isEmpty(user.getRoles())) {
                 for (Role role : user.getRoles()) {
                     if (roleCodeMap.containsKey(role.getCode())) {
                         log.debug("Enriching role {} with name and description", role.getCode());
@@ -330,7 +330,7 @@ public class UserRepository {
         Set<String> roleCodes = new HashSet<>();
 
         for (User user : users) {
-            if (!isNull(user.getRoles()) && !user.getRoles().isEmpty()) {
+            if (!CollectionUtils.isEmpty(user.getRoles())) {
                 for (Role role : user.getRoles())
                     roleCodes.add(role.getCode());
             }
@@ -544,7 +544,7 @@ public class UserRepository {
         updateAuditDetails(oldUser, userId, uuid);
 
         namedParameterJdbcTemplate.update(userTypeQueryBuilder.getUpdateUserQuery(), updateuserInputs);// This step will remain same as it is updating the user details only
-        if (user.getRoles() != null && !CollectionUtils.isEmpty(user.getRoles()) && !oldUser.getRoles().equals(user.getRoles())) {
+        if (!CollectionUtils.isEmpty(user.getRoles()) && !oldUser.getRoles().equals(user.getRoles())) {
             validateAndEnrichRoles(Collections.singletonList(user));
             updateRoles(user);
         }

@@ -83,14 +83,15 @@ public class UserResultSetExtractorV2 implements ResultSetExtractor<List<User>> 
                     }
                 }
 
-                if (rs.getInt(GENDER) == 1) {
-                    user.setGender(Gender.FEMALE);
-                } else if (rs.getInt(GENDER) == 2) {
-                    user.setGender(Gender.MALE);
-                } else if (rs.getInt(GENDER) == 3) {
-                    user.setGender(Gender.OTHERS);
-                } else if (rs.getInt(GENDER) == 4) {
-                    user.setGender(Gender.TRANSGENDER);
+                Gender mappedGender = switch (rs.getInt(GENDER)) {
+                    case 1 -> Gender.FEMALE;
+                    case 2 -> Gender.MALE;
+                    case 3 -> Gender.OTHERS;
+                    case 4 -> Gender.TRANSGENDER;
+                    default -> null;
+                };
+                if (mappedGender != null) {
+                    user.setGender(mappedGender);
                 }
                 for (GuardianRelation guardianRelation : GuardianRelation.values()) {
                     if (guardianRelation.toString().equals(rs.getString("guardianrelation"))) {

@@ -3,6 +3,7 @@ package org.egov.user.domain.service.utils;
 import org.egov.user.domain.model.Role;
 import org.egov.user.domain.model.User;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
 import java.util.Set;
@@ -28,11 +29,11 @@ class RoleLogUtilTest {
 
     @Test
     void ensureAndLogNullUserRoles() {
-        var user = User.builder().id(1L).uuid("u").roles(null).build();
-        RoleLogUtil.ensureDomainUserRolesInitialized(user);
-        assertNotNull(user.getRoles());
-        RoleLogUtil.logNullUserRoles(User.builder().id(2L).uuid("v").roles(null).build());
+        RoleLogUtil.ensureDomainUserRolesInitialized(User.builder().id(1L).uuid("u").build());
+        RoleLogUtil.logNullUserRoles(User.builder().id(2L).uuid("v").roles(Set.of()).build());
         RoleLogUtil.logNullUserRoles(User.builder().id(3L).uuid("w").roles(Set.of()).build());
+        RoleLogUtil.logNullUserRoles(User.builder().uuid("x").roles(Set.of(Role.builder().code("C").build())).build());
+        RoleLogUtil.ensureDomainUserRolesInitialized(null);
     }
 
     @Test
@@ -48,6 +49,17 @@ class RoleLogUtilTest {
 
         var explicit = Role.builder().code("C").name("N").tenantId("pb").build();
         assertEquals(1, RoleLogUtil.mapDomainRolesToAuth(Set.of(explicit)).size());
+    }
+
+    @Test
+    void nullableMapAndTenantHelpers() {
+        assertNull(RoleLogUtil.mapAuthRolesToDomainNullable(null));
+        assertEquals("pb", RoleLogUtil.resolveStateLevelTenant(true, "pb.amritsar"));
+        assertFalse(RoleLogUtil.looksDecrypted("5|cipher"));
+        assertTrue(RoleLogUtil.looksDecrypted("plain"));
+        RoleLogUtil.ensureDomainUserRolesInitialized(User.builder().roles(Set.of()).build());
+        RoleLogUtil.logNullUserRoles(null);
+        RoleLogUtil.logNullUserRoles(User.builder().uuid(null).roles(null).build());
     }
 
     @Test

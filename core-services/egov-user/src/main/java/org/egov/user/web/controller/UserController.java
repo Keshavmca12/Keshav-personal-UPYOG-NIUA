@@ -160,7 +160,7 @@ public class UserController {
         log.info("AuthUser roles: {} (size: {})",
             authUser.getRoles(), RoleLogUtil.collectionSizeLabel(authUser.getRoles()));
 
-        if (authUser.getRoles() != null && !authUser.getRoles().isEmpty()) {
+        if (!org.springframework.util.CollectionUtils.isEmpty(authUser.getRoles())) {
             authUser.getRoles().forEach(role ->
                 log.info("  Role - code: {}, name: {}, tenantId: {}",
                     role.getCode(), role.getName(), role.getTenantId())

@@ -84,11 +84,8 @@ public class TokenService {
         if (userDetail != null && userDetail.getSecureUser() != null) {
             SecureUser secureUser = userDetail.getSecureUser();
 
-            String tenantId = null;
-            if (isRoleStateLevel && (secureUser.getTenantId() != null && secureUser.getTenantId().contains(".")))
-                tenantId = secureUser.getTenantId().split("\\.")[0];
-            else
-                tenantId = secureUser.getTenantId();
+            String tenantId = RoleLogUtil.resolveStateLevelTenant(
+                    isRoleStateLevel, secureUser.getTenantId());
 
             // Create RequestInfo with authToken for access-control authentication
             // This ensures external access-control services can authenticate the request

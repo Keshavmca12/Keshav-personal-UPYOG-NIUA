@@ -101,7 +101,8 @@ class UserRepositoryJacocoFinalTest {
 
     @Test
     void enrichRoles_onlyNullRolesUserHitsWarningLine() {
-        User nullRoles = User.builder().id(9L).uuid("only-null").tenantId("pb").roles(null).build();
+        User nullRoles = User.builder().id(9L).uuid("only-null").tenantId("pb").build();
+        ReflectionTestUtils.setField(nullRoles, "roles", null);
         ReflectionTestUtils.invokeMethod(userRepository, "enrichRoles", List.of(nullRoles));
     }
 
@@ -109,7 +110,8 @@ class UserRepositoryJacocoFinalTest {
     void enrichRoles_nullRolesWarningAndRoleLogs() {
         User withRoles = User.builder().id(1L).uuid("a").tenantId("pb")
                 .roles(new HashSet<>(Set.of(Role.builder().code("CITIZEN").name("n").tenantId("pb").build()))).build();
-        User nullRoles = User.builder().id(2L).uuid("b").tenantId("pb").roles(null).build();
+        User nullRoles = User.builder().id(2L).uuid("b").tenantId("pb").build();
+        ReflectionTestUtils.setField(nullRoles, "roles", null);
         User missingMdms = User.builder().id(3L).uuid("c").tenantId("pb")
                 .roles(new HashSet<>(Set.of(Role.builder().code("NOT_IN_MDMS").build()))).build();
         ReflectionTestUtils.invokeMethod(userRepository, "enrichRoles", List.of(withRoles, nullRoles, missingMdms));
@@ -177,5 +179,52 @@ class UserRepositoryJacocoFinalTest {
         Map<String, Object> map = new HashMap<>();
         ReflectionTestUtils.invokeMethod(userRepository, "populateStandardUserUpdateFields", map, sparse, oldUser, 1L);
         assertEquals(BloodGroup.A_POSITIVE.toString(), map.get("BloodGroup"));
+    }
+
+    @Test
+    void update_nonDigilockerRoleAndAddressBranches() {
+        ReflectionTestUtils.setField(userRepository, "addressSoftUpdateFlag", false);
+        Role citizen = Role.builder().code("CITIZEN").tenantId("pb").build();
+        User oldUser = User.builder().id(1L).username("u").tenantId("pb").type(UserType.CITIZEN)
+                .roles(new HashSet<>(Set.of(citizen))).password("p").mobileNumber("9").dob(new Date()).build();
+        User update = User.builder().tenantId("pb")
+                .roles(new HashSet<>(Set.of(Role.builder().code("EMPLOYEE").tenantId("pb").build())))
+                .permanentAddress(Address.builder().type(AddressType.PERMANENT).address("a").city("c").pinCode("1").build())
+                .build();
+        when(roleRepository.findRolesByCode(any(), any())).thenReturn(Set.of(
+                Role.builder().code("EMPLOYEE").name("E").description("d").tenantId("pb").build()));
+        userRepository.update(update, oldUser, 1L, "uuid");
+        verify(addressRepository).update(any(), any(), eq("pb"));
+    }
+
+    @Test
+    void validateAndEnrichRoles_invalidRoleThrows() {
+        User bad = User.builder().tenantId("pb.x")
+                .roles(new HashSet<>(Set.of(Role.builder().code("MISSING").build()))).build();
+        assertThrows(org.egov.tracer.model.CustomException.class,
+                () -> ReflectionTestUtils.invokeMethod(userRepository, "validateAndEnrichRoles", List.of(bad)));
+    }
+
+    @Test
+    void populateUpdateFields_httpPhotoUsesOld() {
+        User oldUser = User.builder().password("p").mobileNumber("9").dob(new Date()).type(UserType.CITIZEN)
+                .photo("stored").passwordExpiryDate(new Date()).build();
+        Map<String, Object> map = new HashMap<>();
+        ReflectionTestUtils.invokeMethod(userRepository, "populateStandardUserUpdateFields", map,
+                User.builder().photo("https://cdn/new").build(), oldUser, 1L);
+        assertEquals("stored", map.get("Photo"));
+    }
+
+    @Test
+    void createWithAddressV2_andRoleFilterIntersect() {
+        Role citizen = Role.builder().code("CITIZEN").tenantId("pb").build();
+        userRepository.createWithAddressV2(User.builder().tenantId("pb").username("v2").type(UserType.CITIZEN).loggedInUserId(1L)
+                .roles(new HashSet<>(Set.of(citizen)))
+                .addresses(new HashSet<>(Set.of(Address.builder().type(AddressType.OTHER).address("a").city("c").pinCode("1").build())))
+                .build());
+        when(jdbcTemplate.queryForList(anyString(), any(Object[].class), eq(Long.class))).thenReturn(List.of(5L, 6L));
+        when(jdbcTemplate.query(anyString(), any(Object[].class), eq(userResultSetExtractor))).thenReturn(List.of());
+        userRepository.findAll(UserSearchCriteria.builder().tenantId("pb").roleCodes(List.of("CITIZEN"))
+                .id(List.of(5L, 99L)).build());
     }
 }

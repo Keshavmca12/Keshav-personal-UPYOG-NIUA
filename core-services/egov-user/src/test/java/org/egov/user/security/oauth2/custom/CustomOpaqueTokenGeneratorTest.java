@@ -66,6 +66,8 @@ class CustomOpaqueTokenGeneratorTest {
 
         org.egov.user.domain.model.User domainUser = org.egov.user.domain.model.User.builder()
                 .id(1L).uuid("u").username("n").mobileNumber("9876543210").tenantId("t").type(UserType.CITIZEN).active(true).build();
+        domainUser = domainUser.toBuilder().roles(java.util.Set.of(
+                org.egov.user.domain.model.Role.builder().code("CITIZEN").name("C").tenantId("t").build())).build();
         when(userService.decryptUserWithContext(any(), any())).thenReturn(domainUser);
 
         OAuth2AccessToken token = generator.generate(context);

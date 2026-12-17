@@ -75,8 +75,7 @@ public class CustomOpaqueTokenGenerator implements OAuth2TokenGenerator<OAuth2Ac
                     userToStore = convertToContractUser(decryptedDomainUser);
 
                     // Check if mobile number was successfully decrypted
-                    boolean mobileDecrypted = userToStore.getMobileNumber() != null &&
-                        !userToStore.getMobileNumber().contains("|");
+                    boolean mobileDecrypted = RoleLogUtil.looksDecrypted(userToStore.getMobileNumber());
                     log.info("REDIS STORE: User data decryption completed. Mobile decrypted: {}", mobileDecrypted);
                 } catch (Exception e) {
                     log.warn("REDIS STORE: Failed to decrypt user data, storing encrypted data. Error: {} - {}",
@@ -90,7 +89,7 @@ public class CustomOpaqueTokenGenerator implements OAuth2TokenGenerator<OAuth2Ac
             // CRITICAL: Log roles before storing in Redis
             log.info("REDIS STORE: User {} has {} roles", userToStore.getUserName(),
                      RoleLogUtil.collectionSizeLabel(userToStore.getRoles()));
-            if (userToStore.getRoles() != null) {
+            if (!org.springframework.util.CollectionUtils.isEmpty(userToStore.getRoles())) {
                 userToStore.getRoles().forEach(role ->
                     log.info("REDIS STORE: Role - code: {}, name: {}, tenantId: {}",
                              role.getCode(), role.getName(), role.getTenantId())

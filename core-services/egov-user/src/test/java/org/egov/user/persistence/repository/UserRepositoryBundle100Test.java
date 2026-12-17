@@ -25,6 +25,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -204,5 +205,74 @@ class UserRepositoryBundle100Test {
     void roleCount_nullRolesViaEnrichLog() {
         User u = User.builder().id(8L).uuid("z").tenantId("pb").roles(null).build();
         ReflectionTestUtils.invokeMethod(repo, "enrichRoles", List.of(u));
+    }
+
+    @Test
+    void applyRoleSearchFilter_emptyUserIdsReturnsEarly() {
+        when(jdbcTemplate.queryForList(anyString(), any(Object[].class), eq(Long.class))).thenReturn(List.of());
+        assertTrue(repo.findAll(UserSearchCriteria.builder().tenantId("pb").roleCodes(List.of("R")).build()).isEmpty());
+    }
+
+    @Test
+    void saveAddressIfValid_permanentBranch() {
+        User saved = User.builder().id(7L).username("u").tenantId("pb").build();
+        ReflectionTestUtils.invokeMethod(repo, "saveAddressIfValid",
+                Address.builder().type(AddressType.PERMANENT).address("a").city("c").pinCode("1").build(),
+                saved, "permanent");
+        verify(addressRepository).create(any(), eq(7L), eq("pb"));
+    }
+
+    @Test
+    void populate_httpPhotoAndSaveCorrAddress() {
+        User oldUser = User.builder().password("p").mobileNumber("9").dob(new Date()).type(UserType.CITIZEN)
+                .photo("stored").passwordExpiryDate(new Date()).build();
+        Map<String, Object> map = new HashMap<>();
+        ReflectionTestUtils.invokeMethod(repo, "populateStandardUserUpdateFields", map,
+                User.builder().photo("https://new").build(), oldUser, 1L);
+        assertEquals("stored", map.get("Photo"));
+        User saved = User.builder().id(4L).username("u").tenantId("pb").build();
+        ReflectionTestUtils.invokeMethod(repo, "saveAddressIfValid",
+                Address.builder().type(AddressType.CORRESPONDENCE).address("a").city("c").pinCode("1").build(),
+                saved, "correspondence");
+        verify(addressRepository).create(any(), eq(4L), eq("pb"));
+    }
+
+    @Test
+    void updateV2_skipsWhenRolesEmpty() {
+        Role role = Role.builder().code("CITIZEN").tenantId("pb").build();
+        User oldUser = User.builder().id(1L).username("u").tenantId("pb").type(UserType.CITIZEN)
+                .roles(new HashSet<>(Set.of(role))).password("p").mobileNumber("9").dob(new Date()).build();
+        repo.updateV2(User.builder().tenantId("pb").roles(new HashSet<>()).build(), oldUser, 1L, "uuid");
+        verify(roleRepository, never()).findRolesByCode(any(), any());
+    }
+
+    @Test
+    void createV2_noAddresses_andUpdateV2SameRoles() {
+        Role role = Role.builder().code("CITIZEN").tenantId("pb").build();
+        when(roleRepository.findRolesByCode(any(), any())).thenReturn(Set.of(
+                Role.builder().code("CITIZEN").name("C").description("d").tenantId("pb").build()));
+        repo.createWithAddressV2(User.builder().tenantId("pb").username("na").type(UserType.CITIZEN).loggedInUserId(1L)
+                .roles(new HashSet<>(Set.of(role))).build());
+        User old = User.builder().id(1L).username("u").tenantId("pb").type(UserType.CITIZEN)
+                .roles(new HashSet<>(Set.of(role))).password("p").mobileNumber("9").dob(new Date()).build();
+        repo.updateV2(User.builder().tenantId("pb").roles(new HashSet<>(Set.of(role))).build(), old, 1L, "uuid");
+        Map<String, Object> map = new HashMap<>();
+        User sparseOld = User.builder().password("p").mobileNumber("9").dob(new Date()).type(UserType.CITIZEN)
+                .photo("stored").passwordExpiryDate(new Date()).build();
+        ReflectionTestUtils.invokeMethod(repo, "populateStandardUserUpdateFields", map,
+                User.builder().bloodGroup(null).build(), sparseOld, 1L);
+        assertEquals("", map.get("BloodGroup"));
+        map.clear();
+        ReflectionTestUtils.invokeMethod(repo, "populateStandardUserUpdateFields", map,
+                User.builder().photo("local").build(), sparseOld, 1L);
+    }
+
+    @Test
+    void update_skipsRoleBlockWhenUnchanged() {
+        Role role = Role.builder().code("CITIZEN").tenantId("pb").build();
+        User oldUser = User.builder().id(1L).username("u").tenantId("pb").type(UserType.CITIZEN)
+                .roles(new HashSet<>(Set.of(role))).password("p").mobileNumber("9").dob(new Date()).build();
+        repo.update(User.builder().tenantId("pb").roles(new HashSet<>(Set.of(role))).build(), oldUser, 1L, "uuid");
+        verify(roleRepository, never()).findRolesByCode(any(), any());
     }
 }

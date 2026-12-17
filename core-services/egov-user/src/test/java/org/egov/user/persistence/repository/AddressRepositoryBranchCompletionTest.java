@@ -42,6 +42,9 @@ class AddressRepositoryBranchCompletionTest {
     void deleteEntityAddresses_skipsWhenNoIds() {
         ReflectionTestUtils.invokeMethod(repo, "deleteEntityAddresses", List.of());
         verify(np, never()).update(eq(AddressRepository.DELETE_ADDRESSES), anyMap());
+        ReflectionTestUtils.invokeMethod(repo, "deleteEntityAddresses",
+                List.of(Address.builder().id(5L).type(AddressType.PERMANENT).build()));
+        verify(np).update(eq(AddressRepository.DELETE_ADDRESSES), anyMap());
     }
 
     @Test

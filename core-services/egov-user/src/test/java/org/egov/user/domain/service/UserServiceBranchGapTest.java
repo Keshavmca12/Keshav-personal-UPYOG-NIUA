@@ -293,6 +293,17 @@ class UserServiceBranchGapTest {
     @Test
     void validateAndEnrichCitizen_digilockerNonOtpPath() {
         ReflectionTestUtils.setField(userService, "isCitizenLoginOtpBased", false);
+        User digiOnly = User.builder().username("999").type(UserType.CITIZEN).digilockerRegistration(true).build();
+        ReflectionTestUtils.invokeMethod(userService, "validateAndEnrichCitizen", digiOnly);
+        assertEquals("999", digiOnly.getMobileNumber());
+        User nonDigi = User.builder().username("999").type(UserType.CITIZEN).digilockerRegistration(false).build();
+        ReflectionTestUtils.invokeMethod(userService, "validateAndEnrichCitizen", nonDigi);
+        assertNull(nonDigi.getMobileNumber());
+    }
+
+    @Test
+    void validateAndEnrichCitizen_digilockerCreateCitizen() {
+        ReflectionTestUtils.setField(userService, "isCitizenLoginOtpBased", false);
         User digi = User.builder().username("9876543210").password(VALID_PASSWORD).tenantId("pb.city")
                 .type(UserType.CITIZEN).digilockerRegistration(true).name("n").active(true)
                 .roles(Set.of(Role.builder().code("C").build())).build();
@@ -402,5 +413,128 @@ class UserServiceBranchGapTest {
         when(userRepository.findAll(any())).thenReturn(List.of(existing), List.of(update));
         userService.updateUserV2(update, ri());
         verify(userRepository, never()).resetFailedLoginAttemptsForUser(anyString());
+    }
+
+    @Test
+    void validateAndEnrichCitizen_otpNumericSetsMobile() {
+        ReflectionTestUtils.setField(userService, "isCitizenLoginOtpBased", true);
+        User user = User.builder().username("9876543210").password(VALID_PASSWORD).tenantId("pb")
+                .type(UserType.CITIZEN).name("n").active(true).roles(Set.of(Role.builder().code("C").build())).build();
+        when(userRepository.isUserPresent(anyString(), anyString(), any())).thenReturn(false);
+        when(userRepository.create(any())).thenAnswer(i -> i.getArgument(0));
+        userService.createCitizen(user, ri());
+        assertEquals("9876543210", user.getMobileNumber());
+    }
+
+    @Test
+    void validateUserRoles_withRolesPasses() {
+        assertDoesNotThrow(() -> ReflectionTestUtils.invokeMethod(userService, "validateUserRoles",
+                User.builder().roles(Set.of(Role.builder().code("C").build())).build()));
+    }
+
+    @Test
+    void updateWithoutOtpValidation_noResetWhenAlreadyUnlocked() {
+        User existing = User.builder().uuid("u").tenantId("pb").type(UserType.CITIZEN).accountLocked(false)
+                .username("u").password(VALID_PASSWORD).roles(Set.of(Role.builder().code("C").build())).build();
+        User update = existing.toBuilder().accountLocked(false).password(VALID_PASSWORD).build();
+        when(userRepository.findAll(any())).thenReturn(List.of(existing), List.of(update));
+        userService.updateWithoutOtpValidation(update, ri());
+        verify(userRepository, never()).resetFailedLoginAttemptsForUser(anyString());
+    }
+
+    @Test
+    void updateUserV2_noResetWhenStillLockedOrAlreadyUnlocked() {
+        User locked = User.builder().uuid("u").tenantId("pb").type(UserType.CITIZEN).accountLocked(true)
+                .username("u").password(VALID_PASSWORD).roles(Set.of(Role.builder().code("C").build())).build();
+        when(userRepository.findAll(any())).thenReturn(List.of(locked), List.of(locked.toBuilder().accountLocked(true).build()));
+        userService.updateUserV2(locked.toBuilder().accountLocked(true).password(VALID_PASSWORD).build(), ri());
+        User unlocked = locked.toBuilder().accountLocked(false).build();
+        User wasOpen = User.builder().uuid("u2").tenantId("pb").type(UserType.CITIZEN).accountLocked(false)
+                .username("u2").password(VALID_PASSWORD).roles(Set.of(Role.builder().code("C").build())).build();
+        when(userRepository.findAll(any())).thenReturn(List.of(wasOpen), List.of(wasOpen.toBuilder().accountLocked(false).build()));
+        userService.updateUserV2(wasOpen.toBuilder().accountLocked(false).password(VALID_PASSWORD).build(), ri());
+        verify(userRepository, never()).resetFailedLoginAttemptsForUser("u2");
+    }
+
+    @Test
+    void updateWithoutOtp_noResetWhenExistingNotLocked() {
+        User existing = User.builder().id(1L).uuid("u").tenantId("pb").type(UserType.CITIZEN).accountLocked(false)
+                .username("u").password(VALID_PASSWORD).roles(Set.of(Role.builder().code("C").build())).build();
+        User update = existing.toBuilder().accountLocked(false).password(VALID_PASSWORD).build();
+        when(userRepository.findAll(any())).thenReturn(List.of(existing), List.of(update));
+        userService.updateWithoutOtpValidation(update, ri());
+        verify(userRepository, never()).resetFailedLoginAttemptsForUser(anyString());
+    }
+
+    @Test
+    void updateWithoutOtp_unlockBranchFalseWhenStillLocked() {
+        User locked = User.builder().uuid("u").tenantId("pb").type(UserType.CITIZEN).accountLocked(true)
+                .username("u").password(VALID_PASSWORD).roles(Set.of(Role.builder().code("C").build())).build();
+        User stillLocked = locked.toBuilder().accountLocked(true).password(VALID_PASSWORD).build();
+        when(userRepository.findAll(any())).thenReturn(List.of(locked), List.of(stillLocked));
+        userService.updateWithoutOtpValidation(stillLocked, ri());
+        verify(userRepository, never()).resetFailedLoginAttemptsForUser(anyString());
+    }
+
+    @Test
+    void updateWithoutOtp_userStaysLockedNoReset() {
+        User locked = User.builder().uuid("u").tenantId("pb").type(UserType.CITIZEN).accountLocked(true)
+                .username("u").password(VALID_PASSWORD).roles(Set.of(Role.builder().code("C").build())).build();
+        when(userRepository.findAll(any())).thenReturn(List.of(locked), List.of(locked));
+        userService.updateWithoutOtpValidation(locked, ri());
+        verify(userRepository, never()).resetFailedLoginAttemptsForUser(anyString());
+    }
+
+    @Test
+    void updatePassword_loggedInCitizenWhenOtpDisabledSucceeds() {
+        ReflectionTestUtils.setField(userService, "isCitizenLoginOtpBased", false);
+        User citizen = User.builder().id(1L).uuid("u").username("u").tenantId("pb").type(UserType.CITIZEN)
+                .password(VALID_PASSWORD).roles(Set.of(Role.builder().code("C").build())).build();
+        when(userRepository.findAll(any())).thenReturn(List.of(citizen));
+        userService.updatePasswordForLoggedInUser(LoggedInUserUpdatePasswordRequest.builder()
+                .userName("u").tenantId("pb").type(UserType.CITIZEN)
+                .existingPassword(VALID_PASSWORD).newPassword(VALID_PASSWORD).build());
+    }
+
+    @Test
+    void updatePassword_loggedInEmployeeOtpDisabledThrows() {
+        ReflectionTestUtils.setField(userService, "isEmployeeLoginOtpBased", true);
+        User employee = User.builder().id(1L).uuid("e").username("e").tenantId("pb").type(UserType.EMPLOYEE)
+                .password(VALID_PASSWORD).roles(Set.of(Role.builder().code("E").build())).build();
+        when(userRepository.findAll(any())).thenReturn(List.of(employee));
+        assertThrows(InvalidUpdatePasswordRequestException.class, () -> userService.updatePasswordForLoggedInUser(
+                LoggedInUserUpdatePasswordRequest.builder().userName("e").tenantId("pb").type(UserType.EMPLOYEE)
+                        .existingPassword(VALID_PASSWORD).newPassword(VALID_PASSWORD).build()));
+    }
+
+    @Test
+    void updateWithoutOtp_staysLockedSkipsReset() {
+        User locked = User.builder().uuid("u").tenantId("pb").type(UserType.CITIZEN).accountLocked(true)
+                .username("u").password(VALID_PASSWORD).roles(Set.of(Role.builder().code("C").build())).build();
+        when(userRepository.findAll(any())).thenReturn(List.of(locked), List.of(locked.toBuilder().accountLocked(true).build()));
+        userService.updateWithoutOtpValidation(locked.toBuilder().accountLocked(true).password(VALID_PASSWORD).build(), ri());
+        verify(userRepository, never()).resetFailedLoginAttemptsForUser(anyString());
+    }
+
+    @Test
+    void updatePassword_successWhenOtpFlagsOff() {
+        User citizen = User.builder().id(1L).uuid("u").username("u").tenantId("pb").type(UserType.CITIZEN)
+                .password(VALID_PASSWORD).roles(Set.of(Role.builder().code("C").build())).build();
+        when(userRepository.findAll(any())).thenReturn(List.of(citizen));
+        userService.updatePasswordForLoggedInUser(LoggedInUserUpdatePasswordRequest.builder()
+                .userName("u").tenantId("pb").type(UserType.CITIZEN)
+                .existingPassword(VALID_PASSWORD).newPassword(VALID_PASSWORD).build());
+        when(encryptionDecryptionUtil.decryptObject(any(), any(), any(), any())).thenReturn(citizen);
+        when(otpRepository.validateOtp(any())).thenReturn(true);
+        userService.updatePasswordForNonLoggedInUser(NonLoggedInUserUpdatePasswordRequest.builder()
+                .userName("u").tenantId("pb").type(UserType.CITIZEN).otpReference("o").newPassword(VALID_PASSWORD).build(), ri());
+        User employee = User.builder().id(2L).uuid("e").username("e").tenantId("pb").type(UserType.EMPLOYEE)
+                .password(VALID_PASSWORD).roles(Set.of(Role.builder().code("E").build())).build();
+        when(userRepository.findAll(any())).thenReturn(List.of(employee));
+        when(encryptionDecryptionUtil.decryptObject(any(), any(), any(), any())).thenReturn(employee);
+        when(otpRepository.validateOtp(any())).thenReturn(true);
+        ReflectionTestUtils.setField(userService, "isEmployeeLoginOtpBased", false);
+        userService.updatePasswordForNonLoggedInUser(NonLoggedInUserUpdatePasswordRequest.builder()
+                .userName("e").tenantId("pb").type(UserType.EMPLOYEE).otpReference("o").newPassword(VALID_PASSWORD).build(), ri());
     }
 }

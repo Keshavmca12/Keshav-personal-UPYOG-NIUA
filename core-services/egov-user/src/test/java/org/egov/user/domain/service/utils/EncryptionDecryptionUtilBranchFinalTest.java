@@ -3,6 +3,8 @@ package org.egov.user.domain.service.utils;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.request.Role;
+
+import java.util.Collections;
 import org.egov.common.contract.request.User;
 import org.egov.encryption.EncryptionService;
 import org.egov.encryption.audit.AuditService;
@@ -70,6 +72,35 @@ class EncryptionDecryptionUtilBranchFinalTest {
         var enc = org.egov.user.domain.model.User.builder().mobileNumber("1|c").build();
         doThrow(new RuntimeException("boom")).when(encryptionService).decryptJson(any(), any(), anyString(), anyString(), any());
         assertThrows(CustomException.class, () -> util.decryptObject(enc, "User", org.egov.user.domain.model.User.class, null));
+    }
+
+    @Test
+    void isEncryptedFormat_allBranches() {
+        assertTrue((Boolean) ReflectionTestUtils.invokeMethod(util, "isEncryptedFormat", "3|secret"));
+        assertFalse((Boolean) ReflectionTestUtils.invokeMethod(util, "isEncryptedFormat", "-1|secret"));
+        assertFalse((Boolean) ReflectionTestUtils.invokeMethod(util, "isEncryptedFormat", "3|"));
+        assertFalse((Boolean) ReflectionTestUtils.invokeMethod(util, "isEncryptedFormat", "bad|x"));
+        assertTrue((Boolean) ReflectionTestUtils.invokeMethod(util, "isUserObjectEncrypted",
+                org.egov.user.domain.model.User.builder().emailId("2|enc").build()));
+        assertFalse((Boolean) ReflectionTestUtils.invokeMethod(util, "isObjectEncrypted", List.of()));
+        assertTrue((Boolean) ReflectionTestUtils.invokeMethod(util, "isObjectEncrypted",
+                org.egov.user.domain.model.User.builder().mobileNumber("1|c").build()));
+    }
+
+    @Test
+    void moreDecryptBranches() throws Exception {
+        assertTrue((Boolean) ReflectionTestUtils.invokeMethod(util, "isDecryptionForIndividualUser",
+                org.egov.user.domain.model.User.builder().build()));
+        assertFalse((Boolean) ReflectionTestUtils.invokeMethod(util, "isDecryptionForIndividualUser",
+                List.of(org.egov.user.domain.model.User.builder().build(), org.egov.user.domain.model.User.builder().build())));
+
+        var encList = org.egov.user.domain.model.User.builder().uuid("w").mobileNumber("1|c").build();
+        doReturn(Collections.emptyList()).when(encryptionService).decryptJson(any(), any(), anyString(), anyString(), any());
+        util.decryptObject(encList, "User", org.egov.user.domain.model.User.class, RequestInfo.builder().build());
+
+        org.egov.common.contract.request.User authNoTypeRole = org.egov.common.contract.request.User.builder()
+                .uuid("u").type(null).roles(List.of(Role.builder().code("X").name("X").id(1L).build())).build();
+        ReflectionTestUtils.invokeMethod(util, "getEncrichedandCopiedUserInfo", authNoTypeRole);
     }
 
     @Test

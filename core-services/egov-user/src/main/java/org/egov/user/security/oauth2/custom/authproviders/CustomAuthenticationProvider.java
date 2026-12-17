@@ -157,7 +157,7 @@ public class CustomAuthenticationProvider implements AuthenticationProvider {
             try {
                 Set<org.egov.user.domain.model.Role> domainRoles = user.getRoles();
                 List<org.egov.common.contract.request.Role> contractRoles = new ArrayList<>();
-                if (domainRoles != null) {
+                if (!org.springframework.util.CollectionUtils.isEmpty(domainRoles)) {
                     for (org.egov.user.domain.model.Role role : domainRoles) {
                         contractRoles.add(org.egov.common.contract.request.Role.builder()
                             .code(role.getCode())
@@ -323,7 +323,7 @@ public class CustomAuthenticationProvider implements AuthenticationProvider {
         // CRITICAL: Log role information from domain user
         log.info("ROLE FLOW: Domain user has {} roles",
                  RoleLogUtil.collectionSizeLabel(user.getRoles()));
-        if (user.getRoles() != null) {
+        if (!org.springframework.util.CollectionUtils.isEmpty(user.getRoles())) {
             user.getRoles().forEach(role ->
                 log.info("ROLE FLOW: Domain role - code: {}, name: {}, tenantId: {}",
                          role.getCode(), role.getName(), role.getTenantId())

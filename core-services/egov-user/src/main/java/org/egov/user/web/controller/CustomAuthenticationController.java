@@ -6,6 +6,7 @@ import org.egov.user.domain.model.SecureUser;
 import org.egov.user.domain.model.User;
 import org.egov.user.domain.model.enums.UserType;
 import org.egov.user.domain.service.UserService;
+import org.egov.user.domain.service.utils.RoleLogUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.beans.factory.annotation.Value;
@@ -277,11 +278,9 @@ public class CustomAuthenticationController {
                 userToStore = convertToContractUser(decryptedDomainUser);
 
                 // Check if mobile number was successfully decrypted
-                boolean mobileDecrypted = userToStore.getMobileNumber() != null &&
-                    !userToStore.getMobileNumber().contains("|");
+                boolean mobileDecrypted = RoleLogUtil.looksDecrypted(userToStore.getMobileNumber());
                 log.info("REDIS STORE: User data decryption completed. Mobile decrypted: {}, UserName decrypted: {}",
-                    mobileDecrypted,
-                    userToStore.getUserName() != null && !userToStore.getUserName().contains("|"));
+                    mobileDecrypted, RoleLogUtil.looksDecrypted(userToStore.getUserName()));
             } catch (Exception e) {
                 log.warn("REDIS STORE: Failed to decrypt user data, storing encrypted data. Error: {} - {}",
                     e.getClass().getSimpleName(), e.getMessage());
@@ -291,7 +290,7 @@ public class CustomAuthenticationController {
 
             // Log roles before storing
             log.info("REDIS STORE: User {} has {} roles", userToStore.getUserName(),
-                     userToStore.getRoles() != null ? userToStore.getRoles().size() : "null");
+                     RoleLogUtil.collectionSizeLabel(userToStore.getRoles()));
 
             // Store minimal user data (now decrypted if decryption succeeded)
             Map<String, Object> userInfo = new HashMap<>();
@@ -309,7 +308,7 @@ public class CustomAuthenticationController {
             // CRITICAL FIX: Convert roles to serializable format for Redis
             // Redis cannot properly serialize/deserialize Set<Role> objects
             // So we convert to List<Map<String, String>> which preserves all role data
-            if (userToStore.getRoles() != null && !userToStore.getRoles().isEmpty()) {
+            if (!org.springframework.util.CollectionUtils.isEmpty(userToStore.getRoles())) {
                 java.util.List<Map<String, String>> rolesList = userToStore.getRoles().stream()
                     .map(role -> {
                         Map<String, String> roleMap = new HashMap<>();
@@ -554,14 +553,7 @@ public class CustomAuthenticationController {
             .active(contractUser.isActive())
             .type(contractUser.getType() != null ? UserType.fromValue(contractUser.getType()) : null)
             .tenantId(contractUser.getTenantId())
-            .roles(contractUser.getRoles() != null ?
-                contractUser.getRoles().stream()
-                    .map(role -> org.egov.user.domain.model.Role.builder()
-                        .name(role.getName())
-                        .code(role.getCode())
-                        .tenantId(role.getTenantId())
-                        .build())
-                    .collect(Collectors.toSet()) : null)
+            .roles(RoleLogUtil.mapAuthRolesToDomainNullable(contractUser.getRoles()))
             .build();
     }
 

@@ -500,7 +500,7 @@ public class UserService {
      * @param user
      */
     private void validateUserRoles(User user) {
-        if (user.getRoles() == null || user.getRoles() != null && user.getRoles().isEmpty()) {
+        if (org.springframework.util.CollectionUtils.isEmpty(user.getRoles())) {
             throw new AtleastOneRoleCodeException();
         }
     }

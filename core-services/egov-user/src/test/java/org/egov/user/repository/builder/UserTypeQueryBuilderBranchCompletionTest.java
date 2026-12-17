@@ -40,5 +40,11 @@ class UserTypeQueryBuilderBranchCompletionTest {
         assertTrue(v2NoAddr.contains("userdata"));
         values.clear();
         qb.getQueryV2(UserSearchCriteria.builder().tenantId("ap").excludeAddressDetails(false).addressId("a1").build(), values);
+        values.clear();
+        qb.getQueryV2(UserSearchCriteria.builder().tenantId("ap").excludeAddressDetails(true).addressId("aid").build(), values);
+        values.clear();
+        qb.getQuery(UserSearchCriteria.builder().userName("u").build(), values);
+        values.clear();
+        qb.getQuery(UserSearchCriteria.builder().id(List.of()).tenantId("ap").build(), values);
     }
 }

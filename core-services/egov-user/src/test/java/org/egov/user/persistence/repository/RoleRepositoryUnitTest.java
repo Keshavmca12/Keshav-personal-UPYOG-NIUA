@@ -40,5 +40,24 @@ class RoleRepositoryUnitTest {
     assertEquals(2, repo.findRolesByCode(Set.of("A", "B"), "pb").size());
     when(rest.postForObject(anyString(), any(), eq(JsonNode.class))).thenReturn(real.readTree("{}"));
     assertTrue(repo.findRolesByCode(Set.of("X"), "pb").isEmpty());
+    when(rest.postForObject(anyString(), any(), eq(JsonNode.class))).thenReturn(real.readTree("{\"Role\":{\"code\":\"X\"}}"));
+    assertTrue(repo.findRolesByCode(Set.of("Y"), "pb").isEmpty());
+  }
+
+  @Test void getUserRoles_skipsNullRoleId() {
+    when(jdbc.query(eq(org.egov.user.repository.builder.RoleQueryBuilder.GET_ROLES_BY_ID_TENANTID), anyMap(), any(RowMapper.class)))
+        .thenReturn(List.of(Role.builder().id(null).tenantId("pb").build()));
+    assertTrue(repo.getUserRoles(7L, "pb").isEmpty());
+    when(jdbc.query(eq(org.egov.user.repository.builder.RoleQueryBuilder.GET_ROLES_BY_ID_TENANTID), anyMap(), any(RowMapper.class)))
+        .thenReturn(List.of(Role.builder().id(1L).tenantId("pb").build()));
+    when(jdbc.query(eq(org.egov.user.repository.builder.RoleQueryBuilder.GET_ROLES_BY_ROLEIDS), anyMap(), any(RowMapper.class)))
+        .thenReturn(List.of());
+    assertTrue(repo.getUserRoles(7L, "pb").isEmpty());
+  }
+
+  @Test void findByTenantIdAndCode_emptyList() {
+    when(jdbc.query(eq(org.egov.user.repository.builder.RoleQueryBuilder.GET_ROLE_BYTENANT_ANDCODE), anyMap(), any(RowMapper.class)))
+        .thenReturn(List.of());
+    assertNull(repo.findByTenantIdAndCode("pb", "NONE"));
   }
 }

@@ -23,7 +23,7 @@ public class SecureUser implements UserDetails {
             throw new UsernameNotFoundException("UserRequest not found");
         } else {
             this.user = user;
-            if (user.getRoles() != null) {
+            if (!org.springframework.util.CollectionUtils.isEmpty(user.getRoles())) {
                 user.getRoles().forEach(role -> this.authorities.add(new SimpleGrantedAuthority(role.getCode())));
             }
         }
@@ -70,13 +70,13 @@ public class SecureUser implements UserDetails {
 
     @JsonIgnore
     public List<String> getRoleCodes() {
-        if (user.getRoles() != null) {
-            return user.getRoles()
-                    .stream()
-                    .map(Role::getCode)
-                    .toList();
+        if (org.springframework.util.CollectionUtils.isEmpty(user.getRoles())) {
+            return new ArrayList<>();
         }
-        return new ArrayList<>();
+        return user.getRoles()
+                .stream()
+                .map(Role::getCode)
+                .toList();
     }
 
     public String getTenantId() {

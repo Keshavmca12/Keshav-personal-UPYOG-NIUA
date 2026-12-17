@@ -34,5 +34,9 @@ class AuditRepositoryUnitTest {
     ReflectionTestUtils.invokeMethod(AuditRepository.class, "putEnumAsString", enumMap, "bloodgroup",
             BloodGroup.A_POSITIVE, new BloodGroup[] {BloodGroup.B_POSITIVE});
     assertEquals("", enumMap.get("bloodgroup"));
+    User httpPhoto = User.builder().id(3L).uuid("u3").username("u").tenantId("pb").password("p").photo("https://cdn/x").build();
+    repo.auditUser(httpPhoto, 3L, "auditor");
+    User localPhoto = User.builder().id(4L).uuid("u4").username("u").tenantId("pb").password("p").photo("local").build();
+    repo.auditUser(localPhoto, 4L, "auditor");
   }
 }

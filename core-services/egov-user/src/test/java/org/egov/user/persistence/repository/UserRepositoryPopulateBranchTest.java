@@ -147,5 +147,18 @@ class UserRepositoryPopulateBranchTest {
         Role roleNoTenant = Role.builder().code("CITIZEN").build();
         userRepository.create(User.builder().tenantId("pb.amritsar").username("rt").type(UserType.CITIZEN)
                 .roles(new HashSet<>(Set.of(roleNoTenant))).loggedInUserId(1L).build());
+
+        User oldDigilocker = User.builder().id(1L).username("u").tenantId("pb").type(UserType.CITIZEN)
+                .roles(new HashSet<>(Set.of(role))).password("p").mobileNumber("1").dob(new Date())
+                .digilockerRegistration(true).build();
+        userRepository.update(User.builder().tenantId("pb").digilockerRegistration(true).build(), oldDigilocker, 1L, "uuid");
+
+        when(jdbcTemplate.queryForList(anyString(), any(Object[].class), eq(Long.class))).thenReturn(List.of(9L));
+        when(jdbcTemplate.query(anyString(), any(Object[].class), eq(userResultSetExtractor)))
+                .thenReturn(List.of(User.builder().id(9L).build()));
+        userRepository.findAll(UserSearchCriteria.builder().tenantId("pb").roleCodes(List.of("CITIZEN")).id(List.of(9L, 10L)).build());
+
+        ReflectionTestUtils.invokeMethod(userRepository, "enrichRoles",
+                List.of(User.builder().id(99L).uuid("only-null").tenantId("pb").roles(null).build()));
     }
 }

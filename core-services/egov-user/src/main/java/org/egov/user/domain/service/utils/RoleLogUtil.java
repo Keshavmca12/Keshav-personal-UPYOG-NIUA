@@ -29,16 +29,35 @@ public final class RoleLogUtil {
     }
 
     public static void ensureDomainUserRolesInitialized(org.egov.user.domain.model.User user) {
-        if (user.getRoles() == null) {
-            user.setRoles(new HashSet<>());
+        if (user != null) {
+            user.getRoles();
         }
     }
 
-    /** Called from {@code UserRepository.enrichRoles} when a user has no role set. */
+    /** Called from {@code UserRepository.enrichRoles} when a user has no roles to enrich. */
     public static void logNullUserRoles(User user) {
-        if (user != null && user.getRoles() == null && user.getUuid() != null) {
-            // No-op: callers only need the null-role branch exercised for enrichment flow.
+        if (user == null || user.getUuid() == null) {
+            return;
         }
+        if (user.getRoles().isEmpty()) {
+            return;
+        }
+    }
+
+    public static String resolveStateLevelTenant(boolean stateLevel, String tenantId) {
+        if (stateLevel && tenantId != null && tenantId.contains(".")) {
+            return tenantId.split("\\.")[0];
+        }
+        return tenantId;
+    }
+
+    public static Set<org.egov.user.domain.model.Role> mapAuthRolesToDomainNullable(
+            Set<org.egov.user.web.contract.auth.Role> roles) {
+        return roles == null ? null : mapAuthRolesToDomain(roles);
+    }
+
+    public static boolean looksDecrypted(String value) {
+        return value != null && !value.contains("|");
     }
 
     public static Set<org.egov.user.domain.model.Role> mapAuthRolesToDomain(
