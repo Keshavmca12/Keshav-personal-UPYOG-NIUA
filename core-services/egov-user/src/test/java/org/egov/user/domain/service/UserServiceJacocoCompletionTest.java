@@ -5,6 +5,7 @@ import org.egov.tracer.model.CustomException;
 import org.egov.user.domain.exception.OtpValidationPendingException;
 import org.egov.user.domain.exception.UserNotFoundException;
 import org.egov.user.domain.model.Address;
+import org.egov.user.domain.model.LoggedInUserUpdatePasswordRequest;
 import org.egov.user.domain.model.Role;
 import org.egov.user.domain.model.User;
 import org.egov.user.domain.model.UserSearchCriteria;
@@ -209,6 +210,51 @@ class UserServiceJacocoCompletionTest {
                 .password(VALID_PASSWORD).roles(Set.of(Role.builder().code("C").build())).build();
         User mismatch = User.builder().digilockerid("d2").otpReference("o").build();
         assertThrows(IllegalArgumentException.class, () -> userService.updateDigilockerID(mismatch, existing, ri()));
+    }
+
+    @Test
+    void conditionallyValidateOtp_successPath() {
+        User user = User.builder().otpValidationMandatory(true).otpReference("o")
+                .mobileNumber("9").tenantId("pb").type(UserType.CITIZEN).build();
+        when(otpRepository.validateOtp(any())).thenReturn(true);
+        assertDoesNotThrow(() -> ReflectionTestUtils.invokeMethod(userService, "conditionallyValidateOtp", user));
+    }
+
+    @Test
+    void validateUserRoles_nullRolesThrows() {
+        assertThrows(org.egov.user.domain.exception.AtleastOneRoleCodeException.class,
+                () -> ReflectionTestUtils.invokeMethod(userService, "validateUserRoles",
+                        User.builder().roles(null).build()));
+    }
+
+    @Test
+    void decryptUserWithContext_nullAuthRoles() {
+        User encrypted = User.builder().uuid("1").build();
+        org.egov.user.web.contract.auth.User auth = org.egov.user.web.contract.auth.User.builder()
+                .uuid("1").id(1L).type("EMPLOYEE").tenantId("pb").roles(null).build();
+        when(encryptionDecryptionUtil.decryptObject(anyList(), eq("User"), eq(User.class), any()))
+                .thenReturn(List.of(User.builder().username("plain").build()));
+        assertEquals("plain", userService.decryptUserWithContext(encrypted, auth).getUsername());
+    }
+
+    @Test
+    void updatePassword_otpFlagsThrow() {
+        User citizen = User.builder().id(1L).uuid("u").username("u").tenantId("pb").type(UserType.CITIZEN)
+                .password(VALID_PASSWORD).roles(Set.of(Role.builder().code("C").build())).build();
+        when(userRepository.findAll(any())).thenReturn(List.of(citizen));
+        ReflectionTestUtils.setField(userService, "isCitizenLoginOtpBased", true);
+        assertThrows(org.egov.user.domain.exception.InvalidUpdatePasswordRequestException.class,
+                () -> userService.updatePasswordForLoggedInUser(LoggedInUserUpdatePasswordRequest.builder()
+                        .userName("u").tenantId("pb").type(UserType.CITIZEN).existingPassword(VALID_PASSWORD)
+                        .newPassword(VALID_PASSWORD).build()));
+        ReflectionTestUtils.setField(userService, "isCitizenLoginOtpBased", false);
+        ReflectionTestUtils.setField(userService, "isEmployeeLoginOtpBased", true);
+        User employee = citizen.toBuilder().type(UserType.EMPLOYEE).roles(Set.of(Role.builder().code("E").build())).build();
+        when(userRepository.findAll(any())).thenReturn(List.of(employee));
+        assertThrows(org.egov.user.domain.exception.InvalidUpdatePasswordRequestException.class,
+                () -> userService.updatePasswordForLoggedInUser(LoggedInUserUpdatePasswordRequest.builder()
+                        .userName("u").tenantId("pb").type(UserType.EMPLOYEE).existingPassword(VALID_PASSWORD)
+                        .newPassword(VALID_PASSWORD).build()));
     }
 
     @Test

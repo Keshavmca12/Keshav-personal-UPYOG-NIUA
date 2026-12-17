@@ -43,6 +43,9 @@ class LombokModelBranchSweepTest {
                 .permanentAddress(Address.builder().address("a").city("c").pinCode("1").build())
                 .build();
         assertEquals(2, bothAddr.getPermanentAndCorrespondenceAddresses().size());
+
+        Address longAddr = Address.builder().address("x".repeat(301)).build();
+        assertTrue(longAddr.isInvalid());
     }
 
     @Test

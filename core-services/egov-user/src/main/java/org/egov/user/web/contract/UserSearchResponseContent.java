@@ -103,7 +103,7 @@ public class UserSearchResponseContent {
         this.tenantId = user.getTenantId();
         this.roles = convertDomainRolesToContract(user.getRoles());
         log.info("UserSearchResponseContent - User {} (UUID: {}) converted {} roles to contract",
-                 user.getId(), user.getUuid(), this.roles != null ? this.roles.size() : 0);
+                 user.getId(), user.getUuid(), this.roles.size());
         this.fatherOrHusbandName = user.getGuardian();
         this.relationship = user.getGuardianRelation();
         this.uuid = user.getUuid();

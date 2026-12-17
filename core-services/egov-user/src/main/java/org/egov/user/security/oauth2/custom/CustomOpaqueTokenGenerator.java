@@ -3,6 +3,7 @@ package org.egov.user.security.oauth2.custom;
 import lombok.extern.slf4j.Slf4j;
 import org.egov.user.domain.model.SecureUser;
 import org.egov.user.domain.service.UserService;
+import org.egov.user.domain.service.utils.RoleLogUtil;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.OAuth2AccessToken;
@@ -88,7 +89,7 @@ public class CustomOpaqueTokenGenerator implements OAuth2TokenGenerator<OAuth2Ac
 
             // CRITICAL: Log roles before storing in Redis
             log.info("REDIS STORE: User {} has {} roles", userToStore.getUserName(),
-                     userToStore.getRoles() != null ? userToStore.getRoles().size() : "null");
+                     RoleLogUtil.collectionSizeLabel(userToStore.getRoles()));
             if (userToStore.getRoles() != null) {
                 userToStore.getRoles().forEach(role ->
                     log.info("REDIS STORE: Role - code: {}, name: {}, tenantId: {}",
@@ -186,14 +187,7 @@ public class CustomOpaqueTokenGenerator implements OAuth2TokenGenerator<OAuth2Ac
             .type(contractUser.getType() != null ?
                 org.egov.user.domain.model.enums.UserType.fromValue(contractUser.getType()) : null)
             .tenantId(contractUser.getTenantId())
-            .roles(contractUser.getRoles() != null ?
-                contractUser.getRoles().stream()
-                    .map(role -> org.egov.user.domain.model.Role.builder()
-                        .name(role.getName())
-                        .code(role.getCode())
-                        .tenantId(role.getTenantId())
-                        .build())
-                    .collect(Collectors.toSet()) : new HashSet<>())
+            .roles(RoleLogUtil.mapAuthRolesToDomain(contractUser.getRoles()))
             .build();
     }
 
@@ -216,10 +210,7 @@ public class CustomOpaqueTokenGenerator implements OAuth2TokenGenerator<OAuth2Ac
             .active(domainUser.getActive())
             .type(domainUser.getType() != null ? domainUser.getType().name() : null)
             .tenantId(domainUser.getTenantId())
-            .roles(domainUser.getRoles() != null ?
-                domainUser.getRoles().stream()
-                    .map(role -> new org.egov.user.web.contract.auth.Role(role))
-                    .collect(Collectors.toSet()) : new HashSet<>())
+            .roles(RoleLogUtil.mapDomainRolesToAuth(domainUser.getRoles()))
             .build();
     }
 }

@@ -6,6 +6,7 @@ import org.egov.common.contract.request.RequestInfo;
 import org.egov.user.domain.exception.InvalidAccessTokenException;
 import org.egov.user.domain.model.Action;
 import org.egov.user.domain.model.SecureUser;
+import org.egov.user.domain.service.utils.RoleLogUtil;
 import org.egov.user.domain.model.UserDetail;
 import org.egov.user.domain.service.UserService;
 import org.egov.user.persistence.repository.ActionRestRepository;
@@ -152,7 +153,7 @@ public class TokenService {
         // Create SecureUser from the User object
         SecureUser secureUser = new SecureUser(user);
         log.info("BEFORE DECRYPTION: User {} has {} roles", user.getId(),
-            user.getRoles() != null ? user.getRoles().size() : "NULL");
+            RoleLogUtil.collectionSizeLabel(user.getRoles()));
 
         // Decrypt user data using the same logic as /user/oauth/token and /user/_search
         try {
@@ -163,22 +164,22 @@ public class TokenService {
             org.egov.user.domain.model.User domainUser = convertContractToDomainUser(user);
             log.info("Converted to domain user, calling decryptUserWithContext");
             log.info("DomainUser has {} roles",
-                domainUser.getRoles() != null ? domainUser.getRoles().size() : "NULL");
+                RoleLogUtil.collectionSizeLabel(domainUser.getRoles()));
 
             // Decrypt user with proper authenticated context
             org.egov.user.domain.model.User decryptedDomainUser = userService.decryptUserWithContext(domainUser, user);
             log.info("Decryption completed, converting back to contract user");
             log.info("DecryptedDomainUser has {} roles",
-                decryptedDomainUser.getRoles() != null ? decryptedDomainUser.getRoles().size() : "NULL");
+                RoleLogUtil.collectionSizeLabel(decryptedDomainUser.getRoles()));
 
             // Convert back to contract user and create new SecureUser
             User decryptedUser = convertToContractUser(decryptedDomainUser);
             log.info("DecryptedUser (contract) has {} roles",
-                decryptedUser.getRoles() != null ? decryptedUser.getRoles().size() : "NULL");
+                RoleLogUtil.collectionSizeLabel(decryptedUser.getRoles()));
 
             secureUser = new SecureUser(decryptedUser);
             log.info("Opaque token using decrypted user data. Decrypted userName: {}, roles: {}",
-                decryptedUser.getUserName(), decryptedUser.getRoles() != null ? decryptedUser.getRoles().size() : "NULL");
+                decryptedUser.getUserName(), RoleLogUtil.collectionSizeLabel(decryptedUser.getRoles()));
         } catch (Exception e) {
             log.error("Failed to decrypt user for opaque token: {}", e.getMessage(), e);
             log.info("Falling back to encrypted user data for opaque token");
@@ -187,7 +188,7 @@ public class TokenService {
 
         log.info("FINAL: Successfully retrieved user from opaque token: userId={}, userName={}, roles={}",
             user.getId(), user.getUserName(),
-            secureUser.getUser().getRoles() != null ? secureUser.getUser().getRoles().size() : "NULL");
+            RoleLogUtil.collectionSizeLabel(secureUser.getUser().getRoles()));
         return new UserDetail(secureUser, null);
     }
 
@@ -211,14 +212,7 @@ public class TokenService {
             .type(contractUser.getType() != null ?
                 org.egov.user.domain.model.enums.UserType.fromValue(contractUser.getType()) : null)
             .tenantId(contractUser.getTenantId())
-            .roles(contractUser.getRoles() != null ?
-                contractUser.getRoles().stream()
-                    .map(role -> org.egov.user.domain.model.Role.builder()
-                        .name(role.getName())
-                        .code(role.getCode())
-                        .tenantId(role.getTenantId())
-                        .build())
-                    .collect(Collectors.toSet()) : new HashSet<>()) // CRITICAL FIX: Never return null roles
+            .roles(RoleLogUtil.mapAuthRolesToDomain(contractUser.getRoles()))
             .build();
     }
 
@@ -241,10 +235,7 @@ public class TokenService {
             .active(domainUser.getActive())
             .type(domainUser.getType() != null ? domainUser.getType().name() : null)
             .tenantId(domainUser.getTenantId())
-            .roles(domainUser.getRoles() != null ?
-                domainUser.getRoles().stream()
-                    .map(role -> new org.egov.user.web.contract.auth.Role(role))
-                    .collect(Collectors.toSet()) : new HashSet<>()) // Ensure empty set instead of null
+            .roles(RoleLogUtil.mapDomainRolesToAuth(domainUser.getRoles()))
             .build();
     }
 

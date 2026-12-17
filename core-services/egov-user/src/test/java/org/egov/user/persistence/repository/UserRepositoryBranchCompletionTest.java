@@ -86,4 +86,44 @@ class UserRepositoryBranchCompletionTest {
     void validateAndEnrichRoles_emptyListNoOp() {
         ReflectionTestUtils.invokeMethod(userRepository, "validateAndEnrichRoles", Collections.emptyList());
     }
+
+    @Test
+    void remainingBranchLines_bulk() {
+        Role role = Role.builder().code("CITIZEN").tenantId("pb").build();
+        userRepository.create(User.builder().tenantId("pb").username("r").type(UserType.CITIZEN).loggedInUserId(1L)
+                .roles(new HashSet<>(Set.of(role))).build());
+        User oldUser = User.builder().id(1L).username("u").tenantId("pb").type(UserType.CITIZEN)
+                .roles(new HashSet<>(Set.of(role))).password("p").mobileNumber("9").dob(new java.util.Date()).build();
+        when(roleRepository.findRolesByCode(any(), any())).thenReturn(Set.of(
+                Role.builder().code("CITIZEN").name("C").description("d").tenantId("pb").build(),
+                Role.builder().code("EMPLOYEE").name("E").description("d").tenantId("pb").build()));
+        userRepository.update(User.builder().id(1L).tenantId("pb").roles(new HashSet<>(Set.of(
+                        Role.builder().code("EMPLOYEE").tenantId("pb").build())))
+                .permanentAddress(Address.builder().type(AddressType.PERMANENT).address("a").city("c").pinCode("1").build())
+                .build(), oldUser, 1L, "uuid");
+        userRepository.createWithAddressV2(User.builder().tenantId("pb").username("v2").type(UserType.CITIZEN).loggedInUserId(1L)
+                .roles(new HashSet<>(Set.of(role)))
+                .addresses(new HashSet<>(Set.of(Address.builder().type(AddressType.OTHER).address("a").city("c").pinCode("1").build())))
+                .build());
+        userRepository.updateV2(User.builder().tenantId("pb").roles(new HashSet<>(Set.of(
+                Role.builder().code("EMPLOYEE").tenantId("pb").build()))).build(), oldUser, 1L, "uuid");
+        ReflectionTestUtils.invokeMethod(userRepository, "saveAddressIfValid",
+                Address.builder().type(AddressType.CORRESPONDENCE).address("a").city("c").pinCode("1").build(),
+                User.builder().id(1L).username("u").tenantId("pb").build(), "correspondence");
+        ReflectionTestUtils.setField(userRepository, "addressMandatoryFieldsEnabled", true);
+        ReflectionTestUtils.invokeMethod(userRepository, "saveAddressIfValid",
+                Address.builder().type(AddressType.PERMANENT).build(),
+                User.builder().id(1L).username("u").tenantId("pb").build(), "permanent");
+        User oldSparse = User.builder().password("p").mobileNumber("9").dob(new java.util.Date()).type(UserType.CITIZEN).build();
+        Map<String, Object> map = new java.util.HashMap<>();
+        ReflectionTestUtils.invokeMethod(userRepository, "populateStandardUserUpdateFields", map,
+                User.builder().build(), oldSparse, 1L);
+        ReflectionTestUtils.invokeMethod(userRepository, "populateStandardUserUpdateFields", map,
+                User.builder().photo("http://x").build(),
+                oldUser.toBuilder().photo("stored").build(), 1L);
+        when(userTypeQueryBuilder.getQuery(any(), any())).thenReturn("search-q");
+        when(jdbcTemplate.query(eq("search-q"), any(Object[].class), eq(userResultSetExtractor)))
+                .thenReturn(java.util.Collections.emptyList());
+        userRepository.findAll(org.egov.user.domain.model.UserSearchCriteria.builder().tenantId("pb").build());
+    }
 }

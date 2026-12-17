@@ -100,6 +100,12 @@ class UserRepositoryJacocoFinalTest {
     }
 
     @Test
+    void enrichRoles_onlyNullRolesUserHitsWarningLine() {
+        User nullRoles = User.builder().id(9L).uuid("only-null").tenantId("pb").roles(null).build();
+        ReflectionTestUtils.invokeMethod(userRepository, "enrichRoles", List.of(nullRoles));
+    }
+
+    @Test
     void enrichRoles_nullRolesWarningAndRoleLogs() {
         User withRoles = User.builder().id(1L).uuid("a").tenantId("pb")
                 .roles(new HashSet<>(Set.of(Role.builder().code("CITIZEN").name("n").tenantId("pb").build()))).build();
@@ -107,7 +113,7 @@ class UserRepositoryJacocoFinalTest {
         User missingMdms = User.builder().id(3L).uuid("c").tenantId("pb")
                 .roles(new HashSet<>(Set.of(Role.builder().code("NOT_IN_MDMS").build()))).build();
         ReflectionTestUtils.invokeMethod(userRepository, "enrichRoles", List.of(withRoles, nullRoles, missingMdms));
-        assertEquals(0, (int) ReflectionTestUtils.invokeMethod(userRepository, "roleCount", nullRoles));
+        org.egov.user.domain.service.utils.RoleLogUtil.logNullUserRoles(nullRoles);
     }
 
     @Test

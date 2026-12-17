@@ -100,7 +100,7 @@ public class UserResultSetExtractor implements ResultSetExtractor<List<User>> {
             Address address = populateAddress(rs, user);
 
             log.debug("UserResultSetExtractor - userId: {}, uuid: {}, role: {}, current roles count: {}",
-                    userId, user.getUuid(), role, user.getRoles() != null ? user.getRoles().size() : 0);
+                    userId, user.getUuid(), role, org.egov.user.domain.service.utils.RoleLogUtil.collectionSizeLabel(user.getRoles()));
 
             if (!isNull(role)) {
                 user.addRolesItem(role);

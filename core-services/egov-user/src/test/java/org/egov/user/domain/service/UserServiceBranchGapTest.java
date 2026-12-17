@@ -361,6 +361,40 @@ class UserServiceBranchGapTest {
     }
 
     @Test
+    void updateWithoutOtpValidation_unlockResetsAttempts() {
+        User existing = User.builder().id(1L).uuid("u").tenantId("pb.city").type(UserType.CITIZEN).accountLocked(true)
+                .username("u").password(VALID_PASSWORD).roles(Set.of(Role.builder().code("C").build())).build();
+        User unlock = existing.toBuilder().accountLocked(false).password(VALID_PASSWORD).build();
+        when(userRepository.findAll(any())).thenReturn(List.of(existing), List.of(unlock));
+        userService.updateWithoutOtpValidation(unlock, ri());
+        verify(userRepository).resetFailedLoginAttemptsForUser("u");
+    }
+
+    @Test
+    void updatePasswordNonLoggedIn_employeeOtpDisabledPath() {
+        ReflectionTestUtils.setField(userService, "isEmployeeLoginOtpBased", true);
+        User employee = User.builder().id(1L).uuid("u").username("u").tenantId("pb").type(UserType.EMPLOYEE)
+                .password(VALID_PASSWORD).roles(Set.of(Role.builder().code("E").build())).build();
+        when(userRepository.findAll(any())).thenReturn(List.of(employee));
+        when(encryptionDecryptionUtil.decryptObject(any(), any(), any(), any())).thenReturn(employee);
+        when(otpRepository.validateOtp(any())).thenReturn(true);
+        assertThrows(InvalidUpdatePasswordRequestException.class, () -> userService.updatePasswordForNonLoggedInUser(
+                NonLoggedInUserUpdatePasswordRequest.builder().userName("u").tenantId("pb").type(UserType.EMPLOYEE)
+                        .otpReference("o").newPassword(VALID_PASSWORD).build(), ri()));
+    }
+
+    @Test
+    void createAddress_passesMandatoryValidation() {
+        ReflectionTestUtils.setField(userService, "addressMandatoryFieldsEnabled", true);
+        when(userRepository.getUserIdByUuid("uuid")).thenReturn(2L);
+        when(addressRepository.getAddressV2(any())).thenReturn(List.of());
+        when(addressRepository.createAddressV2(any(), anyLong(), anyString()))
+                .thenReturn(Address.builder().id(1L).build());
+        Address ok = Address.builder().type(AddressType.PERMANENT).address("a").city("c").pinCode("1").tenantId("pb").build();
+        assertNotNull(userService.createAddress("uuid", ok));
+    }
+
+    @Test
     void updateUserV2_noUnlockWhenAccountLockedNull() {
         User existing = User.builder().uuid("u").tenantId("pb").type(UserType.CITIZEN).accountLocked(true)
                 .username("u").password(VALID_PASSWORD).roles(Set.of(Role.builder().code("C").build())).build();

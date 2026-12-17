@@ -157,4 +157,37 @@ class TokenServiceBranchCompletionTest {
                 org.egov.user.domain.model.User.builder().id(7L).username("n").active(true).tenantId("pb").build());
         assertNotNull(tokenService.getUser("local"));
     }
+
+    @Test
+    void jwtTokenPath_returnsSecureUser() throws Exception {
+        org.springframework.security.oauth2.server.authorization.OAuth2Authorization authz =
+                mock(org.springframework.security.oauth2.server.authorization.OAuth2Authorization.class);
+        org.egov.user.domain.model.SecureUser secure = new org.egov.user.domain.model.SecureUser(
+                org.egov.user.web.contract.auth.User.builder().userName("jwt").active(true).tenantId("pb").build());
+        org.springframework.security.authentication.UsernamePasswordAuthenticationToken auth =
+                new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(secure, null);
+        when(authz.getAttribute(org.springframework.security.core.Authentication.class.getName())).thenReturn(auth);
+        when(authorizationService.findByToken("jwt-tok", org.springframework.security.oauth2.server.authorization.OAuth2TokenType.ACCESS_TOKEN))
+                .thenReturn(authz);
+        assertNotNull(tokenService.getUser("jwt-tok"));
+    }
+
+    @Test
+    void convertUsers_nullRoleCollections() throws Exception {
+        User nullRolesContract = User.builder().id(1L).uuid("u").userName("n").active(true).roles(null).build();
+        org.egov.user.domain.model.User domain = ReflectionTestUtils.invokeMethod(
+                tokenService, "convertContractToDomainUser", nullRolesContract);
+        assertTrue(domain.getRoles().isEmpty());
+        org.egov.user.domain.model.User domainNull = org.egov.user.domain.model.User.builder()
+                .id(1L).username("n").active(true).roles(null).build();
+        User back = ReflectionTestUtils.invokeMethod(tokenService, "convertToContractUser", domainNull);
+        assertTrue(back.getRoles().isEmpty());
+    }
+
+    @Test
+    void opaque_nullUserDetailBranch() {
+        when(valueOperations.get("access_token:missing")).thenReturn(null);
+        assertThrows(org.egov.user.domain.exception.InvalidAccessTokenException.class,
+                () -> tokenService.getUserFromOpaqueToken("missing"));
+    }
 }

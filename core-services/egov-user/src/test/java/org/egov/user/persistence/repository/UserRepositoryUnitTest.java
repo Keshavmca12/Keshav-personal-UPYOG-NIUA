@@ -274,8 +274,8 @@ class UserRepositoryUnitTest {
                 oldUser.toBuilder().bloodGroup(null).build(), 1L, "uuid");
 
         assertEquals("null", ReflectionTestUtils.invokeMethod(userRepository, "addressTypeLabel", (Address) null));
-        assertEquals(Integer.valueOf(0), ReflectionTestUtils.invokeMethod(UserRepository.class, "roleCount",
-                User.builder().roles(null).build()));
+        assertEquals(0, org.egov.user.domain.service.utils.RoleLogUtil.collectionSize(
+                User.builder().roles(null).build().getRoles()));
     }
 
     @Test
@@ -373,7 +373,7 @@ class UserRepositoryUnitTest {
         UserSearchCriteria criteria = UserSearchCriteria.builder().tenantId("pb").roleCodes(List.of("ADMIN"))
                 .id(List.of(1L, 2L)).build();
         assertEquals(1, userRepository.findAll(criteria).size());
-        assertEquals(Integer.valueOf(0), ReflectionTestUtils.invokeMethod(UserRepository.class, "roleCount", nullRolesUser));
+        assertEquals(0, org.egov.user.domain.service.utils.RoleLogUtil.collectionSize(nullRolesUser.getRoles()));
     }
 
     @Test

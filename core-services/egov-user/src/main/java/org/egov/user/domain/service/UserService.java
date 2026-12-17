@@ -209,14 +209,8 @@ public class UserService {
                     // REMOVED: .mobileNumber() - Can be encrypted for CITIZEN, causes ABAC to fail
                     // REMOVED: .emailId() - Can be encrypted, causes ABAC to fail
                     // REMOVED: .name() - Can be encrypted, causes ABAC to fail
-                    .roles(authenticatedUser.getRoles() != null ?
-                        authenticatedUser.getRoles().stream()
-                            .map(role -> org.egov.common.contract.request.Role.builder()
-                                .code(role.getCode())
-                                .name(role.getName())
-                                .tenantId(role.getTenantId()) // Added for proper ABAC evaluation
-                                .build())
-                            .toList() : new ArrayList<>())
+                    .roles(org.egov.user.domain.service.utils.RoleLogUtil
+                            .mapAuthRolesToRequest(authenticatedUser.getRoles()))
                     .build())
                 .build();
 

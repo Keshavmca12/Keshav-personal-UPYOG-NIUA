@@ -13,6 +13,7 @@ import org.egov.user.domain.model.UserDetail;
 import org.egov.user.domain.model.UserSearchCriteria;
 import org.egov.user.domain.service.TokenService;
 import org.egov.user.domain.service.UserService;
+import org.egov.user.domain.service.utils.RoleLogUtil;
 import org.egov.user.web.contract.UserDetailResponseV2;
 import org.egov.user.web.contract.*;
 import org.egov.user.web.contract.auth.CustomUserDetails;
@@ -157,7 +158,7 @@ public class UserController {
         log.info("AuthUser extracted from userDetail - id: {}, uuid: {}, userName: {}",
             authUser.getId(), authUser.getUuid(), authUser.getUserName());
         log.info("AuthUser roles: {} (size: {})",
-            authUser.getRoles(), authUser.getRoles() != null ? authUser.getRoles().size() : "NULL");
+            authUser.getRoles(), RoleLogUtil.collectionSizeLabel(authUser.getRoles()));
 
         if (authUser.getRoles() != null && !authUser.getRoles().isEmpty()) {
             authUser.getRoles().forEach(role ->
@@ -175,14 +176,7 @@ public class UserController {
             .emailId(authUser.getEmailId())
             .type(authUser.getType())
             .tenantId(authUser.getTenantId())
-            .roles(authUser.getRoles() != null ?
-                authUser.getRoles().stream()
-                    .map(role -> org.egov.common.contract.request.Role.builder()
-                        .code(role.getCode())
-                        .name(role.getName())
-                        .tenantId(role.getTenantId())
-                        .build())
-                    .toList() : Collections.emptyList())
+            .roles(RoleLogUtil.mapAuthRolesToRequest(authUser.getRoles()))
             .build();
 
         // Debug logging for authorization troubleshooting

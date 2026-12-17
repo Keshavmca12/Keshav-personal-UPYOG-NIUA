@@ -17,6 +17,7 @@ import org.egov.user.repository.builder.UserTypeQueryBuilder;
 import org.egov.user.repository.rowmapper.DigilockerUserResultSetExtractor;
 import org.egov.user.repository.rowmapper.UserResultSetExtractor;
 import org.egov.user.repository.rowmapper.UserResultSetExtractorV2;
+import org.egov.user.domain.service.utils.RoleLogUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
@@ -296,7 +297,7 @@ public class UserRepository {
 
         for (User user : users) {
             log.info("enrichRoles - User {} (UUID: {}) has {} roles before enrichment",
-                    user.getId(), user.getUuid(), roleCount(user));
+                    user.getId(), user.getUuid(), RoleLogUtil.collectionSize(user.getRoles()));
             if (user.getRoles() != null) {
                 for (Role role : user.getRoles()) {
                     log.info("  - Role: code={}, tenantId={}, name={}", role.getCode(), role.getTenantId(), role.getName());
@@ -319,7 +320,7 @@ public class UserRepository {
                     }
                 }
             } else {
-                log.warn("User {} (UUID: {}) has null roles", user.getId(), user.getUuid());
+                RoleLogUtil.logNullUserRoles(user);
             }
         }
     }
@@ -619,13 +620,6 @@ public class UserRepository {
 
     private static Date currentDate() {
         return Date.from(Instant.now());
-    }
-
-    private static int roleCount(User user) {
-        if (user.getRoles() == null) {
-            return 0;
-        }
-        return user.getRoles().size();
     }
 
     private boolean shouldPersistAddress(Address address) {

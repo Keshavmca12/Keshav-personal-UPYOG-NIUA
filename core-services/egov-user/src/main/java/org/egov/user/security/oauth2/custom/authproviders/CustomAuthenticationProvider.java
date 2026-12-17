@@ -10,6 +10,7 @@ import org.egov.user.domain.model.SecureUser;
 import org.egov.user.domain.model.User;
 import org.egov.user.domain.model.enums.UserType;
 import org.egov.user.domain.service.UserService;
+import org.egov.user.domain.service.utils.RoleLogUtil;
 import org.egov.user.domain.service.utils.EncryptionDecryptionUtil;
 import org.egov.user.web.contract.auth.Role;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -321,7 +322,7 @@ public class CustomAuthenticationProvider implements AuthenticationProvider {
     private org.egov.user.web.contract.auth.User getUser(User user) {
         // CRITICAL: Log role information from domain user
         log.info("ROLE FLOW: Domain user has {} roles",
-                 user.getRoles() != null ? user.getRoles().size() : "null");
+                 RoleLogUtil.collectionSizeLabel(user.getRoles()));
         if (user.getRoles() != null) {
             user.getRoles().forEach(role ->
                 log.info("ROLE FLOW: Domain role - code: {}, name: {}, tenantId: {}",
@@ -358,7 +359,7 @@ public class CustomAuthenticationProvider implements AuthenticationProvider {
 
         org.egov.user.web.contract.auth.User authUser = builder.build();
         log.info("ROLE FLOW: Built auth user with {} roles",
-                 authUser.getRoles() != null ? authUser.getRoles().size() : "null");
+                 RoleLogUtil.collectionSizeLabel(authUser.getRoles()));
 
         return authUser;
     }

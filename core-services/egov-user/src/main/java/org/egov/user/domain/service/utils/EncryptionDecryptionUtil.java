@@ -69,8 +69,8 @@ public class EncryptionDecryptionUtil {
             return false;
         }
         try {
-            Integer.parseInt(parts[0].trim());
-            return !parts[1].trim().isEmpty();
+            int keyId = Integer.parseInt(parts[0].trim());
+            return keyId >= 0 && !parts[1].trim().isEmpty();
         } catch (NumberFormatException e) {
             return false;
         }
@@ -242,7 +242,7 @@ public class EncryptionDecryptionUtil {
         org.egov.user.domain.model.User userToDecrypt = null;
         if (objectToDecrypt instanceof List) {
             List<?> listToDecrypt = (List<?>) objectToDecrypt;
-            if (listToDecrypt == null || listToDecrypt.isEmpty())
+            if (listToDecrypt.isEmpty())
                 return false;
             if (listToDecrypt.size() > 1)
                 return false;
@@ -264,7 +264,7 @@ public class EncryptionDecryptionUtil {
     private boolean isDecryptionForIndividualUser(Object objectToDecrypt) {
         if (objectToDecrypt instanceof List) {
             List<?> listToDecrypt = (List<?>) objectToDecrypt;
-            if (listToDecrypt != null && listToDecrypt.size() == 1)
+            if (listToDecrypt.size() == 1)
                 return true;
         } else if (objectToDecrypt instanceof org.egov.user.domain.model.User) {
             // FIX: Single User object is also individual user decryption
@@ -360,8 +360,8 @@ public class EncryptionDecryptionUtil {
                         org.egov.user.domain.model.User user = (org.egov.user.domain.model.User) item;
                         if (user.getUuid() != null) {
                             // CRITICAL FIX: Always preserve roles, even if empty - prevents null roles
-                            Set<org.egov.user.domain.model.Role> roles = user.getRoles() != null ?
-                                new HashSet<>(user.getRoles()) : new HashSet<>();
+                            Set<org.egov.user.domain.model.Role> roles =
+                                RoleLogUtil.copySetOrEmpty(user.getRoles());
                             userRolesMap.put(user.getUuid(), roles);
                             log.debug("ROLE PRESERVATION - Stored {} roles for user {} before decryption",
                                      roles.size(), user.getUuid());
@@ -372,8 +372,7 @@ public class EncryptionDecryptionUtil {
                 org.egov.user.domain.model.User user = (org.egov.user.domain.model.User) objectToDecrypt;
                 if (user.getUuid() != null) {
                     // CRITICAL FIX: Always preserve roles, even if empty - prevents null roles
-                    Set<org.egov.user.domain.model.Role> roles = user.getRoles() != null ?
-                        new HashSet<>(user.getRoles()) : new HashSet<>();
+                    Set<org.egov.user.domain.model.Role> roles = RoleLogUtil.copySetOrEmpty(user.getRoles());
                     userRolesMap.put(user.getUuid(), roles);
                     log.debug("ROLE PRESERVATION - Stored {} roles for user {} before decryption",
                              roles.size(), user.getUuid());
@@ -410,11 +409,7 @@ public class EncryptionDecryptionUtil {
                                        preservedRoles.size(), user.getUuid());
                             } else {
                                 // CRITICAL FIX: Ensure roles is never null, even when not preserved
-                                if (user.getRoles() == null) {
-                                    user.setRoles(new HashSet<>());
-                                    log.debug("ROLE INITIALIZATION - Set empty roles for user {} (no roles to preserve)",
-                                            user.getUuid());
-                                }
+                                RoleLogUtil.ensureDomainUserRolesInitialized(user);
                             }
                         }
                     }
@@ -428,12 +423,7 @@ public class EncryptionDecryptionUtil {
                         log.info("ROLE RESTORATION - Restored {} roles for user {} after decryption",
                                preservedRoles.size(), user.getUuid());
                     } else {
-                        // CRITICAL FIX: Ensure roles is never null, even when not preserved
-                        if (user.getRoles() == null) {
-                            user.setRoles(new HashSet<>());
-                            log.debug("ROLE INITIALIZATION - Set empty roles for user {} (no roles to preserve)",
-                                    user.getUuid());
-                        }
+                        RoleLogUtil.ensureDomainUserRolesInitialized(user);
                     }
                 }
             }
