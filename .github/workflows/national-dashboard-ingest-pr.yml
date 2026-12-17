@@ -1,0 +1,39 @@
+name: national-dashboard-ingest PR checks
+
+on:
+  pull_request:
+    paths:
+      - "core-services/national-dashboard-ingest/**"
+      - "core-services/core-smoke-tests/**"
+      - "core-services/docs/national-dashboard-ingest.yml"
+      - ".github/workflows/national-dashboard-ingest-pr.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      - name: Offline NDI contract smoke tests
+        run: |
+          cd core-services/core-smoke-tests
+          mvn -B -Poffline test
+
+      - name: national-dashboard-ingest unit tests
+        run: |
+          cd core-services/national-dashboard-ingest
+          mvn -B test
