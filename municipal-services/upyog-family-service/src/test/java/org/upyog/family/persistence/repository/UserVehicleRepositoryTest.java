@@ -71,7 +71,7 @@ class UserVehicleRepositoryTest {
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<Map<String, Object>> payloadCaptor = ArgumentCaptor.forClass(Map.class);
-        verify(kafkaProducer, times(1)).push(eq("save-ug-user-vehicle"), payloadCaptor.capture());
+        verify(kafkaProducer).push(eq("save-ug-user-vehicle"), payloadCaptor.capture());
 
         Map<String, Object> payload = payloadCaptor.getValue();
         assertNotNull(payload.get("auditId"));

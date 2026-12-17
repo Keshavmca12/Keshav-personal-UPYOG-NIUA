@@ -89,7 +89,7 @@ class MdmsFamilyConfigurationServiceImplTest {
         // Subsequent call should hit cache and not serviceRequestRepository
         FamilyConfig cached = service.getActiveFamilyConfiguration(new RequestInfo(), "hr");
         assertEquals(config.getFamilyType(), cached.getFamilyType());
-        verify(serviceRequestRepository, times(1)).fetchResult(anyString(), any());
+        verify(serviceRequestRepository).fetchResult(anyString(), any());
     }
 
     @Test

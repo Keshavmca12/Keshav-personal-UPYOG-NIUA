@@ -170,7 +170,7 @@ public class IncomeServiceImplTest {
         assertEquals("SALARIED", result.getSourceOfIncome());
 
         ArgumentCaptor<UserIncome> captor = ArgumentCaptor.forClass(UserIncome.class);
-        verify(incomeRepository, times(1)).saveIncome(captor.capture());
+        verify(incomeRepository).saveIncome(captor.capture());
         UserIncome saved = captor.getValue();
         assertEquals(TEST_USER_UUID, saved.getUserUuid());
         assertEquals(TEST_TENANT_ID, saved.getTenantId());
@@ -210,7 +210,7 @@ public class IncomeServiceImplTest {
         incomeService.createIncome(request);
 
         ArgumentCaptor<UserIncome> incomeCaptor = ArgumentCaptor.forClass(UserIncome.class);
-        verify(incomeRepository, times(1)).saveIncome(incomeCaptor.capture());
+        verify(incomeRepository).saveIncome(incomeCaptor.capture());
         UserIncome savedIncome = incomeCaptor.getValue();
         assertNotNull(savedIncome.getSalaryProofDocId());
         assertNotNull(savedIncome.getTaxProofDocId());
@@ -355,7 +355,7 @@ public class IncomeServiceImplTest {
 
         assertNotNull(result);
         ArgumentCaptor<UserIncome> captor = ArgumentCaptor.forClass(UserIncome.class);
-        verify(incomeRepository, times(1)).saveIncome(captor.capture());
+        verify(incomeRepository).saveIncome(captor.capture());
         UserIncome saved = captor.getValue();
         assertEquals(new BigDecimal("700000.00"), saved.getAnnualIncome());
         assertEquals("BUSINESS", saved.getSourceOfIncome());
@@ -417,7 +417,8 @@ public class IncomeServiceImplTest {
     @DisplayName("Should throw CustomException on search when criteria has no filters")
     public void testSearchIncome_ThrowsException_WhenCriteriaEmpty() {
         IncomeSearchCriteria emptyCriteria = IncomeSearchCriteria.builder().build();
-        CustomException ex = assertThrows(CustomException.class, () -> incomeService.searchIncome(emptyCriteria, createTestRequestInfo()));
+        RequestInfo searchRequestInfo = createTestRequestInfo();
+        CustomException ex = assertThrows(CustomException.class, () -> incomeService.searchIncome(emptyCriteria, searchRequestInfo));
         assertEquals(AssetConstants.ERROR_INVALID_SEARCH_CRITERIA, ex.getCode());
     }
 
@@ -441,7 +442,7 @@ public class IncomeServiceImplTest {
         UserIncome result = incomeService.deleteIncome(request);
 
         assertNotNull(result);
-        verify(incomeRepository, times(1)).updateIncomeStatus(eq(TEST_INCOME_ID), eq(TEST_USER_UUID), eq(AssetConstants.STATUS_INACTIVE_UPPERCASE), eq(TEST_OPERATOR_UUID));
+        verify(incomeRepository).updateIncomeStatus(eq(TEST_INCOME_ID), eq(TEST_USER_UUID), eq(AssetConstants.STATUS_INACTIVE_UPPERCASE), eq(TEST_OPERATOR_UUID));
     }
 
     @Test
@@ -597,7 +598,7 @@ public class IncomeServiceImplTest {
         // Second call should hit the cache and not invoke serviceRequestRepository again
         Set<String> cachedTypes = mdmsService.getAllowedIdentifierTypes(createTestRequestInfo(), "pg.citya");
         assertEquals(4, cachedTypes.size());
-        verify(mockServiceRequestRepository, times(1)).fetchResult(any(String.class), any(), eq(JsonNode.class));
+        verify(mockServiceRequestRepository).fetchResult(any(String.class), any(), eq(JsonNode.class));
     }
 
     @Test

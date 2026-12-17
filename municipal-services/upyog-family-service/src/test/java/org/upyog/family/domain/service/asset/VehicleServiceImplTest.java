@@ -153,7 +153,7 @@ public class VehicleServiceImplTest {
         assertEquals("DL01AB1234", created.getVehicleNumber());
 
         ArgumentCaptor<UserVehicle> captor = ArgumentCaptor.forClass(UserVehicle.class);
-        verify(vehicleRepository, times(1)).saveVehicle(captor.capture());
+        verify(vehicleRepository).saveVehicle(captor.capture());
         UserVehicle persisted = captor.getValue();
         assertEquals(TEST_OPERATOR_UUID, persisted.getCreatedBy());
         assertEquals(TEST_OPERATOR_UUID, persisted.getLastModifiedBy());
@@ -193,7 +193,7 @@ public class VehicleServiceImplTest {
 
         assertNotNull(created);
         ArgumentCaptor<UserVehicle> vehCaptor = ArgumentCaptor.forClass(UserVehicle.class);
-        verify(vehicleRepository, times(1)).saveVehicle(vehCaptor.capture());
+        verify(vehicleRepository).saveVehicle(vehCaptor.capture());
         UserDocument persistedDoc = vehCaptor.getValue().getRcDocument();
         assertNotNull(persistedDoc);
         assertEquals(AssetConstants.DOC_REF_TYPE_VEHICLE_RC, persistedDoc.getReferenceType());
@@ -348,7 +348,7 @@ public class VehicleServiceImplTest {
         assertEquals("New Model 2026", existing.getMakerModel());
         assertEquals("PETROL", existing.getFuelType());
         assertEquals(TEST_OPERATOR_UUID, existing.getLastModifiedBy());
-        verify(vehicleRepository, times(1)).saveVehicle(existing);
+        verify(vehicleRepository).saveVehicle(existing);
     }
 
     @Test
@@ -454,7 +454,7 @@ public class VehicleServiceImplTest {
         assertNotNull(deactivated);
         assertEquals(AssetConstants.STATUS_INACTIVE_UPPERCASE, deactivated.getStatus());
         assertEquals(TEST_OPERATOR_UUID, deactivated.getLastModifiedBy());
-        verify(vehicleRepository, times(1)).saveVehicle(existing);
+        verify(vehicleRepository).saveVehicle(existing);
     }
 
     @Test
@@ -639,7 +639,7 @@ public class VehicleServiceImplTest {
         assertNotNull(updated);
         assertEquals("HOF Updated Model", existing.getMakerModel());
         assertEquals(TEST_USER_UUID, existing.getLastModifiedBy());
-        verify(vehicleRepository, times(1)).saveVehicle(existing);
+        verify(vehicleRepository).saveVehicle(existing);
     }
 
     @Test
@@ -664,6 +664,6 @@ public class VehicleServiceImplTest {
         assertNotNull(deactivated);
         assertEquals(AssetConstants.STATUS_INACTIVE_UPPERCASE, deactivated.getStatus());
         assertEquals(TEST_USER_UUID, deactivated.getLastModifiedBy());
-        verify(vehicleRepository, times(1)).saveVehicle(existing);
+        verify(vehicleRepository).saveVehicle(existing);
     }
 }

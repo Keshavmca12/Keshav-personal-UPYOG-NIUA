@@ -261,7 +261,7 @@ class UserClientImplTest {
         assertEquals("FATHER", profileMap.get("relationship"));
         assertEquals("OBC", profileMap.get("caste"));
         assertEquals("ABCDE1234F", profileMap.get("pan"));
-        assertEquals(false, profileMap.get("isSpeciallyAbled"));
+        assertEquals(Boolean.FALSE, profileMap.get("isSpeciallyAbled"));
     }
 
     @Test
@@ -320,7 +320,7 @@ class UserClientImplTest {
         assertEquals("GENERAL", body.get("caste"));
         assertEquals("PQRST5678L", body.get("pan"));
         assertEquals("999988887777", body.get("aadhaarNumber"));
-        assertEquals(false, body.get("isSpeciallyAbled"));
+        assertEquals(Boolean.FALSE, body.get("isSpeciallyAbled"));
         assertNotNull(body.get("addresses"));
     }
 }

@@ -36,6 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -170,7 +171,7 @@ class JoinFamilyValidatorTest {
                 .build();
 
         when(familyRepository.findActiveFamilyIdsByMemberUuid("applicant-uuid-5")).thenReturn(Collections.emptyList());
-        when(userClient.validatePropertyConsentToken(eq("PG-PT-2026-0012"), eq("CONSENT-VERIFIED-12345"), any())).thenReturn(true);
+        lenient().when(userClient.validatePropertyConsentToken(eq("PG-PT-2026-0012"), eq("CONSENT-VERIFIED-12345"), any())).thenReturn(true);
 
         assertDoesNotThrow(() -> validator.validate(request, activeFamily));
         verify(masterDataService).validateCategory(any(), eq("pg.citya"), eq("GENERAL"));

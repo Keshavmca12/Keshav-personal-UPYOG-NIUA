@@ -59,7 +59,7 @@ public class UrbanPropertyControllerTest {
         assertEquals(HttpStatus.OK, entity.getStatusCode());
         assertNotNull(entity.getBody());
         assertEquals("REF-1", entity.getBody().getReferenceId());
-        verify(urbanPropertyService, times(1)).sendUrbanPropertyOtp(any());
+        verify(urbanPropertyService).sendUrbanPropertyOtp(any());
     }
 
     /**
@@ -88,7 +88,7 @@ public class UrbanPropertyControllerTest {
         assertNotNull(entity.getBody());
         assertTrue(entity.getBody().getVerified());
         assertEquals("PROP-CONSENT-123", entity.getBody().getPropertyConsentToken());
-        verify(urbanPropertyService, times(1)).verifyUrbanPropertyOtp(any());
+        verify(urbanPropertyService).verifyUrbanPropertyOtp(any());
     }
 
     /**
@@ -113,6 +113,6 @@ public class UrbanPropertyControllerTest {
         assertEquals(HttpStatus.OK, entity.getStatusCode());
         assertNotNull(entity.getBody());
         assertTrue(entity.getBody().getValid());
-        verify(urbanPropertyService, times(1)).validateConsentToken(any());
+        verify(urbanPropertyService).validateConsentToken(any());
     }
 }

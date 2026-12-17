@@ -104,7 +104,7 @@ public class StateFamilySyncServiceTest {
         assertEquals("79******96", response.getStateFamily().getMembers().get(0).getMaskedMobile());
         assertEquals("XXXXXXXX1458", response.getStateFamily().getMembers().get(0).getMaskedAadhaar());
 
-        verify(stateFamilySyncRepository, times(1)).save(anyString(), any(StateFamily.class));
+        verify(stateFamilySyncRepository).save(anyString(), any(StateFamily.class));
     }
 
     @Test
@@ -149,7 +149,7 @@ public class StateFamilySyncServiceTest {
         // Selected member is mapped to userUuid
         assertTrue(provisioned.getMembers().stream().anyMatch(m -> "uuid-arpit-101".equals(m.getUserUuid())));
 
-        verify(familyRepository, times(1)).save(any(Family.class));
+        verify(familyRepository).save(any(Family.class));
     }
 
     @Test
@@ -187,6 +187,6 @@ public class StateFamilySyncServiceTest {
         assertNotNull(updated);
         assertEquals(2, updated.getMembers().size());
         assertTrue(updated.getMembers().stream().anyMatch(m -> "uuid-member-202".equals(m.getUserUuid())));
-        verify(familyRepository, times(1)).update(any(Family.class));
+        verify(familyRepository).update(any(Family.class));
     }
 }

@@ -93,7 +93,8 @@ class IdGenRepositoryImplTest {
         when(configuration.getIdGenFamilyIdName()).thenReturn("family.id");
         when(configuration.getIdGenHost()).thenReturn("");
 
-        assertThrows(CustomException.class, () -> idGenRepository.generateFamilyId(new RequestInfo(), "pg.citya"));
+        RequestInfo requestInfo = new RequestInfo();
+        assertThrows(CustomException.class, () -> idGenRepository.generateFamilyId(requestInfo, "pg.citya"));
     }
 
     @Test
@@ -101,7 +102,8 @@ class IdGenRepositoryImplTest {
     void testGenerateMemberIds_MissingMemberIdName_ThrowsCustomException() {
         when(configuration.getIdGenMemberIdName()).thenReturn(null);
 
-        assertThrows(CustomException.class, () -> idGenRepository.generateMemberIds(new RequestInfo(), "pg.citya", 2));
+        RequestInfo requestInfo = new RequestInfo();
+        assertThrows(CustomException.class, () -> idGenRepository.generateMemberIds(requestInfo, "pg.citya", 2));
     }
 
     @Test

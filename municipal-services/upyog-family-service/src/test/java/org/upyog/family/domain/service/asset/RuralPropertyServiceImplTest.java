@@ -169,7 +169,7 @@ public class RuralPropertyServiceImplTest {
         assertEquals(AssetConstants.STATUS_ACTIVE_UPPERCASE, created.getStatus());
 
         ArgumentCaptor<UserProperty> propCaptor = ArgumentCaptor.forClass(UserProperty.class);
-        verify(propertyRepository, times(1)).saveProperty(propCaptor.capture());
+        verify(propertyRepository).saveProperty(propCaptor.capture());
         UserProperty savedProp = propCaptor.getValue();
         assertNotNull(savedProp.getRuralPropertyDetail());
         assertEquals("PG-RP-2026-11-16-000001", savedProp.getRuralPropertyDetail().getPropertyId());
@@ -357,7 +357,7 @@ public class RuralPropertyServiceImplTest {
 
         assertNotNull(updated);
         ArgumentCaptor<UserProperty> propCaptor = ArgumentCaptor.forClass(UserProperty.class);
-        verify(propertyRepository, times(1)).saveProperty(propCaptor.capture());
+        verify(propertyRepository).saveProperty(propCaptor.capture());
         assertEquals("KHASRA-UPDATED", propCaptor.getValue().getRuralPropertyDetail().getSurveyNumber());
     }
 
@@ -453,7 +453,7 @@ public class RuralPropertyServiceImplTest {
         assertEquals(AssetConstants.STATUS_INACTIVE_UPPERCASE, result.getStatus());
 
         ArgumentCaptor<String> statusCaptor = ArgumentCaptor.forClass(String.class);
-        verify(propertyRepository, times(1)).updatePropertyStatus(
+        verify(propertyRepository).updatePropertyStatus(
                 eq(TEST_PROPERTY_ID),
                 eq(TEST_USER_UUID),
                 statusCaptor.capture(),

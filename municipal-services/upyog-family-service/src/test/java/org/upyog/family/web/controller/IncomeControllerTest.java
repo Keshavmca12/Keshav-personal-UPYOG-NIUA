@@ -77,7 +77,7 @@ public class IncomeControllerTest {
         assertEquals(1, response.getBody().getIncomes().size());
         assertEquals(TEST_INCOME_ID, response.getBody().getIncomes().get(0).getId());
         assertEquals(AssetConstants.STATUS_SUCCESS, response.getBody().getResponseInfo().getStatus());
-        verify(incomeService, times(1)).createIncome(any(IncomeRequest.class));
+        verify(incomeService).createIncome(any(IncomeRequest.class));
     }
 
     @Test
@@ -105,7 +105,7 @@ public class IncomeControllerTest {
         assertNotNull(response.getBody());
         assertEquals(1, response.getBody().getIncomes().size());
         assertEquals(new BigDecimal("600000.00"), response.getBody().getIncomes().get(0).getAnnualIncome());
-        verify(incomeService, times(1)).updateIncome(any(IncomeRequest.class));
+        verify(incomeService).updateIncome(any(IncomeRequest.class));
     }
 
     @Test
@@ -130,7 +130,7 @@ public class IncomeControllerTest {
         assertNotNull(response.getBody());
         assertEquals(1, response.getBody().getIncomes().size());
         assertEquals(1, response.getBody().getTotalCount());
-        verify(incomeService, times(1)).searchIncome(any(IncomeSearchCriteria.class), any());
+        verify(incomeService).searchIncome(any(IncomeSearchCriteria.class), any());
     }
 
     @Test
@@ -158,7 +158,7 @@ public class IncomeControllerTest {
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody());
         assertEquals(1, response.getBody().getIncomes().size());
-        verify(incomeService, times(1)).searchIncome(any(IncomeSearchCriteria.class), any());
+        verify(incomeService).searchIncome(any(IncomeSearchCriteria.class), any());
     }
 
     @Test
@@ -183,6 +183,6 @@ public class IncomeControllerTest {
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody());
         assertEquals(AssetConstants.STATUS_INACTIVE_UPPERCASE, response.getBody().getIncomes().get(0).getStatus());
-        verify(incomeService, times(1)).deleteIncome(any(IncomeRequest.class));
+        verify(incomeService).deleteIncome(any(IncomeRequest.class));
     }
 }

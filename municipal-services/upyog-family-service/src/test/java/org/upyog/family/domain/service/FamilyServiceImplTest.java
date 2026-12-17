@@ -403,10 +403,9 @@ class FamilyServiceImplTest {
 
         family.setWorkflow(Workflow.builder().action(FamilyConstants.ACTION_APPLY).build());
 
-        State wfState = State.builder()
-                .state(FamilyStatus.PENDING_FOR_APPROVAL.name())
-                .applicationStatus(FamilyStatus.PENDING_FOR_APPROVAL.name())
-                .build();
+        State wfState = workflowState(
+                FamilyStatus.PENDING_FOR_APPROVAL.name(),
+                FamilyStatus.PENDING_FOR_APPROVAL.name());
         when(workflowService.updateWorkflowStatus(any(FamilyRequest.class))).thenReturn(wfState);
 
         Family result = familyService.createFamily(request);
@@ -441,10 +440,9 @@ class FamilyServiceImplTest {
         when(configuration.getUpdateFamilyTopic()).thenReturn("update-ug-family");
         when(configuration.getIsWorkflowEnabled()).thenReturn(true);
 
-        State wfState = State.builder()
-                .state(FamilyStatus.APPROVED.name())
-                .applicationStatus(FamilyStatus.APPROVED.name())
-                .build();
+        State wfState = workflowState(
+                FamilyStatus.APPROVED.name(),
+                FamilyStatus.APPROVED.name());
         when(workflowService.updateWorkflowStatus(any(FamilyRequest.class))).thenReturn(wfState);
 
         Family result = familyService.updateFamily(request);
@@ -480,10 +478,9 @@ class FamilyServiceImplTest {
         when(configuration.getUpdateFamilyTopic()).thenReturn("update-ug-family");
         when(configuration.getIsWorkflowEnabled()).thenReturn(true);
 
-        State wfState = State.builder()
-                .state(FamilyStatus.REJECTED.name())
-                .applicationStatus(FamilyStatus.REJECTED.name())
-                .build();
+        State wfState = workflowState(
+                FamilyStatus.REJECTED.name(),
+                FamilyStatus.REJECTED.name());
         when(workflowService.updateWorkflowStatus(any(FamilyRequest.class))).thenReturn(wfState);
 
         Family result = familyService.updateFamily(request);
@@ -685,5 +682,13 @@ class FamilyServiceImplTest {
         verify(userClient).searchUsersByUuids(anyList(), eq(requestInfo));
         verify(userClient, never()).searchFullProfilesByUuids(anyList(), any(), any());
         verify(assetService, never()).enrichFamilyMemberAssets(anyList(), any());
+    }
+
+    private static State workflowState(String stateName, String applicationStatus) {
+        State state = applicationStatus != null
+                ? State.builder().applicationStatus(applicationStatus).build()
+                : State.builder().build();
+        state.setState(stateName);
+        return state;
     }
 }

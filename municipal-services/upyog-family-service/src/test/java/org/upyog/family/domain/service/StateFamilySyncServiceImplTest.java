@@ -101,7 +101,7 @@ class StateFamilySyncServiceImplTest {
                 .count();
         assertEquals(3, placeholderCount, "Exactly 3 placeholder members must be created");
 
-        verify(familyRepository, times(1)).save(any(Family.class));
+        verify(familyRepository).save(any(Family.class));
     }
 
     @Test
@@ -168,7 +168,7 @@ class StateFamilySyncServiceImplTest {
         assertEquals(MemberStatus.ACTIVE, updatedMember.getStatus());
 
         ArgumentCaptor<Family> captor = ArgumentCaptor.forClass(Family.class);
-        verify(familyRepository, times(1)).update(captor.capture());
+        verify(familyRepository).update(captor.capture());
         assertEquals(4, captor.getValue().getMembers().size());
     }
 

@@ -195,13 +195,14 @@ class ValidationAndEnhancementChangesTest {
         )));
         when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(resp);
 
-        mdms.validateMaritalStatus(new RequestInfo(), "pg.citya", "divorced");
-        mdms.validateLandUnit(new RequestInfo(), "pg.citya", "ACRE");
-        assertThrows(CustomException.class, () -> mdms.validateMaritalStatus(new RequestInfo(), "pg.citya", "INVALID_STATUS"));
-        assertThrows(CustomException.class, () -> mdms.validateLandUnit(new RequestInfo(), "pg.citya", "KATHA"));
+        RequestInfo requestInfo = new RequestInfo();
+        mdms.validateMaritalStatus(requestInfo, "pg.citya", "divorced");
+        mdms.validateLandUnit(requestInfo, "pg.citya", "ACRE");
+        assertThrows(CustomException.class, () -> mdms.validateMaritalStatus(requestInfo, "pg.citya", "INVALID_STATUS"));
+        assertThrows(CustomException.class, () -> mdms.validateLandUnit(requestInfo, "pg.citya", "KATHA"));
 
         when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(Map.of("MdmsRes", Map.of()));
-        assertThrows(CustomException.class, () -> mdms.validateDistrict(new RequestInfo(), "pg.citya", "DISTRICT_1"));
+        assertThrows(CustomException.class, () -> mdms.validateDistrict(requestInfo, "pg.citya", "DISTRICT_1"));
     }
 
     @Test

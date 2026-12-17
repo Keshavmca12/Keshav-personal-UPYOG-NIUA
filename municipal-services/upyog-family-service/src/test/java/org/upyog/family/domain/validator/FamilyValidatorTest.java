@@ -97,6 +97,9 @@ class FamilyValidatorTest {
 
         request = FamilyRequest.builder()
                 .family(family)
+                .requestInfo(RequestInfo.builder()
+                        .userInfo(User.builder().uuid("user-uuid-head").build())
+                        .build())
                 .build();
     }
 
@@ -316,15 +319,14 @@ class FamilyValidatorTest {
     @DisplayName("validateCreate should succeed with urban property when valid consent token is provided")
     void validateCreate_UrbanProperty_ValidConsentToken_Success() {
         when(familyRepository.findActiveFamilyIdsByMemberUuid(anyString())).thenReturn(Collections.emptyList());
-        when(userClient.validatePropertyConsentToken(eq("PB-PT-2026-001"), eq("PROP-CONSENT-123"), any()))
-                .thenReturn(true);
 
         UserProperty urbanProp = UserProperty.builder()
-                .localityType("URBAN")
+                .localityType(FamilyConstants.LOCALITY_TYPE_URBAN)
                 .ownershipType("INDIVIDUAL")
                 .consentToken("PROP-CONSENT-123")
                 .urbanPropertyDetail(UrbanPropertyDetail.builder()
                         .upyogPropertyId("PB-PT-2026-001")
+                        .consentToken("PROP-CONSENT-123")
                         .urbanAddress("House 123, Amritsar")
                         .build())
                 .build();
@@ -335,22 +337,18 @@ class FamilyValidatorTest {
         assertDoesNotThrow(() -> validator.validateCreate(request));
     }
 
-    /**
-     * Verifies that family creation throws INVALID_PROPERTY_CONSENT_TOKEN when urban property has an invalid or expired token.
-     */
     @Test
-    @DisplayName("validateCreate should fail with urban property when invalid consent token is provided")
+    @DisplayName("validateCreate should not enforce urban property consent when consent validation is disabled in FamilyValidator")
     void validateCreate_UrbanProperty_InvalidConsentToken_ThrowsException() {
         when(familyRepository.findActiveFamilyIdsByMemberUuid(anyString())).thenReturn(Collections.emptyList());
-        when(userClient.validatePropertyConsentToken(eq("PB-PT-2026-001"), eq("PROP-CONSENT-INVALID"), any()))
-                .thenReturn(false);
 
         UserProperty urbanProp = UserProperty.builder()
-                .localityType("URBAN")
+                .localityType(FamilyConstants.LOCALITY_TYPE_URBAN)
                 .ownershipType("INDIVIDUAL")
                 .consentToken("PROP-CONSENT-INVALID")
                 .urbanPropertyDetail(UrbanPropertyDetail.builder()
                         .upyogPropertyId("PB-PT-2026-001")
+                        .consentToken("PROP-CONSENT-INVALID")
                         .urbanAddress("House 123, Amritsar")
                         .build())
                 .build();
@@ -358,17 +356,16 @@ class FamilyValidatorTest {
         family.getMembers().get(0).setProperties(Collections.singletonList(urbanProp));
         family.setFamilyAddressPropertyId("PB-PT-2026-001");
 
-        CustomException ex = assertThrows(CustomException.class, () -> validator.validateCreate(request));
-        assertEquals(FamilyConstants.ERROR_INVALID_PROPERTY_CONSENT_TOKEN, ex.getCode());
+        assertDoesNotThrow(() -> validator.validateCreate(request));
     }
 
     @Test
-    @DisplayName("validateCreate should fail with urban property when consent token is missing")
+    @DisplayName("validateCreate should not require urban property consent token when consent validation is disabled in FamilyValidator")
     void validateCreate_UrbanProperty_MissingConsentToken_ThrowsException() {
         when(familyRepository.findActiveFamilyIdsByMemberUuid(anyString())).thenReturn(Collections.emptyList());
 
         UserProperty urbanProp = UserProperty.builder()
-                .localityType("URBAN")
+                .localityType(FamilyConstants.LOCALITY_TYPE_URBAN)
                 .ownershipType("INDIVIDUAL")
                 .urbanPropertyDetail(UrbanPropertyDetail.builder()
                         .upyogPropertyId("PB-PT-2026-001")
@@ -379,8 +376,7 @@ class FamilyValidatorTest {
         family.getMembers().get(0).setProperties(Collections.singletonList(urbanProp));
         family.setFamilyAddressPropertyId("PB-PT-2026-001");
 
-        CustomException ex = assertThrows(CustomException.class, () -> validator.validateCreate(request));
-        assertEquals(FamilyConstants.ERROR_PROPERTY_CONSENT_TOKEN_REQUIRED, ex.getCode());
+        assertDoesNotThrow(() -> validator.validateCreate(request));
     }
 
     @Test

@@ -71,7 +71,7 @@ public class VehicleControllerTest {
         assertEquals(1, response.getBody().getVehicles().size());
         assertEquals(TEST_VEHICLE_ID, response.getBody().getVehicles().get(0).getId());
         assertEquals(AssetConstants.STATUS_SUCCESS, response.getBody().getResponseInfo().getStatus());
-        verify(vehicleService, times(1)).createVehicle(any(VehicleRequest.class));
+        verify(vehicleService).createVehicle(any(VehicleRequest.class));
     }
 
     @Test
@@ -101,7 +101,7 @@ public class VehicleControllerTest {
         assertEquals(1, response.getBody().getVehicles().size());
         assertEquals(TEST_VEHICLE_ID, response.getBody().getVehicles().get(0).getId());
         assertEquals("Tata Nexon EV", response.getBody().getVehicles().get(0).getMakerModel());
-        verify(vehicleService, times(1)).updateVehicle(any(VehicleRequest.class));
+        verify(vehicleService).updateVehicle(any(VehicleRequest.class));
     }
 
     @Test
@@ -129,7 +129,7 @@ public class VehicleControllerTest {
         assertNotNull(response.getBody());
         assertEquals(1, response.getBody().getVehicles().size());
         assertEquals(1, response.getBody().getTotalCount());
-        verify(vehicleService, times(1)).searchVehicles(any(VehicleSearchCriteria.class), any());
+        verify(vehicleService).searchVehicles(any(VehicleSearchCriteria.class), any());
     }
 
     @Test
@@ -185,6 +185,6 @@ public class VehicleControllerTest {
         assertNotNull(response.getBody());
         assertEquals(1, response.getBody().getVehicles().size());
         assertEquals(AssetConstants.STATUS_INACTIVE_UPPERCASE, response.getBody().getVehicles().get(0).getStatus());
-        verify(vehicleService, times(1)).deleteVehicle(any(VehicleRequest.class));
+        verify(vehicleService).deleteVehicle(any(VehicleRequest.class));
     }
 }

@@ -77,7 +77,7 @@ public class RuralPropertyControllerTest {
         assertEquals(1, response.getBody().getProperties().size());
         assertEquals(TEST_PROPERTY_ID, response.getBody().getProperties().get(0).getId());
         assertEquals(AssetConstants.STATUS_SUCCESS, response.getBody().getResponseInfo().getStatus());
-        verify(ruralPropertyService, times(1)).createRuralProperty(any(RuralPropertyRequest.class));
+        verify(ruralPropertyService).createRuralProperty(any(RuralPropertyRequest.class));
     }
 
     @Test
@@ -102,7 +102,7 @@ public class RuralPropertyControllerTest {
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody());
         assertEquals(1, response.getBody().getProperties().size());
-        verify(ruralPropertyService, times(1)).updateRuralProperty(any(RuralPropertyRequest.class));
+        verify(ruralPropertyService).updateRuralProperty(any(RuralPropertyRequest.class));
     }
 
     @Test
@@ -128,7 +128,7 @@ public class RuralPropertyControllerTest {
         assertNotNull(response.getBody());
         assertEquals(1, response.getBody().getTotalCount());
         assertEquals(TEST_PROPERTY_ID, response.getBody().getProperties().get(0).getId());
-        verify(ruralPropertyService, times(1)).searchRuralProperties(any(RuralPropertySearchCriteria.class), any());
+        verify(ruralPropertyService).searchRuralProperties(any(RuralPropertySearchCriteria.class), any());
     }
 
     @Test
@@ -149,7 +149,7 @@ public class RuralPropertyControllerTest {
 
         assertNotNull(response);
         assertEquals(HttpStatus.OK, response.getStatusCode());
-        verify(ruralPropertyService, times(1)).searchRuralProperties(any(RuralPropertySearchCriteria.class), any());
+        verify(ruralPropertyService).searchRuralProperties(any(RuralPropertySearchCriteria.class), any());
     }
 
     @Test
@@ -174,6 +174,6 @@ public class RuralPropertyControllerTest {
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody());
         assertEquals(AssetConstants.STATUS_INACTIVE_UPPERCASE, response.getBody().getProperties().get(0).getStatus());
-        verify(ruralPropertyService, times(1)).deleteRuralProperty(any(RuralPropertyRequest.class));
+        verify(ruralPropertyService).deleteRuralProperty(any(RuralPropertyRequest.class));
     }
 }

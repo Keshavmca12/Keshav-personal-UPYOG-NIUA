@@ -63,7 +63,8 @@ class WorkflowServiceTest {
         assertEquals(FamilyConstants.ERROR_INVALID_REQUEST, ex1.getCode());
         assertEquals(FamilyConstants.MSG_FAMILY_WORKFLOW_REQ_NULL, ex1.getMessage());
 
-        CustomException ex2 = assertThrows(CustomException.class, () -> workflowService.updateWorkflowStatus(FamilyRequest.builder().build()));
+        FamilyRequest emptyFamilyRequest = FamilyRequest.builder().build();
+        CustomException ex2 = assertThrows(CustomException.class, () -> workflowService.updateWorkflowStatus(emptyFamilyRequest));
         assertEquals(FamilyConstants.ERROR_INVALID_REQUEST, ex2.getCode());
         assertEquals(FamilyConstants.MSG_FAMILY_WORKFLOW_REQ_NULL, ex2.getMessage());
     }
@@ -136,10 +137,9 @@ class WorkflowServiceTest {
                 .requestInfo(requestInfo)
                 .build();
 
-        State stateResponse = State.builder()
-                .state(FamilyStatus.PENDING_FOR_APPROVAL.name())
-                .applicationStatus(FamilyStatus.PENDING_FOR_APPROVAL.name())
-                .build();
+        State stateResponse = workflowState(
+                FamilyStatus.PENDING_FOR_APPROVAL.name(),
+                FamilyStatus.PENDING_FOR_APPROVAL.name());
 
         ProcessInstance piResponse = ProcessInstance.builder()
                 .businessId("FAM-2026-0001")
@@ -204,7 +204,7 @@ class WorkflowServiceTest {
         ProcessInstance pi = ProcessInstance.builder()
                 .businessId("FAM-2026-0001")
                 .action(FamilyConstants.ACTION_APPLY)
-                .state(State.builder().state(FamilyStatus.PENDING_FOR_APPROVAL.name()).build())
+                .state(workflowState(FamilyStatus.PENDING_FOR_APPROVAL.name(), null))
                 .build();
 
         ProcessInstanceResponse response = ProcessInstanceResponse.builder()
@@ -252,5 +252,13 @@ class WorkflowServiceTest {
         assertNotNull(result);
         assertEquals(0, result.size());
         verify(serviceRequestRepository, never()).fetchResult(any(StringBuilder.class), any());
+    }
+
+    private static State workflowState(String stateName, String applicationStatus) {
+        State state = applicationStatus != null
+                ? State.builder().applicationStatus(applicationStatus).build()
+                : State.builder().build();
+        state.setState(stateName);
+        return state;
     }
 }

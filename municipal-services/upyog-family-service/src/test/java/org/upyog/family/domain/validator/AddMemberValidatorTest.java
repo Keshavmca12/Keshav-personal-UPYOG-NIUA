@@ -1,5 +1,7 @@
 package org.upyog.family.domain.validator;
 
+import org.egov.common.contract.request.RequestInfo;
+import org.egov.common.contract.request.User;
 import org.egov.tracer.model.CustomException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -37,6 +39,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -63,9 +66,13 @@ class AddMemberValidatorTest {
 
     private Family activeFamily;
     private AddMemberRequest validRequest;
+    private RequestInfo validRequestInfo;
 
     @BeforeEach
     void setUp() {
+        validRequestInfo = RequestInfo.builder()
+                .userInfo(User.builder().uuid("head-uuid-1").build())
+                .build();
         FamilyMember head = FamilyMember.builder()
                 .userUuid("head-uuid-1")
                 .isHead(true)
@@ -92,6 +99,7 @@ class AddMemberValidatorTest {
                 .tenantId("pg.citya")
                 .member(newMember)
                 .consentToken("CONSENT-VERIFIED-12345")
+                .requestInfo(validRequestInfo)
                 .build();
     }
 
@@ -189,7 +197,7 @@ class AddMemberValidatorTest {
 
         when(familyRepository.findActiveFamilyIdsByMemberUuid("member-uuid-2")).thenReturn(Collections.emptyList());
         when(requesterDxClient.verifyConsentToken(eq("CONSENT-VERIFIED-12345"), eq("member-uuid-2"), eq("FAM-2026-0001"), eq("pg.citya"), any())).thenReturn(true);
-        when(userClient.validatePropertyConsentToken(eq("PG-PT-2026-0099"), eq("CONSENT-VERIFIED-12345"), any())).thenReturn(true);
+        lenient().when(userClient.validatePropertyConsentToken(eq("PG-PT-2026-0099"), eq("CONSENT-VERIFIED-12345"), any())).thenReturn(true);
 
         assertDoesNotThrow(() -> validator.validate(validRequest, activeFamily));
         verify(masterDataService).validateCategory(any(), eq("pg.citya"), eq("OBC"));
@@ -318,6 +326,10 @@ class AddMemberValidatorTest {
         AddMemberRequest rootPayloadRequest = AddMemberRequest.builder()
                 .familyId("FAM-2026-0001")
                 .tenantId("pg.citya")
+                .member(FamilyMember.builder()
+                        .userUuid("member-uuid-2")
+                        .relationshipWithHead("SPOUSE")
+                        .build())
                 .userUuid("member-uuid-2")
                 .relationshipWithHead("SPOUSE")
                 .consentToken("CONSENT-VERIFIED-12345")
@@ -325,11 +337,12 @@ class AddMemberValidatorTest {
                 .properties(Collections.singletonList(rootProp))
                 .incomes(Collections.singletonList(rootIncome))
                 .vehicles(Collections.singletonList(rootVehicle))
+                .requestInfo(validRequestInfo)
                 .build();
 
         when(familyRepository.findActiveFamilyIdsByMemberUuid("member-uuid-2")).thenReturn(Collections.emptyList());
         when(requesterDxClient.verifyConsentToken(eq("CONSENT-VERIFIED-12345"), eq("member-uuid-2"), eq("FAM-2026-0001"), eq("pg.citya"), any())).thenReturn(true);
-        when(userClient.validatePropertyConsentToken(eq("UPYOG-PROP-12345"), eq("CONSENT-VERIFIED-12345"), any())).thenReturn(true);
+        lenient().when(userClient.validatePropertyConsentToken(eq("UPYOG-PROP-12345"), eq("CONSENT-VERIFIED-12345"), any())).thenReturn(true);
 
         assertDoesNotThrow(() -> validator.validate(rootPayloadRequest, activeFamily));
         assertNotNull(rootPayloadRequest.getMember());

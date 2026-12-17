@@ -211,7 +211,7 @@ class FamilyEnhancementTest {
 
         assertEquals(2, m.getIncomes().size());
         assertEquals("AGRICULTURE", m.getIncomes().get(0).getSourceOfIncome());
-        assertEquals(false, m.getIncomes().get(0).getHasPanCard());
+        assertFalse(m.getIncomes().get(0).getHasPanCard());
         assertEquals(1, m.getBankDetails().size());
         assertEquals(1, m.getAgricultureLandDetails().size());
         assertEquals(1, m.getEducationalDetails().size());
@@ -285,7 +285,7 @@ class FamilyEnhancementTest {
 
         UserIncome saved = service.createIncome(req);
         assertNotNull(saved.getId());
-        assertEquals(false, saved.getHasPanCard());
+        assertFalse(saved.getHasPanCard());
         assertNull(saved.getAnnualIncome());
         assertNull(saved.getIdentifierType());
 
@@ -347,7 +347,7 @@ class FamilyEnhancementTest {
         assertEquals(1, detail.getAddressDetails().size());
         assertEquals(1, detail.getDocuments().size());
         FamilyMemberDetail md = detail.getMembers().get(0);
-        assertEquals(true, md.getIsVoterInState());
+        assertTrue(md.getIsVoterInState());
         assertEquals("VOTER123", md.getVoterIdNumber());
         assertEquals(1, md.getBankDetails().size());
         assertEquals(1, md.getEducationalDetails().size());
