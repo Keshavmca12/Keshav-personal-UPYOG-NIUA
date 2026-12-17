@@ -1,0 +1,25 @@
+package org.egov.user.security;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.oauth2.server.authorization.OAuth2Authorization;
+import org.springframework.test.util.ReflectionTestUtils;
+import java.util.Map;
+import java.util.Set;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.*;
+class CustomAuthenticationKeyGeneratorTest {
+    private final CustomAuthenticationKeyGenerator generator = new CustomAuthenticationKeyGenerator();
+    @BeforeEach void setUp() { ReflectionTestUtils.setField(generator, "hashAlgorithm", "MD5"); }
+    @Test void extractKey() {
+        OAuth2Authorization a = mock(OAuth2Authorization.class);
+        when(a.getRegisteredClientId()).thenReturn("c");
+        when(a.getPrincipalName()).thenReturn("u");
+        when(a.getAuthorizedScopes()).thenReturn(Set.of("read"));
+        when(a.getAttributes()).thenReturn(Map.of("tenantId", "pb"));
+        assertEquals(32, generator.extractKey(a).length());
+    }
+    @Test void legacy() {
+        assertEquals(32, generator.extractKeyFromAuthentication(new UsernamePasswordAuthenticationToken("u","p"),"c",Set.of("read")).length());
+    }
+}

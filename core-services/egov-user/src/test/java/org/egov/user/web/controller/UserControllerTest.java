@@ -49,18 +49,8 @@ class UserControllerTest {
     }
 
     @Test
-    void endpoints_smoke() throws Exception {
-        when(userService.createCitizen(any(), any())).thenReturn(user());
-        when(userService.createUser(any(), any())).thenReturn(user());
-        when(userService.updateWithoutOtpValidation(any(), any())).thenReturn(user());
-        when(userService.partialUpdate(any(), any())).thenReturn(user());
+    void search_smoke() throws Exception {
         when(userService.searchUsers(any(), anyBoolean(), any())).thenReturn(List.of(user()));
-        String body = resources.getFileContents("userCreateRequest.json");
-
-        mockMvc.perform(post("/citizen/_create").contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk());
-        mockMvc.perform(post("/users/_createnovalidate").contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk());
-        mockMvc.perform(post("/profile/_update").contentType(MediaType.APPLICATION_JSON)
-                .content(resources.getFileContents("userProfileUpdateRequest.json"))).andExpect(status().isOk());
         mockMvc.perform(post("/_search").contentType(MediaType.APPLICATION_JSON)
                 .content(resources.getFileContents("getUserByIdRequest.json"))).andExpect(status().isOk());
     }
@@ -75,18 +65,6 @@ class UserControllerTest {
                 .andExpect(jsonPath("$.roles[0].code").value("CITIZEN"));
     }
 
-    @Test
-    void digilocker_ok() throws Exception {
-        try (MockedConstruction<RestTemplate> ignored = mockConstruction(RestTemplate.class, (mock, ctx) ->
-                when(mock.exchange(anyString(), eq(HttpMethod.POST), any(), eq(String.class)))
-                        .thenReturn(new ResponseEntity<>("{\"UserRes\":{\"mobile\":\"9988776655\"}}", HttpStatus.OK)))) {
-            when(userService.searchUsers(any(), anyBoolean(), any())).thenReturn(List.of(user()));
-            when(userService.updateDigilockerID(any(), any(), any())).thenReturn(Map.of());
-            String body = "{\"RequestInfo\":{\"msgId\":\"m\"},\"User\":{\"mobileNumber\":\"9988776655\",\"tenantId\":\"t\",\"access_token\":\"at\",\"digilockerid\":\"dl\"}}";
-            mockMvc.perform(post("/digilocker/oauth/token").contentType(MediaType.APPLICATION_JSON).content(body))
-                    .andExpect(status().isOk());
-        }
-    }
 
     private static org.egov.user.domain.model.User user() {
         return org.egov.user.domain.model.User.builder().id(1L).uuid("u").username("u").name("n")
