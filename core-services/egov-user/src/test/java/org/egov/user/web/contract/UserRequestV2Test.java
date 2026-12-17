@@ -25,4 +25,17 @@ class UserRequestV2Test {
         assertEquals(Gender.MALE, mapped.getGender());
         assertFalse(mapped.getActive());
     }
+
+    @Test void optionalNullsAndUpdatePath() {
+        UserRequestV2 fromDomain = new UserRequestV2(User.builder().username("u").build());
+        assertNull(fromDomain.getGender());
+
+        UserRequestV2 req = UserRequestV2.builder().userName("u").name("n").type(UserType.CITIZEN)
+                .bloodGroup("O_POSITIVE").gender("FEMALE").active(true).accountLocked(true).build();
+        User updated = req.toDomain(9L, "logged-in", false);
+        assertTrue(updated.getActive());
+        assertTrue(updated.getAccountLocked());
+        assertEquals(BloodGroup.O_POSITIVE, updated.getBloodGroup());
+        assertEquals("logged-in", updated.getLoggedInUserUuid());
+    }
 }

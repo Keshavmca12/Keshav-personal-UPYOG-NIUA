@@ -25,4 +25,27 @@ class UserSearchResponseContentTest {
         c.setGender("bad");
         assertThrows(RuntimeException.class, c::toUser);
     }
+
+    @Test void toUser_mapsAddressesBloodAndRoles() {
+        UserSearchResponseContent c = new UserSearchResponseContent();
+        c.setGender("MALE");
+        c.setBloodGroup("O+");
+        c.setPermanentAddress("pa");
+        c.setPermanentCity("pc");
+        c.setPermanentPinCode("pp");
+        c.setCorrespondenceAddress("ca");
+        c.setRoles(Set.of(RoleRequest.builder().code("ADMIN").name("Admin").build()));
+        User user = c.toUser();
+        assertEquals(Gender.MALE, user.getGender());
+        assertEquals(BloodGroup.O_POSITIVE, user.getBloodGroup());
+        assertNotNull(user.getPermanentAddress());
+        assertNotNull(user.getCorrespondenceAddress());
+        assertEquals(1, user.getRoles().size());
+    }
+
+    @Test void invalidBloodGroupThrows() {
+        UserSearchResponseContent c = new UserSearchResponseContent();
+        c.setBloodGroup("not-valid");
+        assertThrows(RuntimeException.class, c::toUser);
+    }
 }

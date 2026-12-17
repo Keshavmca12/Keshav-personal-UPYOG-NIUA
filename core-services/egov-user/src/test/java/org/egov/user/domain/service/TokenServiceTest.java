@@ -103,6 +103,41 @@ class TokenServiceTest {
         assertEquals(2, roles.size());
     }
 
+    @Test void extractRoles_nullAndNonCollection() {
+        @SuppressWarnings("unchecked")
+        HashSet<Role> emptyRoles = ReflectionTestUtils.invokeMethod(tokenService, "extractRolesFromUserRequest",
+                Map.of("id", 1));
+        assertTrue(emptyRoles.isEmpty());
+        Map<String, Object> badType = new HashMap<>();
+        badType.put("roles", "not-a-collection");
+        @SuppressWarnings("unchecked")
+        HashSet<Role> stillEmpty = ReflectionTestUtils.invokeMethod(tokenService, "extractRolesFromUserRequest", badType);
+        assertTrue(stillEmpty.isEmpty());
+    }
+
+    @Test void extractRoles_mapThrows() {
+        Map<String, Object> brokenRole = new HashMap<>();
+        brokenRole.put("roles", List.of(Map.of("code", "EMP")));
+        @SuppressWarnings("unchecked")
+        HashSet<Role> roles = ReflectionTestUtils.invokeMethod(tokenService, "extractRolesFromUserRequest", brokenRole);
+        assertTrue(roles.isEmpty());
+    }
+
+    @Test void jwtOpaqueTenantNotStateLevel() {
+        String token = "jwt";
+        SecureUser su = new SecureUser(sampleUser());
+        Authentication auth = new UsernamePasswordAuthenticationToken(su, null);
+        OAuth2Authorization authorization = mock(OAuth2Authorization.class);
+        when(authorization.getAttribute(Authentication.class.getName())).thenReturn(auth);
+        when(authorizationService.findByToken(token, OAuth2TokenType.ACCESS_TOKEN)).thenReturn(authorization);
+        assertNull(tokenService.getUser(token).getActions());
+        ReflectionTestUtils.setField(tokenService, "isRoleStateLevel", false);
+        when(authorizationService.findByToken("op", OAuth2TokenType.ACCESS_TOKEN)).thenReturn(null);
+        when(valueOperations.get("access_token:op")).thenReturn(Map.of("UserRequest", opaqueUser()));
+        when(actionRestRepository.getActionByRoleCodes(any(), eq("pb.amritsar"), any())).thenReturn(List.of());
+        assertNotNull(tokenService.getUser("op").getActions());
+    }
+
     @Test void convertNulls() {
         assertNull(ReflectionTestUtils.invokeMethod(tokenService, "convertContractToDomainUser", new Object[]{null}));
         assertNull(ReflectionTestUtils.invokeMethod(tokenService, "convertToContractUser", new Object[]{null}));
@@ -120,4 +155,5 @@ class TokenServiceTest {
         m.put("active", true); m.put("roles", List.of(Map.of("name", "E", "code", "EMP", "tenantId", "pb")));
         return m;
     }
+
 }

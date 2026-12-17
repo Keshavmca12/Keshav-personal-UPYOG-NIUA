@@ -19,4 +19,10 @@ class SecureUserTest {
         assertEquals("u", s.getUsername());
         assertEquals(1, s.getRoleCodes().size());
     }
+
+    @Test void inactiveUserNotEnabled() {
+        SecureUser s = new SecureUser(User.builder().userName("u").active(false).build());
+        assertFalse(s.isEnabled());
+        assertTrue(s.getRoleCodes().isEmpty());
+    }
 }
