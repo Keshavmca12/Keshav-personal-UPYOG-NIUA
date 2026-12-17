@@ -19,7 +19,6 @@ import java.util.Collections;
 @ComponentScan(basePackages = {"org.egov.tracer"})
 @PropertySource("classpath:tracer.properties")
 @EnableConfigurationProperties({TracerProperties.class})
-//@Import(OpenTracingConfiguration.class)
 public class TracerConfiguration {
 
     @Bean
@@ -47,10 +46,11 @@ public class TracerConfiguration {
     @Bean
     @ConditionalOnProperty(name = "tracer.filter.enabled",
             havingValue = "true", matchIfMissing = true)
-    public FilterRegistrationBean tracerFilter(ObjectMapperFactory objectMapperFactory,
-                                               TracerProperties tracerProperties) {
+    public FilterRegistrationBean<TracerFilter> tracerFilter(ObjectMapperFactory objectMapperFactory,
+                                                             TracerProperties tracerProperties) {
         final TracerFilter tracerFilter = new TracerFilter(tracerProperties, objectMapperFactory);
-        FilterRegistrationBean registration = new FilterRegistrationBean(tracerFilter);
+        FilterRegistrationBean<TracerFilter> registration = new FilterRegistrationBean<>();
+        registration.setFilter(tracerFilter);
         registration.addUrlPatterns("/*");
         registration.setName("TracerFilter");
         registration.setOrder(1);

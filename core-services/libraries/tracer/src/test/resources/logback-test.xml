@@ -1,0 +1,4 @@
+<configuration>
+    <logger name="org.egov.tracer.kafka.KafkaTemplateLoggingInterceptors" level="DEBUG"/>
+    <root level="WARN"/>
+</configuration>

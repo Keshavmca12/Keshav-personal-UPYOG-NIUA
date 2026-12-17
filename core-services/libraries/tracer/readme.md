@@ -96,6 +96,18 @@ of messages sent to Kafka.
 - The correlation id retrieved via the filter or aspect is then stored in a thread local variable to 
 forward as necessary. 
  
+#### Verification & smoke tests
+
+- Unit and integration-style wiring tests: `mvn clean verify` from `core-services/libraries/tracer` (JDK 17).
+- JaCoCo thresholds are enforced in `pom.xml` (`jacoco.line.coverage`, `jacoco.branch.coverage`).
+- Library wiring smoke test: `org.egov.tracer.smoke.TracerLibraryWiringSmokeTest` (loads `TracerConfiguration` in a minimal Spring Boot context).
+- There is no `core-services/core-smoke-tests` module in this repository; tracer smoke coverage lives in the module test tree above.
+
+#### API contracts & docs
+
+- Shared library contract documentation: this `readme.md` (integration steps and behavior).
+- No separate tracer entry under `core-services/docs/` on `master`.
+
 #### Change log -
 
 1.1.14

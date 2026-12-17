@@ -13,12 +13,12 @@ import org.apache.kafka.clients.producer.RecordMetadata;
 import org.apache.kafka.common.TopicPartition;
 import org.slf4j.MDC;
 import org.springframework.util.ObjectUtils;
+import org.springframework.util.StringUtils;
 
 import java.util.Map;
 
 import static java.util.Objects.isNull;
 import static org.egov.tracer.constants.TracerConstants.*;
-import static org.springframework.util.StringUtils.isEmpty;
 
 @Slf4j
 public class KafkaTemplateLoggingInterceptors<K,V> implements ConsumerInterceptor<K,V>, ProducerInterceptor<K,V> {
@@ -37,24 +37,22 @@ public class KafkaTemplateLoggingInterceptors<K,V> implements ConsumerIntercepto
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    public KafkaTemplateLoggingInterceptors() {
-    }
-
     @Override
     public ConsumerRecords<K, V> onConsume(ConsumerRecords<K, V> consumerRecords) {
         for (ConsumerRecord<K, V> consumerRecord : consumerRecords) {
             final String keyAsString = ObjectUtils.nullSafeToString(consumerRecord.key());
             String correlationId = getCorrelationIdFromBody(consumerRecord.value());
 
-            if(!isEmpty(correlationId))
+            if (StringUtils.hasText(correlationId)) {
                 MDC.put(CORRELATION_ID_MDC, correlationId);
+            }
 
             if (log.isDebugEnabled()) {
                 final String bodyAsJsonString = getMessageBodyAsJsonString(consumerRecord.value());
                 log.debug(RECEIVED_MESSAGE_WITH_BODY, consumerRecord.topic(), consumerRecord.partition(), bodyAsJsonString,
                     keyAsString);
             } else {
-                log.info(RECEIVED_MESSAGE, consumerRecord.topic(), consumerRecord.topic(), consumerRecord.key());
+                log.info(RECEIVED_MESSAGE, consumerRecord.topic(), consumerRecord.partition(), consumerRecord.key());
             }
         }
         return consumerRecords;
@@ -62,7 +60,7 @@ public class KafkaTemplateLoggingInterceptors<K,V> implements ConsumerIntercepto
 
     @Override
     public void onCommit(Map<TopicPartition, OffsetAndMetadata> map) {
-
+        // Kafka consumer interceptor lifecycle hook; no action required after commit.
     }
 
     @Override
@@ -90,12 +88,12 @@ public class KafkaTemplateLoggingInterceptors<K,V> implements ConsumerIntercepto
 
     @Override
     public void close() {
-
+        // Interceptor lifecycle hook; no resources to release.
     }
 
     @Override
     public void configure(Map<String, ?> map) {
-
+        // Kafka invokes configure with client properties; defaults are sufficient for logging.
     }
 
     private String getMessageBodyAsJsonString(Object value) {
@@ -116,14 +114,15 @@ public class KafkaTemplateLoggingInterceptors<K,V> implements ConsumerIntercepto
             Object requestInfo = requestMap.containsKey(REQUEST_INFO_FIELD_NAME_IN_JAVA_CLASS_CASE) ? requestMap.get
                 (REQUEST_INFO_FIELD_NAME_IN_JAVA_CLASS_CASE) : requestMap.get(REQUEST_INFO_IN_CAMEL_CASE);
 
-            if (isNull(requestInfo))
+            if (isNull(requestInfo)) {
                 return null;
-            else {
-                if (requestInfo instanceof Map) {
-                    correlationId = (String) ((Map) requestInfo).get(CORRELATION_ID_FIELD_NAME);
-                }
             }
-        } catch (Exception ignored){}
+            if (requestInfo instanceof Map<?, ?> requestInfoMap) {
+                correlationId = (String) requestInfoMap.get(CORRELATION_ID_FIELD_NAME);
+            }
+        } catch (Exception ignored) {
+            // Non-map or malformed Kafka payloads skip correlation id extraction.
+        }
 
         return correlationId;
     }
