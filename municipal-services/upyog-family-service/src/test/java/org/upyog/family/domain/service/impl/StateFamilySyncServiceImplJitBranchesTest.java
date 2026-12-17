@@ -219,4 +219,120 @@ class StateFamilySyncServiceImplJitBranchesTest {
         Family result = service.jitProvisionFamilyAndMember(request);
         assertEquals("real-hof-uuid", result.getHeadUserUuid());
     }
+
+    @Test
+    @DisplayName("JIT returns existing family when user already mapped")
+    void jitProvision_AlreadyMapped_ReturnsExisting() {
+        String stateFamilyId = "HR-FAM-MAPPED";
+        FamilyMember mapped = FamilyMember.builder().userUuid("mapped-user").active(true).build();
+        Family existing = Family.builder()
+                .familyId(stateFamilyId)
+                .tenantId("pg.citya")
+                .members(new ArrayList<>(Collections.singletonList(mapped)))
+                .build();
+        when(familyRepository.search(any(FamilySearchCriteria.class))).thenReturn(Collections.singletonList(existing));
+
+        StateFamilyJitProvisionRequest request = StateFamilyJitProvisionRequest.builder()
+                .stateFamilyId(stateFamilyId)
+                .tenantId("pg.citya")
+                .userUuid("mapped-user")
+                .build();
+
+        Family result = service.jitProvisionFamilyAndMember(request);
+        assertEquals(existing, result);
+    }
+
+    @Test
+    @DisplayName("JIT rejects when citizen already active in another family")
+    void jitProvision_MultiFamilyExclusivity() {
+        when(familyRepository.findActiveFamilyIdsByMemberUuid("busy-user"))
+                .thenReturn(Collections.singletonList("OTHER-FAM"));
+        StateFamilyJitProvisionRequest request = StateFamilyJitProvisionRequest.builder()
+                .stateFamilyId("HR-FAM-BUSY")
+                .tenantId("pg.citya")
+                .userUuid("busy-user")
+                .build();
+        org.junit.jupiter.api.Assertions.assertThrows(org.egov.tracer.model.CustomException.class,
+                () -> service.jitProvisionFamilyAndMember(request));
+    }
+
+    @Test
+    @DisplayName("JIT matches placeholder by mobile on member field")
+    void jitProvision_MatchByMobileOnMember() {
+        String stateFamilyId = "HR-FAM-MOB";
+        FamilyMember placeholder = FamilyMember.builder()
+                .id("row-mob")
+                .userUuid(FamilyConstants.PREFIX_EXT + "ph")
+                .active(true)
+                .mobileNumber("9000011111")
+                .build();
+        Family existing = Family.builder()
+                .familyId(stateFamilyId)
+                .tenantId("pg.citya")
+                .headUserUuid(FamilyConstants.PREFIX_EXT + "head")
+                .members(new ArrayList<>(Collections.singletonList(placeholder)))
+                .auditDetails(AuditDetails.builder().createdTime(1L).build())
+                .build();
+        when(familyRepository.search(any(FamilySearchCriteria.class))).thenReturn(Collections.singletonList(existing));
+        when(familyRepository.update(any(Family.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        StateFamilyJitProvisionRequest request = StateFamilyJitProvisionRequest.builder()
+                .stateFamilyId(stateFamilyId)
+                .tenantId("pg.citya")
+                .userUuid("uuid-from-mobile")
+                .mobileNumber("9000011111")
+                .build();
+
+        Family result = service.jitProvisionFamilyAndMember(request);
+        assertEquals("uuid-from-mobile", result.getMembers().get(0).getUserUuid());
+    }
+
+    @Test
+    @DisplayName("JIT branch B selects member by Aadhaar and creates staged household")
+    void jitProvision_BranchB_SelectedByAadhaar() {
+        String stateFamilyId = "HR-FAM-AAD";
+        when(familyRepository.search(any(FamilySearchCriteria.class))).thenReturn(Collections.emptyList());
+        StateFamily staged = StateFamily.builder()
+                .stateFamilyId(stateFamilyId)
+                .tenantId("pg.citya")
+                .category("SC")
+                .members(List.of(
+                        StateFamilyMember.builder().memberId("M-AAD").aadhaarNumber("123412341234").isHead(true).name("Head").build(),
+                        StateFamilyMember.builder().memberId("M-2").aadhaarNumber("999988887777").name("Other").build()
+                ))
+                .build();
+        when(stateFamilySyncRepository.findByStateFamilyId(stateFamilyId)).thenReturn(staged);
+        when(familyRepository.save(any(Family.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        StateFamilyJitProvisionRequest request = StateFamilyJitProvisionRequest.builder()
+                .stateFamilyId(stateFamilyId)
+                .tenantId("pg.citya")
+                .userUuid("verified-uuid")
+                .aadhaarNumber("123412341234")
+                .build();
+
+        Family created = service.jitProvisionFamilyAndMember(request);
+        assertEquals(2, created.getMembers().size());
+        assertTrue(created.getMembers().stream().anyMatch(m -> "verified-uuid".equals(m.getUserUuid()) && Boolean.TRUE.equals(m.getIsHead())));
+    }
+
+    @Test
+    @DisplayName("JIT branch B creates HoF-only family when staging has no members")
+    void jitProvision_BranchB_NoStagedMembers_CreatesHofOnly() {
+        String stateFamilyId = "HR-FAM-SOLO";
+        when(familyRepository.search(any(FamilySearchCriteria.class))).thenReturn(Collections.emptyList());
+        when(stateFamilySyncRepository.findByStateFamilyId(stateFamilyId)).thenReturn(
+                StateFamily.builder().stateFamilyId(stateFamilyId).tenantId("pg.citya").members(Collections.emptyList()).build());
+        when(familyRepository.save(any(Family.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        StateFamilyJitProvisionRequest request = StateFamilyJitProvisionRequest.builder()
+                .stateFamilyId(stateFamilyId)
+                .tenantId("pg.citya")
+                .userUuid("solo-uuid")
+                .build();
+
+        Family created = service.jitProvisionFamilyAndMember(request);
+        assertEquals(1, created.getMembers().size());
+        assertEquals("solo-uuid", created.getHeadUserUuid());
+    }
 }

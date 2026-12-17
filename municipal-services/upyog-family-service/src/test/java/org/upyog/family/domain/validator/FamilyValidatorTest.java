@@ -333,12 +333,13 @@ class FamilyValidatorTest {
 
         family.getMembers().get(0).setProperties(Collections.singletonList(urbanProp));
         family.setFamilyAddressPropertyId("PB-PT-2026-001");
+        when(userClient.validatePropertyConsentToken(eq("PB-PT-2026-001"), eq("PROP-CONSENT-123"), any())).thenReturn(true);
 
         assertDoesNotThrow(() -> validator.validateCreate(request));
     }
 
     @Test
-    @DisplayName("validateCreate should not enforce urban property consent when consent validation is disabled in FamilyValidator")
+    @DisplayName("validateCreate should reject urban property when consent token is invalid")
     void validateCreate_UrbanProperty_InvalidConsentToken_ThrowsException() {
         when(familyRepository.findActiveFamilyIdsByMemberUuid(anyString())).thenReturn(Collections.emptyList());
 
@@ -355,12 +356,14 @@ class FamilyValidatorTest {
 
         family.getMembers().get(0).setProperties(Collections.singletonList(urbanProp));
         family.setFamilyAddressPropertyId("PB-PT-2026-001");
+        when(userClient.validatePropertyConsentToken(eq("PB-PT-2026-001"), eq("PROP-CONSENT-INVALID"), any())).thenReturn(false);
 
-        assertDoesNotThrow(() -> validator.validateCreate(request));
+        CustomException ex = assertThrows(CustomException.class, () -> validator.validateCreate(request));
+        assertEquals("Invalid or expired OTP consent token for urban property: PB-PT-2026-001", ex.getMessage());
     }
 
     @Test
-    @DisplayName("validateCreate should not require urban property consent token when consent validation is disabled in FamilyValidator")
+    @DisplayName("validateCreate should require urban property consent token")
     void validateCreate_UrbanProperty_MissingConsentToken_ThrowsException() {
         when(familyRepository.findActiveFamilyIdsByMemberUuid(anyString())).thenReturn(Collections.emptyList());
 
@@ -376,7 +379,9 @@ class FamilyValidatorTest {
         family.getMembers().get(0).setProperties(Collections.singletonList(urbanProp));
         family.setFamilyAddressPropertyId("PB-PT-2026-001");
 
-        assertDoesNotThrow(() -> validator.validateCreate(request));
+        CustomException ex = assertThrows(CustomException.class, () -> validator.validateCreate(request));
+        assertEquals("Consent token is mandatory for urban property declaration: PB-PT-2026-001", ex.getMessage());
+        verify(userClient, never()).validatePropertyConsentToken(anyString(), anyString(), any());
     }
 
     @Test

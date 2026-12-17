@@ -181,4 +181,140 @@ class UserClientImplBranchCoverageTest {
                 .build();
         assertEquals(null, userClient.validateCallerIsVerified(employee));
     }
+
+    @Test
+    @DisplayName("searchUsersByUuids returns empty for null or empty input")
+    void searchUsersByUuids_EmptyInput() {
+        assertTrue(userClient.searchUsersByUuids(null, requestInfo).isEmpty());
+        assertTrue(userClient.searchUsersByUuids(Collections.emptyList(), requestInfo).isEmpty());
+    }
+
+    @Test
+    @DisplayName("searchUsersByMobile returns empty for blank mobile")
+    void searchUsersByMobile_BlankMobile() {
+        assertTrue(userClient.searchUsersByMobile("  ", "pg.citya", requestInfo).isEmpty());
+    }
+
+    @Test
+    @DisplayName("validatePropertyConsentToken fails when token blank")
+    void validatePropertyConsentToken_BlankArgs() {
+        assertFalse(userClient.validatePropertyConsentToken("", "tok", requestInfo));
+        assertFalse(userClient.validatePropertyConsentToken("PT", "", requestInfo));
+    }
+
+    @Test
+    @DisplayName("updateCitizenProfile returns null when profile not updatable")
+    void updateCitizenProfile_NoUpdatableFields_ReturnsNull() {
+        CitizenProfile bare = CitizenProfile.builder().uuid("u-1").build();
+        assertEquals(null, userClient.updateCitizenProfile(bare, "pg.citya", requestInfo));
+    }
+
+    @Test
+    @DisplayName("validateUserIsVerified rejects blank uuid")
+    void validateUserIsVerified_BlankUuid() {
+        assertThrows(CustomException.class, () -> userClient.validateUserIsVerified(" ", requestInfo));
+    }
+
+    @Test
+    @DisplayName("searchFullProfilesByUuids returns empty when host not configured")
+    void searchFullProfilesByUuids_MissingConfig() {
+        UserClientImpl bare = new UserClientImpl(serviceRequestRepository, FamilyConfiguration.builder().build());
+        assertTrue(bare.searchFullProfilesByUuids(Collections.singletonList("u-1"), "pg", requestInfo).isEmpty());
+    }
+
+    @Test
+    @DisplayName("mapToCitizenProfile maps alternate guardian keys from user service payload")
+    @SuppressWarnings("unchecked")
+    void searchUsersByUuids_MapsLegacyGuardianKeys() {
+        when(serviceRequestRepository.fetchResult(eq("http://localhost:8181/user/profile/_search"), any(HttpEntity.class)))
+                .thenReturn(Map.of("user", List.of(Map.of(
+                        "uuid", "u-legacy",
+                        "name", "Legacy",
+                        "fatherOrHusbandName", "Guard Name",
+                        "relationship", "FATHER",
+                        "alternatemobilenumber", "9999888877",
+                        "isIdentityVerified", "true",
+                        "dob", 631152000000L
+                ))));
+
+        Map<String, CitizenProfile> profiles = userClient.searchUsersByUuids(Collections.singletonList("u-legacy"), requestInfo);
+        CitizenProfile profile = profiles.get("u-legacy");
+        assertNotNull(profile);
+        assertEquals("Guard Name", profile.getGuardian());
+        assertEquals("FATHER", profile.getGuardianRelation());
+        assertEquals("9999888877", profile.getAlternateMobileNumber());
+        assertTrue(Boolean.TRUE.equals(profile.getIsIdentityVerified()));
+    }
+
+    @Test
+    @DisplayName("createCitizenProfile returns local UUID when remote create fails")
+    @SuppressWarnings("unchecked")
+    void createCitizenProfile_RemoteFailure_FallbackLocalUuid() {
+        when(serviceRequestRepository.fetchResult(eq("http://localhost:8181/user/profile/_create"), any(HttpEntity.class)))
+                .thenThrow(new RuntimeException("down"));
+        CitizenProfile input = CitizenProfile.builder().mobileNumber("9876501234").name("New User").gender("MALE").build();
+        CitizenProfile created = userClient.createCitizenProfile(input, requestInfo);
+        assertNotNull(created.getUuid());
+        assertEquals("New User", created.getName());
+    }
+
+    @Test
+    @DisplayName("createCitizenProfile null profile returns null")
+    void createCitizenProfile_NullProfile() {
+        assertEquals(null, userClient.createCitizenProfile(null, requestInfo));
+    }
+
+    @Test
+    @DisplayName("createCitizenProfile rejects missing create path")
+    void createCitizenProfile_MissingCreatePath() {
+        FamilyConfiguration cfg = FamilyConfiguration.builder().userHost("http://localhost:8181").build();
+        UserClientImpl bare = new UserClientImpl(serviceRequestRepository, cfg);
+        assertThrows(CustomException.class,
+                () -> bare.createCitizenProfile(CitizenProfile.builder().mobileNumber("9876500000").build(), requestInfo));
+    }
+
+    @Test
+    @DisplayName("searchUserByAadhaar returns null when aadhaar blank")
+    void searchUserByAadhaar_Blank() {
+        assertEquals(null, userClient.searchUserByAadhaar(" ", "pg", requestInfo));
+    }
+
+    @Test
+    @DisplayName("loginV2 throws when login path not configured")
+    void loginV2_MissingPath() {
+        UserClientImpl bare = new UserClientImpl(serviceRequestRepository, FamilyConfiguration.builder().userHost("http://h").build());
+        assertThrows(CustomException.class, () -> bare.loginV2(Map.of("u", "1")));
+    }
+
+    @Test
+    @DisplayName("mapToCitizenProfile parses dob from ISO and legacy date strings")
+    @SuppressWarnings("unchecked")
+    void searchUsersByUuids_ParsesMultipleDobFormats() {
+        when(serviceRequestRepository.fetchResult(eq("http://localhost:8181/user/profile/_search"), any(HttpEntity.class)))
+                .thenReturn(Map.of("user", List.of(
+                        Map.of("uuid", "u-dob-1", "name", "A", "dob", "1990-05-15"),
+                        Map.of("uuid", "u-dob-2", "name", "B", "dob", "15-05-1990"),
+                        Map.of("uuid", "u-dob-3", "name", "C", "dob", 631152000000L)
+                )));
+
+        Map<String, CitizenProfile> profiles = userClient.searchUsersByUuids(List.of("u-dob-1", "u-dob-2", "u-dob-3"), requestInfo);
+        assertNotNull(profiles.get("u-dob-1").getDob());
+        assertNotNull(profiles.get("u-dob-2").getDob());
+        assertEquals(631152000000L, profiles.get("u-dob-3").getDob());
+    }
+
+    @Test
+    @DisplayName("validateUserIsVerified allows system user without lookup")
+    void validateUserIsVerified_SystemUser() {
+        assertEquals(null, userClient.validateUserIsVerified(FamilyConstants.SYSTEM_USER, requestInfo));
+    }
+
+    @Test
+    @DisplayName("validateUserIsVerified throws when profile not identity verified")
+    @SuppressWarnings("unchecked")
+    void validateUserIsVerified_NotVerified() {
+        when(serviceRequestRepository.fetchResult(eq("http://localhost:8181/user/profile/_search"), any(HttpEntity.class)))
+                .thenReturn(Map.of("user", List.of(Map.of("uuid", "u-unver", "isIdentityVerified", false))));
+        assertThrows(CustomException.class, () -> userClient.validateUserIsVerified("u-unver", requestInfo));
+    }
 }

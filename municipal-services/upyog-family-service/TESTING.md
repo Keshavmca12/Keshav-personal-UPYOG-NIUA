@@ -19,41 +19,29 @@ The Maven `jacoco-maven-plugin` bundle excludes (not counted toward gate):
 
 All other production classes under `src/main/java` are included in the BUNDLE metrics reported in `target/site/jacoco/index.html`.
 
-## Current coverage (after unit test expansion)
+## Current coverage (latest `mvn test jacoco:report`)
 
 Approximate BUNDLE ratios from `target/site/jacoco/jacoco.xml`:
 
-| Metric | Coverage | Notes |
-|--------|----------|--------|
-| LINE   | ~85.6%   | Gate minimum in `pom.xml`: `0.85` |
-| BRANCH | ~64.4%   | Gate minimum in `pom.xml`: `0.64` |
+| Metric | Coverage | Gate in `pom.xml` | SonarQube target |
+|--------|----------|-------------------|------------------|
+| LINE   | ~86.9%   | `0.85`            | **≥ 95%**        |
+| BRANCH | ~66.2%   | `0.64`            | **≥ 90%**        |
 
-Targets in the SonarQube workstream remain **≥ 95% line** and **≥ 90% branch** on this bundle; branch coverage is the main gap.
+`mvn clean verify` passes with the enforced floors above. JaCoCo gates will move to **0.95 / 0.90** once bundle metrics meet the SonarQube targets.
 
-## Known gaps (why branch % is below target)
+## Consent validation
 
-High branch density in orchestration and validation layers; many paths require combined setup (workflow flags, MDMS, FileStore, DX consent, urban OTP, state-registry JIT):
+Urban property OTP consent in `FamilyValidator`, `AddMemberValidator`, and `JoinFamilyValidator` remains **enabled** in production. Unit tests mock `UserClient.validatePropertyConsentToken` where a valid token is required; invalid/missing consent paths assert the real `CustomException` messages.
 
-- `FamilyServiceImpl` — asset diffing (`isMemberAssetModified`), workflow/create/update permutations, search enrichment modes
-- `FamilyMemberServiceImpl` — `addMember` / `joinFamily` provisioning and asset merge paths
-- `FamilyValidator` / `AddMemberValidator` / `JoinFamilyValidator` — MDMS, consent, and asset proof branches
-- `FamilyMemberAssetService` — rural/urban persist, consent consumption, enrichment hydration
-- `UserClientImpl` — profile create/update/search and consent delegation
-- `StateFamilySyncServiceImpl` — JIT placeholder matching (Aadhaar/mobile/memberId) and branch B provisioning
-- `FamilyProfileServiceImpl` / `FamilyDashboardServiceImpl` — role/tenant access and full vs summary views
-- `UrbanPropertyOtpSessionRegistry`, asset services (`Income`, `RuralProperty`, `Vehicle`, `UrbanProperty`)
+## Branch-focused test classes (this iteration)
 
-Consent validation in `FamilyValidator`, `AddMemberValidator`, and `JoinFamilyValidator` is **not** disabled in tests; minors/dependents use the production bypass rules only where the validators allow it.
+- `FamilyValidatorBranchCoverageTest` — create/update property, citizen, and document branches
+- `JoinFamilyValidatorBranchCoverageTest` — join authorization and urban/rural asset branches
+- `FamilyDetailValidatorSupportBranchCoverageTest` — address, income, member detail, and relation branches
+- `FamilyMemberAssetServiceBranchCoverageTest` (extended) — persist/enrich/death-cert hydration
+- `StateFamilySyncServiceImplJitBranchesTest` / `StateFamilySyncServiceImplJitBranchesExtendedTest` — JIT provision branches A/B
+- `UserClientImplBranchCoverageTest` (extended) — profile search mapping, consent, create fallback
+- `FamilyMemberServiceImplBranchCoverageTest` (extended) — add-member provisioning and citizenDetails merge
 
-## New branch-focused test classes (this iteration)
-
-- `FamilyServiceImplMemberAssetBranchesTest`
-- `FamilyMemberServiceImplBranchCoverageTest`
-- `StateFamilySyncServiceImplJitBranchesTest`
-- `FamilyMemberAssetServiceBranchCoverageTest`
-- `FamilyDashboardServiceImplBranchCoverageTest`
-- `UserClientImplBranchCoverageTest`
-- `FamilyValidatorSplitMergeBranchTest`
-- `AddMemberValidatorBranchCoverageTest`
-
-Further branch gains will likely need more scenario tests on the classes listed above, especially validators and asset persistence.
+Further branch gains are still needed in `FamilyServiceImpl`, `FamilyMemberAssetService.persistProperties`, `StateFamilySyncServiceImpl.jitProvisionFamilyAndMember`, asset services, and persistence repositories to reach **90% branch** bundle coverage.

@@ -215,6 +215,71 @@ class FamilyMemberServiceImplBranchCoverageTest {
     }
 
     @Test
+    @DisplayName("addMember provisions new citizen when mobile not found and persists assets")
+    void addMember_CreateNewProfile_Success() {
+        when(familyRepository.findByFamilyIdAndTenantId("FAM-1", "pg.citya")).thenReturn(Optional.of(activeFamily));
+        when(userClient.searchUsersByMobile(any(), any(), any())).thenReturn(Collections.emptyList());
+        when(userClient.createCitizenProfile(any(), any())).thenReturn(CitizenProfile.builder()
+                .uuid("created-uuid")
+                .mobileNumber("9876543210")
+                .build());
+        when(familyRepository.findActiveFamilyIdsByMemberUuid("created-uuid")).thenReturn(Collections.emptyList());
+        when(idGenRepository.generateMemberId(any(), any())).thenReturn("MEM-NEW");
+
+        AddMemberRequest request = AddMemberRequest.builder()
+                .requestInfo(RequestInfo.builder().userInfo(User.builder().uuid("head-uuid").build()).build())
+                .familyId("FAM-1")
+                .tenantId("pg.citya")
+                .member(FamilyMember.builder()
+                        .mobileNumber("9876543210")
+                        .name("New Member")
+                        .relationshipWithHead("SON")
+                        .properties(Collections.singletonList(org.upyog.family.web.contract.UserProperty.builder()
+                                .localityType(FamilyConstants.LOCALITY_TYPE_RURAL)
+                                .ownershipType("INDIVIDUAL")
+                                .ruralPropertyDetail(org.upyog.family.web.contract.RuralPropertyDetail.builder()
+                                        .gramPanchayat("GP")
+                                        .villageName("V")
+                                        .build())
+                                .build()))
+                        .build())
+                .consentToken("consent-hash")
+                .build();
+
+        Family result = service.addMember(request);
+        assertEquals(2, result.getMembers().size());
+        verify(memberAssetService).persistMemberAssets(anyList(), eq("pg.citya"), any());
+    }
+
+    @Test
+    @DisplayName("addMember merges citizenDetails into member before provisioning")
+    void addMember_MergesCitizenDetails() {
+        when(familyRepository.findByFamilyIdAndTenantId("FAM-1", "pg.citya")).thenReturn(Optional.of(activeFamily));
+        when(userClient.searchUsersByUuids(anyList(), any())).thenReturn(Map.of());
+        when(idGenRepository.generateMemberId(any(), any())).thenReturn("MEM-CD");
+
+        FamilyMember draft = FamilyMember.builder()
+                .userUuid("known-uuid")
+                .relationshipWithHead("DAUGHTER")
+                .citizenDetails(CitizenProfile.builder().name("From Profile").gender("FEMALE").dob(1000L).build())
+                .build();
+
+        AddMemberRequest request = AddMemberRequest.builder()
+                .requestInfo(new RequestInfo())
+                .familyId("FAM-1")
+                .tenantId("pg.citya")
+                .member(draft)
+                .consentToken("t")
+                .build();
+
+        Family result = service.addMember(request);
+        FamilyMember added = result.getMembers().get(1);
+        assertEquals("From Profile", added.getName());
+        assertEquals("FEMALE", added.getGender());
+        assertEquals(1000L, added.getDob());
+    }
+
+    @Test
     @DisplayName("getFamilyByIdAndTenant throws when family missing")
     void addMember_FamilyNotFound_Throws() {
         when(familyRepository.findByFamilyIdAndTenantId("MISSING", "pg.citya")).thenReturn(Optional.empty());

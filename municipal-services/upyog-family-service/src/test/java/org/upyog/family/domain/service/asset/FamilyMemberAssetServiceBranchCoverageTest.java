@@ -17,6 +17,7 @@ import org.upyog.family.persistence.repository.UserIncomeRepository;
 import org.upyog.family.persistence.repository.UserPropertyRepository;
 import org.upyog.family.persistence.repository.UserVehicleRepository;
 import org.upyog.family.util.AssetConstants;
+import org.upyog.family.util.FamilyConstants;
 import org.upyog.family.web.contract.Family;
 import org.upyog.family.web.contract.FamilyMember;
 import org.upyog.family.web.contract.UserIncomeDetail;
@@ -32,6 +33,7 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -155,5 +157,101 @@ class FamilyMemberAssetServiceBranchCoverageTest {
 
         service.enrichFamilyMemberAssets(Collections.singletonList(family), requestInfo);
         verify(propertyRepository).findPropertiesByUserUuids(anyList(), anyBoolean());
+    }
+
+    @Test
+    @DisplayName("persistMemberAssets links rural property by survey number")
+    void persistMemberAssets_RuralBySurveyNumber() {
+        when(propertyRepository.findRuralPropertyId("u-1", "S-100")).thenReturn("rural-existing");
+        org.upyog.family.web.contract.UserProperty rural = org.upyog.family.web.contract.UserProperty.builder()
+                .localityType(AssetConstants.LOCALITY_TYPE_RURAL)
+                .ruralPropertyDetail(org.upyog.family.web.contract.RuralPropertyDetail.builder().surveyNumber("S-100").build())
+                .build();
+        FamilyMember member = FamilyMember.builder().userUuid("u-1").properties(Collections.singletonList(rural)).build();
+        service.persistMemberAssets(Collections.singletonList(member), "pg.citya", requestInfo);
+        verify(propertyRepository).saveProperty(any());
+    }
+
+    @Test
+    @DisplayName("persistMemberAssets re-issues id when property owned by another user")
+    void persistMemberAssets_CrossUserPropertyBlocked() {
+        when(propertyRepository.findUserUuidByPropertyId("prop-cross")).thenReturn("other-user");
+        org.upyog.family.web.contract.UserProperty prop = org.upyog.family.web.contract.UserProperty.builder()
+                .id("prop-cross")
+                .localityType(AssetConstants.LOCALITY_TYPE_RURAL)
+                .ruralPropertyDetail(org.upyog.family.web.contract.RuralPropertyDetail.builder().surveyNumber("S-9").build())
+                .build();
+        FamilyMember member = FamilyMember.builder().userUuid("u-1").properties(Collections.singletonList(prop)).build();
+        service.persistMemberAssets(Collections.singletonList(member), "pg.citya", requestInfo);
+        verify(propertyRepository).saveProperty(any());
+    }
+
+    @Test
+    @DisplayName("persistMemberAssets consumes consent for new urban link")
+    void persistMemberAssets_NewUrbanConsumesConsent() {
+        when(propertyRepository.findUrbanPropertyId(anyString(), eq("PT-NEW"))).thenReturn(null);
+        when(urbanPropertyService.consumeConsentToken(eq("PT-NEW"), eq("CONSENT-1"), anyString(), anyString())).thenReturn(true);
+        org.upyog.family.web.contract.UserProperty urban = org.upyog.family.web.contract.UserProperty.builder()
+                .localityType(AssetConstants.LOCALITY_TYPE_URBAN)
+                .consentToken("CONSENT-1")
+                .urbanPropertyDetail(org.upyog.family.web.contract.UrbanPropertyDetail.builder().upyogPropertyId("PT-NEW").build())
+                .build();
+        FamilyMember member = FamilyMember.builder().userUuid("u-1").properties(Collections.singletonList(urban)).build();
+        service.persistMemberAssets(Collections.singletonList(member), "pg.citya", requestInfo);
+        verify(urbanPropertyService).consumeConsentToken(eq("PT-NEW"), eq("CONSENT-1"), anyString(), anyString());
+    }
+
+    @Test
+    @DisplayName("persistMemberAssets fails when urban consent cannot be consumed")
+    void persistMemberAssets_InvalidUrbanConsentThrows() {
+        when(propertyRepository.findUrbanPropertyId(anyString(), eq("PT-BAD"))).thenReturn(null);
+        when(urbanPropertyService.consumeConsentToken(anyString(), anyString(), anyString(), anyString())).thenReturn(false);
+        org.upyog.family.web.contract.UserProperty urban = org.upyog.family.web.contract.UserProperty.builder()
+                .localityType(AssetConstants.LOCALITY_TYPE_URBAN)
+                .consentToken("BAD")
+                .urbanPropertyDetail(org.upyog.family.web.contract.UrbanPropertyDetail.builder().upyogPropertyId("PT-BAD").build())
+                .build();
+        FamilyMember member = FamilyMember.builder().userUuid("u-1").properties(Collections.singletonList(urban)).build();
+        org.junit.jupiter.api.Assertions.assertThrows(org.egov.tracer.model.CustomException.class,
+                () -> service.persistMemberAssets(Collections.singletonList(member), "pg.citya", requestInfo));
+    }
+
+    @Test
+    @DisplayName("persistMemberAssets skips members with blank user UUID")
+    void persistMemberAssets_BlankUserUuidSkipped() {
+        FamilyMember member = FamilyMember.builder().userUuid("   ").build();
+        service.persistMemberAssets(Collections.singletonList(member), "pg.citya", requestInfo);
+        verify(propertyRepository, never()).saveProperty(any());
+    }
+
+    @Test
+    @DisplayName("enrichFamilyMemberAssets hydrates relation death certificate filestore")
+    void enrichFamilyMemberAssets_DeathCertHydration() {
+        when(propertyRepository.findPropertiesByUserUuids(anyList(), anyBoolean())).thenReturn(Map.of("u-1", Collections.emptyList()));
+        when(incomeRepository.findActiveIncomeListsByUserUuids(anyList(), anyBoolean())).thenReturn(Map.of("u-1", Collections.emptyList()));
+        when(vehicleRepository.findVehiclesByUserUuids(anyList(), anyBoolean())).thenReturn(Map.of("u-1", Collections.emptyList()));
+        when(memberDetailRepository.findBankDetailsByMemberIds(anyList())).thenReturn(Collections.emptyMap());
+        when(memberDetailRepository.findAgricultureLandDetailsByMemberIds(anyList())).thenReturn(Collections.emptyMap());
+        when(memberDetailRepository.findEducationalDetailsByMemberIds(anyList())).thenReturn(Collections.emptyMap());
+        when(memberDetailRepository.findPobDetailsByMemberIds(anyList())).thenReturn(Collections.emptyMap());
+        when(memberDetailRepository.findRelationDetailsByMemberIds(anyList())).thenReturn(Map.of(
+                "M1", Collections.singletonList(org.upyog.family.web.contract.FamilyMemberRelationDetail.builder()
+                        .id("REL-1")
+                        .relationType("FATHER")
+                        .isAlive(false)
+                        .build())));
+
+        FamilyMember member = FamilyMember.builder()
+                .memberId("M1")
+                .userUuid("u-1")
+                .documents(Collections.singletonList(org.upyog.family.web.contract.FamilyDocument.builder()
+                        .ownerType(FamilyConstants.DOC_OWNER_DEATH_CERT)
+                        .filestoreId("fs-death")
+                        .additionalDetails(Map.of(FamilyConstants.META_KEY_RELATION_ID, "REL-1"))
+                        .build()))
+                .build();
+        Family family = Family.builder().tenantId("pg.citya").members(Collections.singletonList(member)).build();
+        service.enrichFamilyMemberAssets(Collections.singletonList(family), requestInfo);
+        assertEquals("fs-death", family.getMembers().get(0).getRelationDetails().get(0).getDeathCertificateFilestoreId());
     }
 }

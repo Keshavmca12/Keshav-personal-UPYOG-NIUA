@@ -7,6 +7,7 @@ import org.upyog.family.web.contract.Family;
 import org.upyog.family.web.contract.FamilyAddressDetail;
 import org.upyog.family.web.contract.FamilyDocument;
 import org.upyog.family.web.contract.FamilyMember;
+import org.upyog.family.web.contract.FamilyMemberAgricultureLandDetail;
 import org.upyog.family.web.contract.FamilyMemberBankDetail;
 import org.upyog.family.web.contract.FamilyMemberRelationDetail;
 
@@ -69,5 +70,43 @@ class FamilyDetailEnricherTest {
         assertEquals(FamilyConstants.DOC_OWNER_FAMILY_MEMBER, doc.getOwnerType());
         assertEquals("pg.citya", doc.getTenantId());
         assertTrue(doc.getActive());
+    }
+
+    @Test
+    @DisplayName("enrichMemberChildLists stamps assets and detail lists")
+    void enrichMemberChildLists_FullMember() {
+        AuditDetails audit = AuditDetails.builder().createdBy("sys").build();
+        FamilyMember member = FamilyMember.builder()
+                .userUuid("u-2")
+                .id("row-id")
+                .properties(new ArrayList<>(java.util.List.of(
+                        org.upyog.family.web.contract.UserProperty.builder().build())))
+                .incomes(new ArrayList<>(java.util.List.of(
+                        org.upyog.family.web.contract.UserIncomeDetail.builder().build())))
+                .vehicles(new ArrayList<>(java.util.List.of(
+                        org.upyog.family.web.contract.UserVehicleDetail.builder().build())))
+                .educationalDetails(new ArrayList<>(java.util.List.of(
+                        org.upyog.family.web.contract.FamilyMemberEducationalDetail.builder().educationQualification("GRAD").build())))
+                .agricultureLandDetails(new ArrayList<>(java.util.List.of(
+                        FamilyMemberAgricultureLandDetail.builder().ownsAgriculturalLand(true).landUnit("ACRE").build())))
+                .pobDetails(new ArrayList<>(java.util.List.of(
+                        org.upyog.family.web.contract.FamilyMemberPobDetail.builder().city("X").build())))
+                .divyangDocFilestoreId("fs-divyang")
+                .documents(new ArrayList<>(java.util.List.of(FamilyDocument.builder().filestoreId("fs-member").build())))
+                .build();
+
+        FamilyDetailEnricher.enrichMemberChildLists(member, "pg.citya", audit);
+
+        assertEquals("pg.citya", member.getProperties().get(0).getTenantId());
+        assertEquals("u-2", member.getProperties().get(0).getUserUuid());
+        assertNotNull(member.getEducationalDetails().get(0).getId());
+        assertTrue(member.getDocuments().stream().anyMatch(d -> FamilyConstants.DOC_OWNER_DIVYANG_CERT.equals(d.getOwnerType())));
+    }
+
+    @Test
+    @DisplayName("enrichFamilyAddressDetails no-ops on null family or addresses")
+    void enrichFamilyAddressDetails_NullSafe() {
+        FamilyDetailEnricher.enrichFamilyAddressDetails(null, "FAM", null);
+        FamilyDetailEnricher.enrichFamilyAddressDetails(Family.builder().build(), "FAM", null);
     }
 }
