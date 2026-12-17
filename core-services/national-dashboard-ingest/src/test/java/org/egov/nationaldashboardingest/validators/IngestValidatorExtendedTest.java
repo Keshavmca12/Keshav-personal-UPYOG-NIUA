@@ -238,4 +238,55 @@ class IngestValidatorExtendedTest {
         assertNull(IngestValidator.toCamelCase(null));
         assertEquals("", IngestValidator.toCamelCase(""));
     }
+
+    @Test
+    void verifyPropertyType_mdmsResourceAccessException() {
+        when(restTemplate.postForObject(anyString(), any(), eq(Map.class)))
+                .thenThrow(new org.springframework.web.client.ResourceAccessException("down"));
+        assertThrows(CustomException.class,
+                () -> validator.verifyPropertyType(IngestTestFixtures.requestInfoWithUuid(IngestTestFixtures.SUPER_UUID, "pg"),
+                        List.of(IngestTestFixtures.validCommonData())));
+    }
+
+    @Test
+    void verifyPaymentChannel_mdmsHttpClientError() {
+        when(restTemplate.postForObject(anyString(), any(), eq(Map.class)))
+                .thenThrow(org.springframework.web.client.HttpClientErrorException.create(
+                        org.springframework.http.HttpStatus.BAD_REQUEST, "bad",
+                        org.springframework.http.HttpHeaders.EMPTY, new byte[0], null));
+        assertThrows(org.egov.tracer.model.ServiceCallException.class,
+                () -> validator.verifyPaymentChannel(IngestTestFixtures.requestInfoWithUuid(IngestTestFixtures.SUPER_UUID, "pg"),
+                        List.of(IngestTestFixtures.validCommonData())));
+    }
+
+    @Test
+    void verifyTenant_matchingTenantReturnsTrue() {
+        Map<String, Object> mdmsResponse = Map.of("MdmsRes", Map.of("tenant", Map.of("nationalInfo", List.of(
+                Map.of("code", "pg.citya", "stateName", "Punjab")
+        ))));
+        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(mdmsResponse);
+        assertTrue(validator.verifyTenant(IngestTestFixtures.requestInfoWithUuid(IngestTestFixtures.SUPER_UUID, "pg"),
+                List.of(IngestTestFixtures.validCommonData())));
+    }
+
+    @Test
+    void verifyPayment_invalidPaymentChannelReturnsFalse() {
+        when(applicationProperties.getNationalDashboardpaymentChannel()).thenReturn(List.of("todaysCollection"));
+        Data data = IngestTestFixtures.validCommonData();
+        data.setModule("PT");
+        data.setMetrics(usageMetrics("paymentChannelType", "UnknownChannel"));
+        assertFalse(validator.verifyPayment(data, Set.of("Counter")));
+    }
+
+    private HashMap<String, Object> usageMetrics(String groupBy, String bucketName) {
+        HashMap<String, Object> bucket = new HashMap<>();
+        bucket.put("name", bucketName);
+        bucket.put("value", 1);
+        HashMap<String, Object> group = new HashMap<>();
+        group.put("groupBy", groupBy);
+        group.put("buckets", List.of(bucket));
+        HashMap<String, Object> metrics = new HashMap<>();
+        metrics.put("todaysCollection", List.of(group));
+        return metrics;
+    }
 }
