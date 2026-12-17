@@ -143,6 +143,31 @@ class IndexerUtilsBehavioursTest {
     }
 
     @Test
+    void constructArrayForBulkIndex_invalidBulkPayload_throwsFromPullArray() {
+        Index index = new Index();
+        assertThatThrownBy(() -> indexerUtils.constructArrayForBulkIndex("not-json", index, true))
+                .isInstanceOf(StringIndexOutOfBoundsException.class);
+    }
+
+    @Test
+    void constructArrayForBulkIndex_bulkJsonPathNotArray_throwsWhenArrayMissing() {
+        Index index = new Index();
+        index.setJsonPath("$.id");
+        assertThatThrownBy(() -> indexerUtils.constructArrayForBulkIndex("{\"id\":\"scalar\"}", index, true))
+                .isInstanceOf(NullPointerException.class);
+    }
+
+    @Test
+    void constructArrayForBulkIndex_nonBulkWithJsonPath_extractsElement() throws Exception {
+        Index index = new Index();
+        index.setJsonPath("$.record");
+        index.setTimeStampField("$.ts");
+        JSONArray array = indexerUtils.constructArrayForBulkIndex(
+                "{\"record\":{\"id\":\"1\",\"ts\":15534533434000}}", index, false);
+        assertThat(array.length()).isEqualTo(1);
+    }
+
+    @Test
     void constructArrayForBulkIndex_bulkWithJsonPath() throws Exception {
         Index index = new Index();
         index.setJsonPath("$.records");
@@ -365,6 +390,82 @@ class IndexerUtilsBehavioursTest {
     @Test
     void fetchEstimatedTime_secondsBranch() {
         assertThat(indexerUtils.fetchEstimatedTime(4000)).contains("secs");
+    }
+
+    @Test
+    void orchestrateListenerOnESHealth_esDown_keepsPolling() throws Exception {
+        when(restTemplate.exchange(anyString(), eq(HttpMethod.GET), any(HttpEntity.class), eq(Map.class)))
+                .thenThrow(new RuntimeException("es-down"));
+
+        indexerUtils.orchestrateListenerOnESHealth();
+        Thread.sleep(1500);
+
+        verify(kafkaConsumerConfig, atLeastOnce()).pauseContainer();
+        verify(kafkaConsumerConfig, never()).startContainer();
+    }
+
+    @Test
+    void encode_onSerializationFailure_returnsOriginal() throws Exception {
+        assertThat(indexerUtils.encode("plain-text")).contains("plain-text");
+    }
+
+    @Test
+    void buildUri_missingJsonPath_skipsBadQueryParam() {
+        UriMapping mapping = UriMapping.builder()
+                .path("/x")
+                .queryParam("a=$.missing,b=ok")
+                .build();
+
+        assertThat(indexerUtils.buildUri(mapping, "{}")).contains("b=ok");
+    }
+
+    @Test
+    void buildUri_nullQueryValue_skipsParam() {
+        UriMapping mapping = UriMapping.builder()
+                .path("/x")
+                .queryParam("tenantId=$.tenantId")
+                .build();
+
+        assertThat(indexerUtils.buildUri(mapping, "{\"tenantId\":null}")).startsWith("/x");
+    }
+
+    @Test
+    void buildUri_emptyPath_usesFallback() {
+        UriMapping mapping = UriMapping.builder().path("").build();
+        assertThat(indexerUtils.buildUri(mapping, "{}")).isEmpty();
+    }
+
+    @Test
+    void buildUri_scalarQueryParam_setsValue() {
+        UriMapping mapping = UriMapping.builder()
+                .path("/x")
+                .queryParam("tenantId=$.tenantId")
+                .build();
+
+        assertThat(indexerUtils.buildUri(mapping, "{\"tenantId\":\"t1\"}")).isEqualTo("/x?tenantId=t1");
+    }
+
+    @Test
+    void buildUri_literalQueryParamWithoutDollarPrefix() {
+        UriMapping mapping = UriMapping.builder()
+                .path("/search")
+                .queryParam("active=true")
+                .build();
+        assertThat(indexerUtils.buildUri(mapping, "{}")).isEqualTo("/search?active=true");
+    }
+
+    @Test
+    void buildUri_pathWithEmptyPathParamSegment() {
+        UriMapping mapping = UriMapping.builder()
+                .path("/v1/$/items")
+                .pathParam("$.id")
+                .build();
+        assertThat(indexerUtils.buildUri(mapping, "{\"id\":\"42\"}")).isEqualTo("/v1/42/items");
+    }
+
+    @Test
+    void fetchEstimatedTime_minutesBranch() {
+        assertThat(indexerUtils.fetchEstimatedTime(300_000)).contains("mins");
     }
 
     @Test

@@ -92,6 +92,92 @@ class ConsumerConfigLifecycleTest {
 
 	@Test
 	@SuppressWarnings("unchecked")
+	void allConsumerConfigs_startPauseAndSetTopicsWithExclusions() throws Exception {
+		IndexerApplicationRunnerImpl runner = mock(IndexerApplicationRunnerImpl.class);
+		when(runner.getTopicMaps()).thenReturn(new ConcurrentHashMap<>(java.util.Map.of(
+				ConfigKeyEnum.INDEX.toString(), new ArrayList<>(List.of(
+						"core-topic", "pgr-create", "pt-create", "bpa-create")),
+				ConfigKeyEnum.LEGACYINDEX.toString(), new ArrayList<>(List.of("legacy-topic")),
+				ConfigKeyEnum.REINDEX.toString(), new ArrayList<>(List.of("reindex-topic")))));
+		KafkaConsumerErrorHandler kafkaError = mock(KafkaConsumerErrorHandler.class);
+		KafkaMessageListenerContainer<String, String> container = mock(KafkaMessageListenerContainer.class);
+
+		CoreIndexConsumerConfig core = spy(new CoreIndexConsumerConfig(kafkaError,
+				mock(org.egov.infra.indexer.consumer.CoreIndexMessageListener.class), runner));
+		stubBroker(core);
+		stubCoreTopics(core);
+		doReturn(container).when(core).container();
+		core.setTopics();
+		assertThat(core.startContainer()).isTrue();
+		assertThat(core.pauseContainer()).isTrue();
+
+		ReindexConsumerConfig reindex = spy(new ReindexConsumerConfig(kafkaError,
+				mock(org.egov.infra.indexer.consumer.ReindexMessageListener.class), runner));
+		stubBroker(reindex);
+		ReflectionTestUtils.setField(reindex, "reindexTopic", "reindex-topic");
+		doReturn(container).when(reindex).container();
+		assertThat(reindex.startContainer()).isTrue();
+		assertThat(reindex.pauseContainer()).isTrue();
+
+		LegacyIndexConsumerConfig legacy = spy(new LegacyIndexConsumerConfig(kafkaError,
+				mock(org.egov.infra.indexer.consumer.LegacyIndexMessageListener.class), runner));
+		stubBroker(legacy);
+		ReflectionTestUtils.setField(legacy, "legacyIndexTopic", "legacy-index");
+		ReflectionTestUtils.setField(legacy, "ptLegacyTopic", "pt-legacy");
+		ReflectionTestUtils.setField(legacy, "pgrLegacyTopic", "pgr-legacy");
+		doReturn(container).when(legacy).container();
+		assertThat(legacy.startContainer()).isTrue();
+		assertThat(legacy.pauseContainer()).isTrue();
+
+		PTCustomIndexConsumerConfig pt = spy(new PTCustomIndexConsumerConfig(kafkaError,
+				mock(org.egov.infra.indexer.consumer.PTCustomIndexMessageListener.class), runner));
+		stubBroker(pt);
+		ReflectionTestUtils.setField(pt, "ptCreateTopic", "pt-create");
+		ReflectionTestUtils.setField(pt, "ptUpdateTopic", "pt-update");
+		ReflectionTestUtils.setField(pt, "ptLegacyTopic", "pt-legacy");
+		doReturn(container).when(pt).container();
+		assertThat(pt.startContainer()).isTrue();
+		assertThat(pt.pauseContainer()).isTrue();
+
+		PGRCustomIndexConsumerConfig pgr = spy(new PGRCustomIndexConsumerConfig(kafkaError,
+				mock(org.egov.infra.indexer.consumer.PGRCustomIndexMessageListener.class)));
+		stubBroker(pgr);
+		stubPgrTopics(pgr);
+		doReturn(container).when(pgr).container();
+		assertThat(pgr.startContainer()).isTrue();
+		assertThat(pgr.pauseContainer()).isTrue();
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void pauseContainer_handlesStopFailure() {
+		@SuppressWarnings("rawtypes")
+		KafkaMessageListenerContainer container = mock(KafkaMessageListenerContainer.class);
+		BPACustomIndexConsumerConfig bpa = new BPACustomIndexConsumerConfig(
+				mock(org.egov.infra.indexer.consumer.config.StoppingErrorHandler.class),
+				mock(KafkaConsumerErrorHandler.class),
+				mock(org.egov.infra.indexer.consumer.BPACustomIndexMessageListener.class),
+				mock(IndexerApplicationRunnerImpl.class));
+		org.springframework.test.util.ReflectionTestUtils.setField(bpa, "kafkaListenerContainer", container);
+		org.mockito.Mockito.doThrow(new RuntimeException("stop")).when(container).stop();
+		assertThat(bpa.pauseContainer()).isFalse();
+	}
+
+	@Test
+	void coreConsumerConfig_run_swallowsStartFailure() throws Exception {
+		IndexerApplicationRunnerImpl runner = mock(IndexerApplicationRunnerImpl.class);
+		when(runner.getTopicMaps()).thenReturn(new ConcurrentHashMap<>(java.util.Map.of(
+				ConfigKeyEnum.INDEX.toString(), new ArrayList<>(List.of("core-topic")))));
+		CoreIndexConsumerConfig core = spy(new CoreIndexConsumerConfig(mock(KafkaConsumerErrorHandler.class),
+				mock(org.egov.infra.indexer.consumer.CoreIndexMessageListener.class), runner));
+		stubBroker(core);
+		stubCoreTopics(core);
+		doThrow(new RuntimeException("start")).when(core).startContainer();
+		core.run(null);
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
 	void startContainer_handlesContainerCreationFailure() throws Exception {
 		BPACustomIndexConsumerConfig bpa = spy(new BPACustomIndexConsumerConfig(
 				mock(org.egov.infra.indexer.consumer.config.StoppingErrorHandler.class),

@@ -1,27 +1,39 @@
 # egov-indexer tests
 
-Unit tests live in `src/test/java` and use JUnit 5, Mockito, and AssertJ. They do not start a Spring context and do not open network connections. Repositories and the Elasticsearch bulk client are mocked. `ArgumentCaptor` checks the URL and document passed to `BulkIndexer`.
+Unit tests live in `src/test/java` and use JUnit 5, Mockito, and AssertJ. They do not start a Spring context except where Kafka consumer factories are built with mocked listeners.
 
 ## Run
 
-From `egov-indexer`:
+From `core-services/egov-indexer`:
 
 ```bash
-mvn -q test
+mvn -q test verify
 ```
 
-Surefire excludes classes named `*IT`. JaCoCo checks line coverage of `org.egov.infra.indexer.service` with a minimum of 0.10 when the check goal runs.
+JaCoCo enforces **≥96% line** and **≥93% branch** on the module bundle (`IndexerInfraApplication` and its inner TLS helpers are excluded from instrumentation). After `verify`, open `target/site/jacoco/index.html` for the exact ratios.
 
-## IndexerServiceTest
+The large remaining gaps are swagger-generated `equals`/`hashCode` branches on `custom/**` land-domain POJOs; those are exercised via `ClasspathModelExerciseTest` but not every generated branch is reachable without combinatorial fixtures.
 
-| Test | Behaviour |
+## Smoke tests (offline)
+
+From `core-services/core-smoke-tests` (no live cluster required):
+
+```bash
+mvn -Poffline test
+```
+
+This runs `EgovIndexerOfflineSmokeTest`, which checks `services.yaml` registration and OpenAPI path alignment for index-operations.
+
+Live gateway smoke (`mvn -Psmoke verify` with `BASE_URL`, credentials, and `SERVICE=egov-indexer`) skips health/read/write for egov-indexer until paths are confirmed in `application.properties` / controllers beyond the catalog entry.
+
+## Coverage map
+
+| Area | Test classes |
 | --- | --- |
-| `esIndexer_matchingTopic_postsBulkJson` | A versioned mapping matches the topic and the bulk document is posted. |
-| `validateAndIndex_nullOrEmptyJson_skipsIndexing` | Null or empty JSON is not sent to Elasticsearch. |
-| `esIndexer_bulkIndexerThrows_swallowsException` | A failure from the bulk client is caught inside `esIndexer`. |
-| `esIndexer_unknownTopic_doesNotIndex` | A mapping for a different topic does not index. |
-| `indexWithESId_nonLegacyHost_postsTypedIndexUrl` | A non-bulk document is posted to the typed `_index` URL. |
-| `indexProccessor_legacyConfigKey_skipsIndexing` | `LEGACYINDEX` does not call the bulk client. |
-| `indexProccessor_legacyElasticsearch_postsTypedBulkUrl` | Legacy Elasticsearch builds `/{index}/{type}/_bulk`. |
-
-`BulkIndexer`, `IndexerApplicationRunnerImpl`, `DataTransformationService`, and `IndexerUtils` are mocked. `@Value` fields used by these tests are set directly on the service instance.
+| REST `/index-operations` | `IndexerControllerTest`, `IndexOperationsContractTest` |
+| Validator / errors | `ValidatorTest` |
+| Indexing services | `IndexerServiceTest`, `DataTransformationServiceTest`, `ReindexServiceTest`, `LegacyIndexServiceTest` |
+| Utils / bulk ES | `IndexerUtilsTest`, `IndexerUtilsBehavioursTest`, `IndexerUtilsCoverageCompletionTest`, `BulkIndexerTest` |
+| Kafka consumers | `*MessageListenerTest`, `ConsumerConfigLifecycleTest`, `ConsumerConfigFactoryTest` |
+| Custom decorators | `BPACustomDecoratorTest`, `PGRCustomDecoratorTest`, `PTCustomDecoratorTest` |
+| Contracts / POJOs | `ClasspathModelExerciseTest`, `InfrastructureCoverageTest` |

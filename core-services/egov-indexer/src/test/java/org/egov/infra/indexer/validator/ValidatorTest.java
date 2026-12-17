@@ -93,6 +93,13 @@ class ValidatorTest {
     }
 
     @Test
+    void validateUserRBACProxy_missingUserInfo_returnsWithoutThrow() {
+        RequestInfo noUser = RequestInfo.builder().build();
+        assertThatCode(() -> validator.validateUserRBACProxy(new java.util.HashMap<>(), noUser))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
     void validateUserRBACProxy_missingUuid_throws() {
         RequestInfo noUuid = RequestInfo.builder()
                 .userInfo(User.builder().roles(List.of()).build())

@@ -8,9 +8,10 @@ info:
   license:
     name: Apache 2.0
     url: http://www.apache.org/licenses/LICENSE-2.0
-  version: 1.1.0
+  version: 1.2.0
 servers:
-- url: /egov-indexer/index-operations
+- url: /egov-indexer
+  description: Spring context-path; index-operations APIs are under /index-operations
 tags:
 - name: egov-indexer service
 paths:
@@ -33,11 +34,28 @@ paths:
         required: true
       responses:
         200:
-          description: Success response is calculated tax.
+          description: Legacy index job accepted
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/LegacyIndexResponse'
+        400:
+          description: Validation failed (missing RequestInfo/user, unknown index topic config, or invalid reindex mapping)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                missingConfig:
+                  value:
+                    Errors:
+                    - code: EG_INDEXER_MISSING_CONFIG
+                      message: There is no configuration for this index!
+                missingUser:
+                  value:
+                    Errors:
+                    - code: EG_INDEXER_MISSING_USERINFO_CODE
+                      message: UserInfo is missing
         401:
           description: Unauthorized
           content: {}
@@ -65,11 +83,28 @@ paths:
         required: true
       responses:
         200:
-          description: Success response is calculated tax.
+          description: Reindex job accepted
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/ReindexResponse'
+        400:
+          description: Validation failed (missing user, unknown topic, invalid mapping, or empty Elasticsearch index)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                invalidIndex:
+                  value:
+                    Errors:
+                    - code: EG_INDEXER_INAVLID_INDEX
+                      message: There is no data for this index on elasticsearch!
+                multiIndexConfig:
+                  value:
+                    Errors:
+                    - code: EG_INDEXER_INVALID_REINDEX_CONFIG
+                      message: Currently more than one reindex configs aren't allowed
         401:
           description: Unauthorized
           content: {}
@@ -121,9 +156,38 @@ paths:
         404:
           description: Not Found
           content: {}
+        500:
+          description: Kafka publish failure; request body echoed with HTTP 500
+          content:
+            application/json:
+              schema:
+                type: object
       x-codegen-request-body-name: indexJson
 components:
   schemas:
+    Error:
+      type: object
+      properties:
+        code:
+          type: string
+          description: Machine-readable error code
+        message:
+          type: string
+        description:
+          type: string
+        params:
+          type: array
+          items:
+            type: string
+    ErrorResponse:
+      type: object
+      properties:
+        ResponseInfo:
+          $ref: '#/components/schemas/ResponseInfo'
+        Errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/Error'
     Role:
       required:
       - code

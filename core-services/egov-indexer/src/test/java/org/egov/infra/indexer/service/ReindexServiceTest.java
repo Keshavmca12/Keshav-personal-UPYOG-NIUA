@@ -125,6 +125,12 @@ class ReindexServiceTest {
 	}
 
 	@Test
+	void isHitAnInvalidRecord_twoUnrelatedFields_isValid() {
+		when(indexerUtils.getObjectMapper()).thenReturn(new com.fasterxml.jackson.databind.ObjectMapper());
+		assertThat(reindexService.isHitAnInvalidRecord(Map.of("id", "1", "tenantId", "t1"))).isFalse();
+	}
+
+	@Test
 	void isHitAnInvalidRecord_detectsNullAndPaginationOnlyRecords() {
 		when(indexerUtils.getObjectMapper()).thenReturn(new com.fasterxml.jackson.databind.ObjectMapper());
 
@@ -132,6 +138,40 @@ class ReindexServiceTest {
 		assertThat(reindexService.isHitAnInvalidRecord("null")).isTrue();
 		assertThat(reindexService.isHitAnInvalidRecord(Map.of("from", 0, "size", 100))).isTrue();
 		assertThat(reindexService.isHitAnInvalidRecord(Map.of("id", "1", "tenantId", "t1"))).isFalse();
+	}
+
+	@Test
+	void childThreadExecutor_producerFailure_doesNotThrow() throws Exception {
+		org.mockito.Mockito.doThrow(new RuntimeException("kafka")).when(indexerProducer)
+				.producer(anyString(), any());
+		ReindexRequest request = baseReindexRequest();
+		Map<String, Object> payload = Map.of("hits", List.of(Map.of("id", "1")));
+
+		reindexService.childThreadExecutor(request, new com.fasterxml.jackson.databind.ObjectMapper(), payload, 1);
+		Thread.sleep(200);
+	}
+
+	@Test
+	void beginReindex_honoursCustomBatchSize() throws Exception {
+		ReindexRequest request = baseReindexRequest();
+		request.setJobId("job-batch");
+		request.setStartTime(System.currentTimeMillis());
+		request.setTotalRecords(1);
+		request.setBatchSize(25);
+		String searchUri = ES_HOST + "citizen-index/citizen/_search";
+		when(indexerUtils.getESSearchURL(request)).thenReturn(searchUri);
+		when(indexerUtils.getESSettingsURL(request)).thenReturn(ES_HOST + "citizen-index/_settings");
+		when(indexerUtils.getESSettingsBody(anyInt())).thenReturn(Map.of());
+		when(indexerUtils.getESSearchBody(eq(0), eq(25))).thenReturn(Map.of("from", 0, "size", 25));
+		when(indexerUtils.getObjectMapper()).thenReturn(new com.fasterxml.jackson.databind.ObjectMapper());
+		when(indexerUtils.getAuditDetails(eq("admin"), eq(false))).thenReturn(AuditDetails.builder().build());
+		when(bulkIndexer.getESResponse(eq(ES_HOST + "citizen-index/_settings"), any(), eq("PUT"))).thenReturn("OK");
+		when(bulkIndexer.getESResponse(eq(searchUri), any(), eq("POST"))).thenReturn(Map.of("hits", Map.of("hits", List.of())));
+
+		reindexService.beginReindex(request);
+		Thread.sleep(250);
+
+		verify(indexerUtils).getESSearchBody(0, 25);
 	}
 
 	@Test
@@ -148,6 +188,16 @@ class ReindexServiceTest {
 	}
 
 	@Test
+	void increaseMaxResultWindow_nonOkResponse_isIgnored() {
+		ReindexRequest request = baseReindexRequest();
+		when(indexerUtils.getESSettingsURL(request)).thenReturn(ES_HOST + "citizen-index/_settings");
+		when(indexerUtils.getESSettingsBody(100)).thenReturn(Map.of());
+		when(bulkIndexer.getESResponse(anyString(), any(), eq("PUT"))).thenReturn("FAIL");
+
+		reindexService.increaseMaxResultWindow(request, 100);
+	}
+
+	@Test
 	void childThreadExecutor_publishesHitsToReindexTopic() throws Exception {
 		ReindexRequest request = baseReindexRequest();
 		request.setReindexTopic("reindex-data-topic");
@@ -157,6 +207,59 @@ class ReindexServiceTest {
 
 		Thread.sleep(150);
 		verify(indexerProducer).producer(eq("reindex-data-topic"), eq(payload));
+	}
+
+	@Test
+	void beginReindex_indexThreadFailsWhenSearchReturnsNull() throws Exception {
+		ReindexRequest request = baseReindexRequest();
+		request.setJobId("job-fail");
+		request.setStartTime(System.currentTimeMillis());
+		request.setTotalRecords(10);
+		String searchUri = ES_HOST + "citizen-index/citizen/_search";
+		when(indexerUtils.getESSearchURL(request)).thenReturn(searchUri);
+		when(indexerUtils.getESSettingsURL(request)).thenReturn(ES_HOST + "citizen-index/_settings");
+		when(indexerUtils.getESSettingsBody(anyInt())).thenReturn(Map.of());
+		when(indexerUtils.getObjectMapper()).thenReturn(new com.fasterxml.jackson.databind.ObjectMapper());
+		when(indexerUtils.getAuditDetails(eq("admin"), eq(false))).thenReturn(AuditDetails.builder().build());
+		when(bulkIndexer.getESResponse(eq(ES_HOST + "citizen-index/_settings"), any(), eq("PUT"))).thenReturn("OK");
+		when(bulkIndexer.getESResponse(eq(searchUri), any(), eq("POST"))).thenReturn(null);
+
+		reindexService.beginReindex(request);
+		Thread.sleep(300);
+
+		ArgumentCaptor<IndexJobWrapper> captor = ArgumentCaptor.forClass(IndexJobWrapper.class);
+		verify(indexerProducer, atLeastOnce()).producer(eq(PERSISTER_UPDATE), captor.capture());
+		assertThat(captor.getAllValues()).anyMatch(w -> w.getJob().getJobStatus().name().equals("FAILED"));
+	}
+
+	@Test
+	void beginReindex_publishesValidHitsAndSkipsInvalidOnes() throws Exception {
+		ReindexRequest request = baseReindexRequest();
+		request.setJobId("job-hits");
+		request.setStartTime(System.currentTimeMillis());
+		request.setTotalRecords(2);
+		request.setReindexTopic("reindex-data-topic");
+		String searchUri = ES_HOST + "citizen-index/citizen/_search";
+		when(indexerUtils.getESSearchURL(request)).thenReturn(searchUri);
+		when(indexerUtils.getESSettingsURL(request)).thenReturn(ES_HOST + "citizen-index/_settings");
+		when(indexerUtils.getESSettingsBody(anyInt())).thenReturn(Map.of());
+		when(indexerUtils.getESSearchBody(anyInt(), anyInt())).thenReturn(Map.of("from", 0, "size", 100));
+		when(indexerUtils.getObjectMapper()).thenReturn(new com.fasterxml.jackson.databind.ObjectMapper());
+		when(indexerUtils.getAuditDetails(eq("admin"), eq(false))).thenReturn(AuditDetails.builder().build());
+		when(bulkIndexer.getESResponse(eq(ES_HOST + "citizen-index/_settings"), any(), eq("PUT"))).thenReturn("OK");
+		Map<String, Object> hitDoc = Map.of("id", "1", "tenantId", "t1");
+		Map<String, Object> invalid = Map.of("from", 0, "size", 100);
+		Map<String, Object> firstPage = Map.of("hits", Map.of("hits", List.of(
+				Map.of("_source", hitDoc),
+				Map.of("_source", invalid))));
+		when(bulkIndexer.getESResponse(eq(searchUri), any(), eq("POST")))
+				.thenReturn(firstPage)
+				.thenReturn(Map.of("hits", Map.of("hits", List.of())));
+
+		reindexService.beginReindex(request);
+		Thread.sleep(400);
+
+		verify(indexerProducer).producer(eq("reindex-data-topic"), any());
 	}
 
 	@Test

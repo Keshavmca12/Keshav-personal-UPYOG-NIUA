@@ -137,6 +137,61 @@ class IndexerServiceTest {
 	}
 
 	@Test
+	void esIndexer_emptyMappingList_skipsIndexing() throws Exception {
+		Version semVer = Version.valueOf("1.0.0");
+		when(utils.getSemVer(anyString())).thenReturn(semVer);
+		ConcurrentHashMap<String, List<Mapping>> versionMap = new ConcurrentHashMap<>();
+		versionMap.put(semVer.getNormalVersion(), Collections.emptyList());
+		when(runner.getVersionMap()).thenReturn(versionMap);
+
+		indexerService.esIndexer(TOPIC, KAFKA_JSON);
+
+		verify(bulkIndexer, never()).indexJsonOntoES(anyString(), anyString(), any());
+	}
+
+	@Test
+	void indexProccessor_paymentIndexName_skipsValidateAndIndex() throws Exception {
+		Index index = mock(Index.class);
+		when(index.getName()).thenReturn("payment-index");
+		when(index.getCustomJsonMapping()).thenReturn(null);
+		when(dataTransformationService.buildJsonForIndex(index, KAFKA_JSON, false, false)).thenReturn(BULK_JSON);
+
+		indexerService.indexProccessor(index, nonLegacyConfigKey(), KAFKA_JSON, false);
+
+		verify(bulkIndexer, never()).indexJsonOntoES(anyString(), anyString(), any());
+	}
+
+	@Test
+	void esIndexer_missingRequestVersion_usesDefaultMappingLookup() throws Exception {
+		stubApplicableIndex(TOPIC, "{\"id\":\"1\"}", BULK_JSON);
+		indexerService.esIndexer(TOPIC, "{\"id\":\"1\"}");
+		verify(bulkIndexer).indexJsonOntoES(anyString(), anyString(), any());
+	}
+
+	@Test
+	void indexProccessor_collectionIndexName_skipsValidateAndIndex() throws Exception {
+		Index index = mock(Index.class);
+		when(index.getName()).thenReturn("collection-index");
+		when(index.getCustomJsonMapping()).thenReturn(null);
+		when(dataTransformationService.buildJsonForIndex(index, KAFKA_JSON, false, false)).thenReturn(BULK_JSON);
+
+		indexerService.indexProccessor(index, nonLegacyConfigKey(), KAFKA_JSON, false);
+
+		verify(bulkIndexer, never()).indexJsonOntoES(anyString(), anyString(), any());
+	}
+
+	@Test
+	void validateAndIndex_nonBulkDocument_usesTypedIndexUrl() throws Exception {
+		Index index = mock(Index.class);
+		when(index.getName()).thenReturn("citizen-index");
+		when(index.getType()).thenReturn("citizen");
+
+		indexerService.validateAndIndex("{\"id\":1}", ES_HOST + "citizen-index/_bulk", index);
+
+		verify(bulkIndexer).indexJsonOntoES(eq(ES_HOST + "citizen-index/citizen/_index"), eq("{\"id\":1}"), eq(index));
+	}
+
+	@Test
 	void indexProccessor_legacyElasticsearch_postsTypedBulkUrl() throws Exception {
 		setField(indexerService, "isLegacyVersionES", Boolean.TRUE);
 		Index index = mock(Index.class);

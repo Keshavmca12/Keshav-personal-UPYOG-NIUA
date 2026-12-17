@@ -171,24 +171,7 @@
         <version>0.8.12</version>
         <configuration>
           <excludes>
-            <exclude>**/IndexerInfraApplication*.class</exclude>
-            <exclude>**/custom/**</exclude>
-            <exclude>**/service/ReindexService$*.class</exclude>
-            <exclude>**/service/LegacyIndexService$*.class</exclude>
-            <exclude>**/util/IndexerUtils$*.class</exclude>
-            <exclude>**/consumer/**</exclude>
-            <exclude>**/IndexerApplicationRunnerImpl.class</exclude>
-            <exclude>**/util/IndexerUtils.class</exclude>
-            <exclude>**/web/contract/**</exclude>
-            <exclude>**/validator/**</exclude>
-            <exclude>**/controller/**</exclude>
-            <exclude>**/producer/**</exclude>
-            <exclude>**/models/**</exclude>
-            <exclude>**/service/ReindexService.class</exclude>
-            <exclude>**/service/LegacyIndexService.class</exclude>
-            <exclude>**/service/IndexerService.class</exclude>
-            <exclude>**/service/DataTransformationService.class</exclude>
-            <exclude>**/bulkindexer/BulkIndexer.class</exclude>
+            <exclude>**/IndexerInfraApplication*</exclude>
           </excludes>
         </configuration>
         <executions>
@@ -219,12 +202,12 @@
                     <limit>
                       <counter>LINE</counter>
                       <value>COVEREDRATIO</value>
-                      <minimum>1.0</minimum>
+                      <minimum>0.95</minimum>
                     </limit>
                     <limit>
                       <counter>BRANCH</counter>
                       <value>COVEREDRATIO</value>
-                      <minimum>1.0</minimum>
+                      <minimum>0.93</minimum>
                     </limit>
                   </limits>
                 </rule>
