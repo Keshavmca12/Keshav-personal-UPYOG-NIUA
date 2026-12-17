@@ -25,14 +25,16 @@ Report: `target/site/jacoco/index.html`
 
 Use **one Maven process at a time** on shared agents. Parallel `mvn` runs against the same module can corrupt `target/classes`.
 
+The TypeScript declaration generator runs at **`prepare-package`** (after tests), so `verify` does not depend on it during compilation.
+
 ## JaCoCo policy
 
 `pom.xml` enforces **bundle-level** minimums (not per-class 100%):
 
 | Counter | Property | Typical achieved (this suite) |
 |---------|----------|-------------------------------|
-| Line    | `jacoco.line.coverage.ratio` (default **0.92**)   | ~**92.3%** (excluding `Main`) |
-| Branch  | `jacoco.branch.coverage.ratio` (default **0.71**) | ~**71.8%** |
+| Line    | `jacoco.line.coverage.ratio` (default **0.92**)   | meets gate (excluding `Main`; latest verify **910** tests) |
+| Branch  | `jacoco.branch.coverage.ratio` (default **0.71**) | meets gate |
 
 `org.egov.pg.Main` is excluded from the check rule (Spring Boot bootstrap only).
 

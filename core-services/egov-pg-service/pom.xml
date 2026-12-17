@@ -224,7 +224,7 @@
             <goals>
               <goal>generate</goal>
             </goals>
-            <phase>process-classes</phase>
+            <phase>prepare-package</phase>
           </execution>
         </executions>
         <configuration>
