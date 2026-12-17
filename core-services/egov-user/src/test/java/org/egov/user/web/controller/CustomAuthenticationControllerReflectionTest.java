@@ -119,6 +119,20 @@ class CustomAuthenticationControllerReflectionTest {
     }
 
     @Test
+    void generateOpaqueAccessToken_pipeInMobileAndUsername() {
+        org.egov.user.web.contract.auth.User authUser = org.egov.user.web.contract.auth.User.builder()
+                .id(20L).uuid("u20").userName("enc|u").tenantId("pg").type("CITIZEN").active(true)
+                .mobileNumber("enc|m").roles(Set.of(new org.egov.user.web.contract.auth.Role("C", "CITIZEN", "pg")))
+                .build();
+        User decrypted = User.builder().id(20L).uuid("u20").username("enc|u").tenantId("pg").type(UserType.CITIZEN)
+                .mobileNumber("enc|m").active(true)
+                .roles(Set.of(Role.builder().code("CITIZEN").name("C").tenantId("pg").build())).build();
+        when(userService.decryptUserWithContext(any(), any())).thenReturn(decrypted);
+        assertNotNull(ReflectionTestUtils.invokeMethod(
+                controller, "generateOpaqueAccessToken", new SecureUser(authUser), "scope"));
+    }
+
+    @Test
     void convertContractDomain_withRolesAndConvertRolesNonNull() {
         org.egov.user.web.contract.auth.User contract = org.egov.user.web.contract.auth.User.builder()
                 .id(15L).uuid("u15").userName("u15").type("CITIZEN").tenantId("pg").active(true)
@@ -164,6 +178,25 @@ class CustomAuthenticationControllerReflectionTest {
         User domain = ReflectionTestUtils.invokeMethod(controller, "convertContractToDomainUser", contract);
         assertNotNull(domain.getRoles());
         assertTrue(domain.getRoles().isEmpty());
+    }
+
+    @Test
+    void generateOpaqueAccessToken_decryptFailureUsesContractUserNullRoles() {
+        org.egov.user.web.contract.auth.User authUser = org.egov.user.web.contract.auth.User.builder()
+                .id(21L).uuid("u21").userName(null).tenantId("pg").type("CITIZEN").active(true)
+                .mobileNumber("plainMobile").roles(null).build();
+        when(userService.decryptUserWithContext(any(), any())).thenThrow(new RuntimeException("no decrypt"));
+        assertNotNull(ReflectionTestUtils.invokeMethod(
+                controller, "generateOpaqueAccessToken", new SecureUser(authUser), null));
+    }
+
+    @Test
+    void generateOpaqueAccessToken_emptyRolesCollection() {
+        org.egov.user.web.contract.auth.User authUser = org.egov.user.web.contract.auth.User.builder()
+                .id(19L).uuid("u19").userName("u19").tenantId("pg").type("CITIZEN").active(true)
+                .roles(Set.of()).build();
+        assertNotNull(ReflectionTestUtils.invokeMethod(
+                controller, "generateOpaqueAccessToken", new SecureUser(authUser), "scope"));
     }
 
     @Test

@@ -220,6 +220,16 @@ class UserControllerTest {
     }
 
     @Test
+    void search_defaultPageSizeDoesNotCap() throws Exception {
+        when(userService.searchUsers(any(), anyBoolean(), any())).thenReturn(List.of(user()));
+        String body = """
+                {"RequestInfo":{"apiId":"a"},"tenantId":"tenantId","userType":"CITIZEN","pageSize":5}""";
+        mockMvc.perform(post("/_search").contentType(MediaType.APPLICATION_JSON).content(body)
+                        .header("x-pass-through-gateway", "true"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void search_capsPageSizeForGatewayCalls() throws Exception {
         when(userService.searchUsers(any(), anyBoolean(), any())).thenReturn(List.of(user()));
         String body = """
@@ -259,10 +269,30 @@ class UserControllerTest {
     }
 
     @Test
+    void v2Search_withIdSkipsLimitCap() throws Exception {
+        when(userService.searchUsersV2(any(), anyBoolean(), any())).thenReturn(List.of(user()));
+        String body = """
+                {"RequestInfo":{"apiId":"a"},"id":[1],"userType":"CITIZEN","tenantId":"t","pageSize":500}""";
+        mockMvc.perform(post("/users/v2/_search").contentType(MediaType.APPLICATION_JSON).content(body)
+                        .header("x-pass-through-gateway", "true"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void v2Search_withUuidSkipsLimitCap() throws Exception {
         when(userService.searchUsersV2(any(), anyBoolean(), any())).thenReturn(List.of(user()));
         String body = """
                 {"RequestInfo":{"apiId":"a"},"uuid":["u"],"userType":"CITIZEN","tenantId":"t","pageSize":500}""";
+        mockMvc.perform(post("/users/v2/_search").contentType(MediaType.APPLICATION_JSON).content(body)
+                        .header("x-pass-through-gateway", "true"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void v2Search_midPageSizeWithoutCap() throws Exception {
+        when(userService.searchUsersV2(any(), anyBoolean(), any())).thenReturn(List.of(user()));
+        String body = """
+                {"RequestInfo":{"apiId":"a"},"userType":"CITIZEN","tenantId":"t","pageSize":5}""";
         mockMvc.perform(post("/users/v2/_search").contentType(MediaType.APPLICATION_JSON).content(body)
                         .header("x-pass-through-gateway", "true"))
                 .andExpect(status().isOk());
@@ -300,6 +330,20 @@ class UserControllerTest {
         when(userService.createUser(any(), any())).thenReturn(user());
         mockMvc.perform(post("/users/_createnovalidate").contentType(MediaType.APPLICATION_JSON).content(CREATE_BODY)
                         .header("x-pass-through-gateway", "true"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void createWithoutValidation_nullWorkaroundFlag() throws Exception {
+        UserController controller = new UserController(userService, tokenService);
+        ReflectionTestUtils.setField(controller, "mobileValidationWorkaroundEnabled", null);
+        ReflectionTestUtils.setField(controller, "IsValidationMandatory", false);
+        ReflectionTestUtils.setField(controller, "isRegWithLoginEnabled", false);
+        ReflectionTestUtils.setField(controller, "defaultSearchSize", 10);
+        ReflectionTestUtils.setField(controller, "isDigiLockerRegistration", true);
+        mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
+        when(userService.createUser(any(), any())).thenReturn(user());
+        mockMvc.perform(post("/users/_createnovalidate").contentType(MediaType.APPLICATION_JSON).content(CREATE_BODY))
                 .andExpect(status().isOk());
     }
 

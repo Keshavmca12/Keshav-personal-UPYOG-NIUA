@@ -150,6 +150,69 @@ class CustomOpaqueTokenGeneratorTest {
     }
 
     @Test
+    void generate_accessToken_noUserServiceStoresContractRoles() {
+        generator.setUserService(null);
+        when(context.getTokenType()).thenReturn(OAuth2TokenType.ACCESS_TOKEN);
+        Role role = new Role(org.egov.user.domain.model.Role.builder().code("CITIZEN").name("C").tenantId("t").build());
+        User authUser = User.builder().id(14L).uuid("u14").userName("u14").type("CITIZEN").tenantId("t")
+                .active(true).mobileNumber("9999999999").roles(Set.of(role)).build();
+        when(context.getPrincipal()).thenReturn(
+                new UsernamePasswordAuthenticationToken(new SecureUser(authUser), null));
+        assertNotNull(generator.generate(context));
+    }
+
+    @Test
+    void generate_accessToken_decryptFailureNullRolesOnContractUser() {
+        when(context.getTokenType()).thenReturn(OAuth2TokenType.ACCESS_TOKEN);
+        User authUser = User.builder().id(15L).uuid("u15").userName("u15").type("CITIZEN").tenantId("t")
+                .active(true).roles(null).build();
+        when(context.getPrincipal()).thenReturn(
+                new UsernamePasswordAuthenticationToken(new SecureUser(authUser), null));
+        when(userService.decryptUserWithContext(any(), any())).thenThrow(new RuntimeException("fail"));
+        assertNotNull(generator.generate(context));
+    }
+
+    @Test
+    void generate_accessToken_plainMobileWithoutPipe() {
+        when(context.getTokenType()).thenReturn(OAuth2TokenType.ACCESS_TOKEN);
+        User authUser = User.builder().id(16L).uuid("u16").userName("u16").type("CITIZEN").tenantId("t")
+                .active(true).mobileNumber("plain").build();
+        when(context.getPrincipal()).thenReturn(
+                new UsernamePasswordAuthenticationToken(new SecureUser(authUser), null));
+        when(userService.decryptUserWithContext(any(), any())).thenReturn(
+                org.egov.user.domain.model.User.builder().id(16L).uuid("u16").username("u16").tenantId("t")
+                        .type(org.egov.user.domain.model.enums.UserType.CITIZEN).active(true).mobileNumber("plain").build());
+        assertNotNull(generator.generate(context));
+    }
+
+    @Test
+    void generate_accessToken_nullMobileOnStoredUser() {
+        when(context.getTokenType()).thenReturn(OAuth2TokenType.ACCESS_TOKEN);
+        User authUser = User.builder().id(12L).uuid("u12").userName("pipe|n").type("CITIZEN").tenantId("t")
+                .active(true).roles(null).build();
+        when(context.getPrincipal()).thenReturn(
+                new UsernamePasswordAuthenticationToken(new SecureUser(authUser), null));
+        org.egov.user.domain.model.User domain = org.egov.user.domain.model.User.builder()
+                .id(12L).uuid("u12").username("n").tenantId("t").type(org.egov.user.domain.model.enums.UserType.CITIZEN)
+                .active(true).mobileNumber(null).roles(null).build();
+        when(userService.decryptUserWithContext(any(), any())).thenReturn(domain);
+        assertNotNull(generator.generate(context));
+    }
+
+    @Test
+    void generate_accessToken_emptyRolesList() {
+        when(context.getTokenType()).thenReturn(OAuth2TokenType.ACCESS_TOKEN);
+        User authUser = User.builder().id(13L).uuid("u13").userName("u13").type("CITIZEN").tenantId("t")
+                .active(true).roles(Set.of()).build();
+        when(context.getPrincipal()).thenReturn(
+                new UsernamePasswordAuthenticationToken(new SecureUser(authUser), null));
+        when(userService.decryptUserWithContext(any(), any())).thenReturn(
+                org.egov.user.domain.model.User.builder().id(13L).uuid("u13").username("u13").tenantId("t")
+                        .type(org.egov.user.domain.model.enums.UserType.CITIZEN).active(true).roles(Set.of()).build());
+        assertNotNull(generator.generate(context));
+    }
+
+    @Test
     void generate_accessToken_nullMobileAndEncryptedUsernameInLog() {
         when(context.getTokenType()).thenReturn(OAuth2TokenType.ACCESS_TOKEN);
         User authUser = User.builder().id(9L).uuid("u9").userName("enc|name").type("CITIZEN").tenantId("t")
@@ -164,6 +227,16 @@ class CustomOpaqueTokenGeneratorTest {
                 .build();
         when(userService.decryptUserWithContext(any(), any())).thenReturn(domain);
         assertNotNull(generator.generate(context));
+    }
+
+    @Test
+    void convertHelpers_domainUserWithRoles() {
+        org.egov.user.domain.model.User domain = org.egov.user.domain.model.User.builder()
+                .id(17L).uuid("u17").username("u17").tenantId("t").active(true)
+                .roles(Set.of(org.egov.user.domain.model.Role.builder().code("C").name("C").tenantId("t").build()))
+                .build();
+        User contract = ReflectionTestUtils.invokeMethod(generator, "convertToContractUser", domain);
+        assertFalse(contract.getRoles().isEmpty());
     }
 
     @Test

@@ -599,6 +599,25 @@ class CustomAuthenticationControllerTest {
     }
 
     @Test
+    void authenticate_password_requestParamUsernameSkipsMobileLookup() {
+        when(request.getParameter("username")).thenReturn("fromReq");
+        when(request.getParameter("password")).thenReturn("pwd");
+        when(request.getParameter("tenantId")).thenReturn("pg");
+        when(request.getParameter("userType")).thenReturn("CITIZEN");
+        when(request.getRemoteAddr()).thenReturn("127.0.0.1");
+        org.egov.user.web.contract.auth.User authUser = org.egov.user.web.contract.auth.User.builder()
+                .id(23L).uuid("u23").userName("fromReq").tenantId("pg").type("CITIZEN").active(true).build();
+        Authentication authentication = mock(Authentication.class);
+        when(authentication.isAuthenticated()).thenReturn(true);
+        when(authentication.getPrincipal()).thenReturn(new SecureUser(authUser));
+        when(authenticationManager.authenticate(any())).thenReturn(authentication);
+
+        ResponseEntity<?> response = (ResponseEntity<?>) controller.authenticate(
+                "password", null, null, null, null, null, null, request);
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+    }
+
+    @Test
     void authenticate_password_usernameProvidedSkipsMobileFallback() {
         when(request.getParameter("mobileNumber")).thenReturn("1111111111");
         org.egov.user.web.contract.auth.User authUser = org.egov.user.web.contract.auth.User.builder()

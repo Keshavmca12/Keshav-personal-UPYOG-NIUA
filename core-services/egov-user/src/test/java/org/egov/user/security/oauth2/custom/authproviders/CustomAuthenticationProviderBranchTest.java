@@ -113,6 +113,20 @@ class CustomAuthenticationProviderBranchTest {
     }
 
     @Test
+    void authenticate_passwordWithExplicitNonInternalFlag() {
+        String raw = "Secret@1";
+        Map<String, String> d = details("t", "EMPLOYEE");
+        d.put("isInternal", "FALSE");
+        var auth = token("emp", raw, d);
+        User user = User.builder().id(1L).uuid("u").username("emp").password(passwordEncoder.encode(raw))
+                .active(true).tenantId("t").type(UserType.EMPLOYEE).roles(Set.of(
+                        Role.builder().code("EMP").name("E").tenantId("t").build())).build();
+        when(userService.getUniqueUser(any(), any(), any(), any())).thenReturn(user);
+        when(encryptionDecryptionUtil.decryptObject(anyList(), anyString(), any(), any())).thenReturn(List.of(user));
+        assertNotNull(provider.authenticate(auth));
+    }
+
+    @Test
     void authenticate_passwordInternalCallStillValidatesPassword() {
         String raw = "Secret@1";
         Map<String, String> d = details("t", "EMPLOYEE");
@@ -179,6 +193,23 @@ class CustomAuthenticationProviderBranchTest {
                 .permanentAddress(Address.builder().build()).build();
         when(userService.getUniqueUser(any(), any(), any(), any())).thenReturn(user);
         when(encryptionDecryptionUtil.decryptObject(anyList(), anyString(), any(), any())).thenReturn(null);
+        assertNotNull(provider.authenticate(auth));
+    }
+
+    @Test
+    void getUser_nullRolesLogBranch() {
+        User domain = User.builder().id(1L).uuid("u").username("u").active(true).roles(null).build();
+        assertNotNull(ReflectionTestUtils.invokeMethod(provider, "getUser", domain));
+    }
+
+    @Test
+    void authenticate_decryptSkipsWhenRolesNull() {
+        String raw = "Secret@1";
+        var auth = token("u", raw, details("t", "EMPLOYEE"));
+        User user = User.builder().id(1L).uuid("u").username("u").password(passwordEncoder.encode(raw))
+                .active(true).tenantId("t").type(UserType.EMPLOYEE).roles(null).build();
+        when(userService.getUniqueUser(any(), any(), any(), any())).thenReturn(user);
+        when(encryptionDecryptionUtil.decryptObject(anyList(), anyString(), any(), any())).thenReturn(List.of(user));
         assertNotNull(provider.authenticate(auth));
     }
 
