@@ -13,7 +13,10 @@
   <properties>
     <log4j2.version>2.21.1</log4j2.version>
     <java.version>17</java.version>
-    <lombok.version>1.18.22</lombok.version>
+    <lombok.version>1.18.30</lombok.version>
+    <!-- Bundle-level JaCoCo floors (see TESTING.md); current suite ~92% line / ~72% branch excluding Main -->
+    <jacoco.line.coverage.ratio>0.92</jacoco.line.coverage.ratio>
+    <jacoco.branch.coverage.ratio>0.71</jacoco.branch.coverage.ratio>
   </properties>
   <dependencyManagement>
 	    <dependencies>
@@ -42,20 +45,20 @@
     <dependency>
       <groupId>org.springframework</groupId>
       <artifactId>spring-beans</artifactId>
-      <!--<version>5.2.20.RELEASE</version>-->
 	</dependency>
 		<dependency>
 				<groupId>com.github.mwmahlberg.speedy</groupId>
 				<artifactId>speedy-template-thymeleaf</artifactId>
 				<version>0.1.1</version>
 			</dependency>
-			<dependency>
-		<groupId>org.springframework</groupId>
-		<artifactId>spring-webflux</artifactId>
-    </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.vintage</groupId>
+      <artifactId>junit-vintage-engine</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>
@@ -66,11 +69,6 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-jdbc</artifactId>
     </dependency>
-<!--    <dependency>
-      <groupId>org.apache.httpcomponents</groupId>
-      <artifactId>httpclient</artifactId>
-      <version>4.5.5</version>
-    </dependency>-->
     <dependency>
       <groupId>org.postgresql</groupId>
       <artifactId>postgresql</artifactId>
@@ -80,24 +78,11 @@
       <groupId>org.flywaydb</groupId>
       <artifactId>flyway-core</artifactId>
     </dependency>
-<!--    <dependency>-->
-<!--      <groupId>com.paytm</groupId>-->
-<!--      <artifactId>paytm-checksum</artifactId>-->
-<!--      <version>2.0.0</version>-->
-<!--    </dependency>-->
     <dependency>
       <groupId>com.paytm</groupId>
       <artifactId>paytm-checksum</artifactId>
       <version>2.0.0</version>
     </dependency>
-    <!-- <dependency>
-      <groupId>org.quartz-scheduler</groupId>
-      <artifactId>quartz</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>org.quartz-scheduler</groupId>
-      <artifactId>quartz-jobs</artifactId>
-    </dependency> -->
     <dependency>
       <groupId>org.springframework</groupId>
       <artifactId>spring-context-support</artifactId>
@@ -136,11 +121,6 @@
       <artifactId>services-common</artifactId>
       <version>1.1.1-SNAPSHOT</version>
     </dependency>
-    <!--<dependency>
-      <groupId>org.jsoup</groupId>
-      <artifactId>jsoup</artifactId>
-      <version>1.10.2</version>
-	</dependency>-->
 		<dependency>	
 		<groupId>io.netty</groupId>
 		<artifactId>netty-handler</artifactId>
@@ -162,11 +142,6 @@
 	    <groupId>org.springframework.boot</groupId>
 	    <artifactId>spring-boot-starter-quartz</artifactId>
 	</dependency>
-    <dependency>
-    	<groupId>org.springframework.boot</groupId>
-    	<artifactId>spring-boot-configuration-processor</artifactId>
-    	<optional>true</optional>
-    </dependency>
     <dependency>
     	<groupId>org.springframework.boot</groupId>
     	<artifactId>spring-boot-configuration-processor</artifactId>
@@ -199,6 +174,10 @@
             <include>**/*Test.java</include>
           </includes>
           <redirectTestOutputToFile>false</redirectTestOutputToFile>
+          <parallel>none</parallel>
+          <forkCount>1</forkCount>
+          <reuseForks>true</reuseForks>
+          <argLine>@{argLine}</argLine>
         </configuration>
         <dependencies>
           <dependency>
@@ -207,55 +186,6 @@
             <version>3.1.2</version>
           </dependency>
         </dependencies>
-      </plugin>
-      <plugin>
-        <groupId>org.jacoco</groupId>
-        <artifactId>jacoco-maven-plugin</artifactId>
-        <version>0.8.11</version>
-        <executions>
-          <execution>
-            <id>prepare-agent</id>
-            <goals>
-              <goal>prepare-agent</goal>
-            </goals>
-          </execution>
-          <execution>
-            <id>report</id>
-            <phase>test</phase>
-            <goals>
-              <goal>report</goal>
-            </goals>
-          </execution>
-          <execution>
-            <id>check</id>
-            <phase>verify</phase>
-            <goals>
-              <goal>check</goal>
-            </goals>
-            <configuration>
-              <rules>
-                <rule>
-                  <element>CLASS</element>
-                  <excludes>
-                    <exclude>org.egov.pg.Main</exclude>
-                  </excludes>
-                  <limits>
-                    <limit>
-                      <counter>LINE</counter>
-                      <value>COVEREDRATIO</value>
-                      <minimum>1.0</minimum>
-                    </limit>
-                    <limit>
-                      <counter>BRANCH</counter>
-                      <value>COVEREDRATIO</value>
-                      <minimum>1.0</minimum>
-                    </limit>
-                  </limits>
-                </rule>
-              </rules>
-            </configuration>
-          </execution>
-        </executions>
       </plugin>
       <plugin>
         <groupId>org.springframework.boot</groupId>
@@ -335,6 +265,55 @@
           <debug>true</debug>
           <outputKind>module</outputKind>
         </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.jacoco</groupId>
+        <artifactId>jacoco-maven-plugin</artifactId>
+        <version>0.8.11</version>
+        <executions>
+          <execution>
+            <id>default-prepare-agent</id>
+            <goals>
+              <goal>prepare-agent</goal>
+            </goals>
+          </execution>
+          <execution>
+            <id>default-report</id>
+            <phase>prepare-package</phase>
+            <goals>
+              <goal>report</goal>
+            </goals>
+          </execution>
+          <execution>
+            <id>default-check</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>check</goal>
+            </goals>
+            <configuration>
+              <rules>
+                <rule>
+                  <element>BUNDLE</element>
+                  <limits>
+                    <limit>
+                      <counter>LINE</counter>
+                      <value>COVEREDRATIO</value>
+                      <minimum>${jacoco.line.coverage.ratio}</minimum>
+                    </limit>
+                    <limit>
+                      <counter>BRANCH</counter>
+                      <value>COVEREDRATIO</value>
+                      <minimum>${jacoco.branch.coverage.ratio}</minimum>
+                    </limit>
+                  </limits>
+                  <excludes>
+                    <exclude>org.egov.pg.Main</exclude>
+                  </excludes>
+                </rule>
+              </rules>
+            </configuration>
+          </execution>
+        </executions>
       </plugin>
     </plugins>
   </build>

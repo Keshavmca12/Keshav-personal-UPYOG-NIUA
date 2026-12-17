@@ -85,4 +85,26 @@ public class AxisGatewayTest {
                 .thenThrow(new RestClientException("down"));
         axisGateway.fetchStatus(GatewayTestFixtures.sampleTransaction(), new HashMap<>());
     }
+
+    @Test
+    public void fetchStatusFromGatewayWithModulePrefixTest() {
+        Transaction current = GatewayTestFixtures.sampleTransaction();
+        current.setModule("PT");
+        when(restTemplate.postForEntity(anyString(), eq(""), eq(String.class)))
+                .thenReturn(ResponseEntity.ok("vpc_TxnResponseCode=2&vpc_Amount=10000&vpc_TransactionNo=AXIS2"));
+
+        Transaction result = axisGateway.fetchStatus(current, new HashMap<>());
+        assertEquals(Transaction.TxnStatusEnum.FAILURE, result.getTxnStatus());
+        assertEquals("2", result.getGatewayStatusCode());
+    }
+
+    @Test
+    public void fetchStatusFromGatewayMissingResponseCodeTest() {
+        when(restTemplate.postForEntity(anyString(), eq(""), eq(String.class)))
+                .thenReturn(ResponseEntity.ok("vpc_Amount=10000&vpc_TransactionNo=AXIS2"));
+        Transaction current = GatewayTestFixtures.sampleTransaction();
+
+        Transaction result = axisGateway.fetchStatus(current, new HashMap<>());
+        assertEquals(current.getTxnId(), result.getTxnId());
+    }
 }
