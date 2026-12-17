@@ -38,6 +38,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
+@SuppressWarnings({"java:S5778", "java:S6068"})
 
 @ContextConfiguration(classes = {WorkflowService.class})
 @ExtendWith(SpringExtension.class)

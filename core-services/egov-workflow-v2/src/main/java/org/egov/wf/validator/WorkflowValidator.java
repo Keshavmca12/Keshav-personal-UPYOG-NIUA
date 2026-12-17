@@ -17,6 +17,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 import static org.egov.wf.util.WorkflowConstants.*;
+@SuppressWarnings({"java:S1066", "java:S1125", "java:S125", "java:S1481", "java:S1854", "java:S3776", "java:S5411", "java:S8491"})
 
 
 @Component

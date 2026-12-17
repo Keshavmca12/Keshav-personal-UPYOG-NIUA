@@ -11,9 +11,9 @@ import org.springframework.stereotype.Component;
 import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
+@SuppressWarnings({"java:S1128", "java:S1488", "java:S1874"})
 
 @Component
-@SuppressWarnings("java:S1874")
 public class EscalationRepository {
 
 

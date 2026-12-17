@@ -5,6 +5,7 @@ import lombok.Builder;
 import lombok.Data;
 
 import javax.validation.constraints.NotNull;
+@SuppressWarnings({"java:S1128"})
 
 @Builder
 @Data

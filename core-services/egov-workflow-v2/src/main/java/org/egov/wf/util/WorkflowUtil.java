@@ -23,6 +23,7 @@ import org.egov.wf.web.models.State;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
+@SuppressWarnings({"java:S1066", "java:S1068", "java:S1128", "java:S125", "java:S1602", "java:S1871", "java:S3776", "java:S5411", "java:S6204", "java:S8491"})
 
 @Component
 public class WorkflowUtil {

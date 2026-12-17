@@ -20,6 +20,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
+@SuppressWarnings({"java:S1874"})
 
 @ContextConfiguration(classes = {EscalationRepository.class})
 @ExtendWith(SpringExtension.class)

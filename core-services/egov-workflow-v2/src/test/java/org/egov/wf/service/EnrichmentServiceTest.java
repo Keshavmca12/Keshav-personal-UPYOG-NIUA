@@ -41,6 +41,7 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.web.client.RestTemplate;
+@SuppressWarnings({"java:S1128", "java:S1481", "java:S1854", "java:S2699", "java:S4030", "java:S4144"})
 
 @ContextConfiguration(classes = {EnrichmentService.class})
 @ExtendWith(SpringExtension.class)

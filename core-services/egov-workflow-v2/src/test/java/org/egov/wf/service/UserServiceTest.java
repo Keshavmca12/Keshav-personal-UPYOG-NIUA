@@ -28,6 +28,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
+@SuppressWarnings({"java:S1128", "java:S1481", "java:S1854", "java:S2699"})
 
 @ContextConfiguration(classes = {UserService.class})
 @ExtendWith(SpringExtension.class)

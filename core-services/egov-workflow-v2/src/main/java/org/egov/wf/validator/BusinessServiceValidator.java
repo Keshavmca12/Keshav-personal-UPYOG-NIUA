@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 
 import java.util.*;
+@SuppressWarnings({"java:S1192", "java:S1488", "java:S1602", "java:S3776", "java:S5411"})
 
 @Component
 public class BusinessServiceValidator {

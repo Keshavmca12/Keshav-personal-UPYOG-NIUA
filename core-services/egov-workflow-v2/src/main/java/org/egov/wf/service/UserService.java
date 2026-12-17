@@ -17,6 +17,7 @@ import org.springframework.util.CollectionUtils;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.*;
+@SuppressWarnings({"java:S1192", "java:S1488", "java:S1602", "java:S3740"})
 
 
 @Service

@@ -17,6 +17,7 @@ import org.springframework.context.annotation.Profile;
 
 import java.util.TimeZone;
 import java.util.concurrent.TimeUnit;
+@SuppressWarnings({"java:S1128", "java:S1130", "java:S1874"})
 
 @SpringBootApplication
 @EnableCaching

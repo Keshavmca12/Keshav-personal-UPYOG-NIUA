@@ -26,6 +26,7 @@ import org.springframework.web.client.RestTemplate;
 
 import static org.egov.wf.util.WorkflowConstants.AUTO_ESC_EMPLOYEE_ROLE_CODE;
 import static org.egov.wf.util.WorkflowConstants.UUID_REGEX;
+@SuppressWarnings({"java:S1066", "java:S1125", "java:S125", "java:S1481", "java:S1602", "java:S1612", "java:S1854", "java:S1874", "java:S3063", "java:S5411", "java:S6813"})
 
 
 @Service

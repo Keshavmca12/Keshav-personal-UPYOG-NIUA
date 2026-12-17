@@ -18,6 +18,7 @@ import org.springframework.jdbc.core.ResultSetExtractor;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
+@SuppressWarnings({"java:S1874", "java:S2638"})
 
 @Component
 public class WorkflowRowMapper implements ResultSetExtractor<List<ProcessInstance>> {

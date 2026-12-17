@@ -15,6 +15,7 @@ import java.util.List;
 
 import static org.egov.wf.util.WorkflowConstants.JSONPATH_AUTOESCALTION;
 import static org.egov.wf.util.WorkflowConstants.JSONPATH_TEANANTIDS;
+@SuppressWarnings({"java:S1488", "java:S2153", "java:S3740"})
 
 @Component
 public class EscalationUtil {

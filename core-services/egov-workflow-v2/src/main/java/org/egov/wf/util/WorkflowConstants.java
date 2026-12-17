@@ -2,6 +2,7 @@ package org.egov.wf.util;
 
 
 import org.springframework.stereotype.Component;
+@SuppressWarnings({"java:S1118", "java:S1186"})
 
 @Component
 public class WorkflowConstants {

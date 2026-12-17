@@ -20,6 +20,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
+@SuppressWarnings({"java:S1128"})
 
 @ContextConfiguration(classes = {BusinessServiceRowMapper.class})
 @ExtendWith(SpringExtension.class)

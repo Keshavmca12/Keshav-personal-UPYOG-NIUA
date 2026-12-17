@@ -3,6 +3,7 @@ package org.egov.wf.util;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.response.ResponseInfo;
 import org.springframework.stereotype.Component;
+@SuppressWarnings({"java:S1134", "java:S5411"})
 
 @Component
 public class ResponseInfoFactory {

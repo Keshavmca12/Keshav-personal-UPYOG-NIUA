@@ -14,6 +14,7 @@ import javax.validation.Valid;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+@SuppressWarnings({"java:S1481", "java:S1854", "java:S3740", "java:S4488"})
 
 @RestController
 @RequestMapping("/egov-wf")

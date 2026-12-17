@@ -25,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import jakarta.servlet.http.HttpServletRequest;
+@SuppressWarnings({"java:S100", "java:S1068", "java:S3740", "java:S4488"})
 
 
 @RestController

@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 
 import jakarta.validation.Valid;
+@SuppressWarnings({"java:S1068", "java:S4488"})
 
 @RestController
 @RequestMapping("/egov-wf")

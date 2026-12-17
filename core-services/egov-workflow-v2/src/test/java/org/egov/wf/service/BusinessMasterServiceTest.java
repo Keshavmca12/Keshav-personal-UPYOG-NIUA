@@ -37,6 +37,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
+@SuppressWarnings({"java:S1128", "java:S2699"})
 
 @ContextConfiguration(classes = {BusinessMasterService.class})
 @ExtendWith(SpringExtension.class)

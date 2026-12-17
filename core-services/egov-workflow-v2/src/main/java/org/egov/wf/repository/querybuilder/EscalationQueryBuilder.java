@@ -4,6 +4,7 @@ import org.egov.wf.web.models.EscalationSearchCriteria;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+@SuppressWarnings({"java:S1128"})
 
 @Component
 public class EscalationQueryBuilder {

@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.*;
+@SuppressWarnings({"java:S2638"})
 
 @Component
 public class BusinessServiceRowMapper implements ResultSetExtractor<List<BusinessService>> {

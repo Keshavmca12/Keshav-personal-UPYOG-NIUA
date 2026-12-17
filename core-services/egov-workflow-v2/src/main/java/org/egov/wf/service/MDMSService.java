@@ -35,6 +35,7 @@ import org.egov.wf.web.models.ProcessInstanceRequest;
 import java.util.*;
 
 import static org.egov.wf.util.WorkflowConstants.*;
+@SuppressWarnings({"java:S1117", "java:S1488", "java:S3740"})
 
 @Service
 public class MDMSService {
