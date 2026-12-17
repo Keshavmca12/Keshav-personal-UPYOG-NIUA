@@ -8,7 +8,9 @@ class FileLocationTest {
 
     @Test
     void testBuilder() {
-        FileLocation.builder();
+        FileLocation built = FileLocation.builder().fileStoreId("id").tenantId("t").build();
+        assertEquals("id", built.getFileStoreId());
+        assertEquals("t", built.getTenantId());
     }
 
     @Test

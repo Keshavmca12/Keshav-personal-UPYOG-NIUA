@@ -5,6 +5,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import org.egov.filestore.domain.model.FileInfo;
 import org.egov.filestore.domain.model.Resource;
@@ -84,8 +85,8 @@ class StorageControllerTest {
                 .andExpect(MockMvcResultMatchers.content().contentType("application/json"))
                 .andExpect(MockMvcResultMatchers.content()
                         .string(
-                                "{\"contentType\":\"text/plain\",\"fileName\":\"foo.txt\",\"resource\":null,\"tenantId\":\"42\",\"fileSize\":\"File"
-                                        + " Size\"}"));
+                                "{\"contentType\":\"text/plain\",\"fileName\":\"foo.txt\",\"tenantId\":\"42\",\"fileSize\":\"File"
+                                        + " Size\",\"resource\":null}"));
     }
 
     @Test
@@ -100,17 +101,30 @@ class StorageControllerTest {
                 .build()
                 .perform(requestBuilder)
                 .andExpect(MockMvcResultMatchers.status().isOk())
-                .andExpect(MockMvcResultMatchers.content().contentType("application/json;charset=UTF-8"))
+                .andExpect(MockMvcResultMatchers.content().contentType("application/json"))
                 .andExpect(MockMvcResultMatchers.content().string("{\"files\":[]}"));
     }
 
     @Test
-    void testGetUrls() throws Exception {
+    void testGetUrlsMissingIdsReturnsBadRequest() throws Exception {
         MockHttpServletRequestBuilder requestBuilder = MockMvcRequestBuilders.get("/v1/files/url").param("tenantId", "foo");
         ResultActions actualPerformResult = MockMvcBuilders.standaloneSetup(storageController)
                 .build()
                 .perform(requestBuilder);
         actualPerformResult.andExpect(MockMvcResultMatchers.status().is(400));
+    }
+
+    @Test
+    void testGetUrlsWithIds() throws Exception {
+        when(storageService.getUrls((String) any(), (List<String>) any())).thenReturn(Map.of("id1", "http://example.com"));
+        MockHttpServletRequestBuilder requestBuilder = MockMvcRequestBuilders.get("/v1/files/url")
+                .param("tenantId", "foo")
+                .param("fileStoreIds", "id1");
+        MockMvcBuilders.standaloneSetup(storageController)
+                .build()
+                .perform(requestBuilder)
+                .andExpect(MockMvcResultMatchers.status().isOk())
+                .andExpect(MockMvcResultMatchers.jsonPath("$.id1").value("http://example.com"));
     }
 
     @Test

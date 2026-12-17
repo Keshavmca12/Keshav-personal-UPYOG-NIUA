@@ -8,6 +8,8 @@ import org.egov.filestore.domain.model.Resource;
 import org.egov.filestore.persistence.entity.Artifact;
 import org.egov.filestore.persistence.repository.ArtifactRepository;
 import org.egov.filestore.persistence.repository.FileStoreJpaRepository;
+import org.egov.filestore.repository.CloudFilesManager;
+import org.egov.filestore.repository.impl.CloudFileMgrUtils;
 import org.egov.filestore.repository.impl.minio.MinioConfig;
 import org.egov.filestore.validator.StorageValidator;
 import org.junit.jupiter.api.Test;
@@ -32,9 +34,8 @@ class StorageServiceTest {
         IdGeneratorService idGeneratorService = new IdGeneratorService();
         FileStoreConfig fileStoreConfig = new FileStoreConfig();
         StorageValidator storageValidator = new StorageValidator(new FileStoreConfig());
-        FileStoreConfig configs = new FileStoreConfig();
         StorageService storageService = new StorageService(artifactRepository, idGeneratorService, fileStoreConfig,
-                storageValidator, configs, new MinioConfig());
+                storageValidator, new MinioConfig(), mock(CloudFileMgrUtils.class), mock(CloudFilesManager.class));
         ArrayList<MultipartFile> filesToStore = new ArrayList<>();
         List<String> actualSaveResult = storageService.save(filesToStore, "Module", "Tag", "42", new RequestInfo());
         assertSame(stringList, actualSaveResult);
@@ -59,13 +60,13 @@ class StorageServiceTest {
         artifact.setTenantId("42");
         FileStoreJpaRepository fileStoreJpaRepository = mock(FileStoreJpaRepository.class);
         when(fileStoreJpaRepository.findByFileStoreIdAndTenantId((String) any(), (String) any())).thenReturn(artifact);
-        ArtifactRepository artifactRepository = new ArtifactRepository(fileStoreJpaRepository);
+        ArtifactRepository artifactRepository = new ArtifactRepository(fileStoreJpaRepository,
+                mock(CloudFilesManager.class));
         IdGeneratorService idGeneratorService = new IdGeneratorService();
         FileStoreConfig fileStoreConfig = new FileStoreConfig();
         StorageValidator storageValidator = new StorageValidator(new FileStoreConfig());
-        FileStoreConfig configs = new FileStoreConfig();
-        assertNull((new StorageService(artifactRepository, idGeneratorService, fileStoreConfig, storageValidator, configs,
-                new MinioConfig())).retrieve("foo", "foo"));
+        assertNull((new StorageService(artifactRepository, idGeneratorService, fileStoreConfig, storageValidator,
+                new MinioConfig(), mock(CloudFileMgrUtils.class), mock(CloudFilesManager.class))).retrieve("foo", "foo"));
         verify(fileStoreJpaRepository).findByFileStoreIdAndTenantId((String) any(), (String) any());
     }
 
@@ -99,13 +100,13 @@ class StorageServiceTest {
         artifact.setTenantId("42");
         FileStoreJpaRepository fileStoreJpaRepository = mock(FileStoreJpaRepository.class);
         when(fileStoreJpaRepository.findByFileStoreIdAndTenantId((String) any(), (String) any())).thenReturn(artifact);
-        ArtifactRepository artifactRepository = new ArtifactRepository(fileStoreJpaRepository);
+        ArtifactRepository artifactRepository = new ArtifactRepository(fileStoreJpaRepository,
+                mock(CloudFilesManager.class));
         IdGeneratorService idGeneratorService = new IdGeneratorService();
         FileStoreConfig fileStoreConfig = new FileStoreConfig();
         StorageValidator storageValidator = new StorageValidator(new FileStoreConfig());
-        FileStoreConfig configs = new FileStoreConfig();
-        assertNull((new StorageService(artifactRepository, idGeneratorService, fileStoreConfig, storageValidator, configs,
-                new MinioConfig())).retrieve("foo", "foo"));
+        assertNull((new StorageService(artifactRepository, idGeneratorService, fileStoreConfig, storageValidator,
+                new MinioConfig(), mock(CloudFileMgrUtils.class), mock(CloudFilesManager.class))).retrieve("foo", "foo"));
         verify(fileStoreJpaRepository).findByFileStoreIdAndTenantId((String) any(), (String) any());
         verify(artifact).getFileLocation();
         verify(artifact).setContentType((String) any());
@@ -159,9 +160,8 @@ class StorageServiceTest {
         IdGeneratorService idGeneratorService = new IdGeneratorService();
         FileStoreConfig fileStoreConfig = new FileStoreConfig();
         StorageValidator storageValidator = new StorageValidator(new FileStoreConfig());
-        FileStoreConfig configs = new FileStoreConfig();
         assertSame(resource, (new StorageService(artifactRepository, idGeneratorService, fileStoreConfig, storageValidator,
-                configs, new MinioConfig())).retrieve("foo", "foo"));
+                new MinioConfig(), mock(CloudFileMgrUtils.class), mock(CloudFilesManager.class))).retrieve("foo", "foo"));
         verify(artifact).setContentType((String) any());
         verify(artifact).setCreatedBy((String) any());
         verify(artifact).setCreatedTime((Long) any());
@@ -181,13 +181,14 @@ class StorageServiceTest {
     void testRetrieveByTag() {
         FileStoreJpaRepository fileStoreJpaRepository = mock(FileStoreJpaRepository.class);
         when(fileStoreJpaRepository.findByTagAndTenantId((String) any(), (String) any())).thenReturn(new ArrayList<>());
-        ArtifactRepository artifactRepository = new ArtifactRepository(fileStoreJpaRepository);
+        ArtifactRepository artifactRepository = new ArtifactRepository(fileStoreJpaRepository,
+                mock(CloudFilesManager.class));
         IdGeneratorService idGeneratorService = new IdGeneratorService();
         FileStoreConfig fileStoreConfig = new FileStoreConfig();
         StorageValidator storageValidator = new StorageValidator(new FileStoreConfig());
-        FileStoreConfig configs = new FileStoreConfig();
-        assertTrue((new StorageService(artifactRepository, idGeneratorService, fileStoreConfig, storageValidator, configs,
-                new MinioConfig())).retrieveByTag("foo", "foo").isEmpty());
+        assertTrue((new StorageService(artifactRepository, idGeneratorService, fileStoreConfig, storageValidator,
+                new MinioConfig(), mock(CloudFileMgrUtils.class), mock(CloudFilesManager.class)).retrieveByTag("foo", "foo")
+                .isEmpty()));
         verify(fileStoreJpaRepository).findByTagAndTenantId((String) any(), (String) any());
     }
 
@@ -211,13 +212,13 @@ class StorageServiceTest {
         artifactList.add(artifact);
         FileStoreJpaRepository fileStoreJpaRepository = mock(FileStoreJpaRepository.class);
         when(fileStoreJpaRepository.findByTagAndTenantId((String) any(), (String) any())).thenReturn(artifactList);
-        ArtifactRepository artifactRepository = new ArtifactRepository(fileStoreJpaRepository);
+        ArtifactRepository artifactRepository = new ArtifactRepository(fileStoreJpaRepository,
+                mock(CloudFilesManager.class));
         IdGeneratorService idGeneratorService = new IdGeneratorService();
         FileStoreConfig fileStoreConfig = new FileStoreConfig();
         StorageValidator storageValidator = new StorageValidator(new FileStoreConfig());
-        FileStoreConfig configs = new FileStoreConfig();
         List<FileInfo> actualRetrieveByTagResult = (new StorageService(artifactRepository, idGeneratorService,
-                fileStoreConfig, storageValidator, configs, new MinioConfig())).retrieveByTag("foo", "foo");
+                fileStoreConfig, storageValidator, new MinioConfig(), mock(CloudFileMgrUtils.class), mock(CloudFilesManager.class))).retrieveByTag("foo", "foo");
         assertEquals(1, actualRetrieveByTagResult.size());
         FileInfo getResult = actualRetrieveByTagResult.get(0);
         assertEquals("text/plain", getResult.getContentType());
@@ -268,13 +269,13 @@ class StorageServiceTest {
         artifactList.add(artifact);
         FileStoreJpaRepository fileStoreJpaRepository = mock(FileStoreJpaRepository.class);
         when(fileStoreJpaRepository.findByTagAndTenantId((String) any(), (String) any())).thenReturn(artifactList);
-        ArtifactRepository artifactRepository = new ArtifactRepository(fileStoreJpaRepository);
+        ArtifactRepository artifactRepository = new ArtifactRepository(fileStoreJpaRepository,
+                mock(CloudFilesManager.class));
         IdGeneratorService idGeneratorService = new IdGeneratorService();
         FileStoreConfig fileStoreConfig = new FileStoreConfig();
         StorageValidator storageValidator = new StorageValidator(new FileStoreConfig());
-        FileStoreConfig configs = new FileStoreConfig();
         List<FileInfo> actualRetrieveByTagResult = (new StorageService(artifactRepository, idGeneratorService,
-                fileStoreConfig, storageValidator, configs, new MinioConfig())).retrieveByTag("foo", "foo");
+                fileStoreConfig, storageValidator, new MinioConfig(), mock(CloudFileMgrUtils.class), mock(CloudFilesManager.class))).retrieveByTag("foo", "foo");
         assertEquals(2, actualRetrieveByTagResult.size());
         FileInfo getResult = actualRetrieveByTagResult.get(0);
         assertEquals("42", getResult.getTenantId());
@@ -308,9 +309,8 @@ class StorageServiceTest {
         IdGeneratorService idGeneratorService = new IdGeneratorService();
         FileStoreConfig fileStoreConfig = new FileStoreConfig();
         StorageValidator storageValidator = new StorageValidator(new FileStoreConfig());
-        FileStoreConfig configs = new FileStoreConfig();
         List<FileInfo> actualRetrieveByTagResult = (new StorageService(artifactRepository, idGeneratorService,
-                fileStoreConfig, storageValidator, configs, new MinioConfig())).retrieveByTag("foo", "foo");
+                fileStoreConfig, storageValidator, new MinioConfig(), mock(CloudFileMgrUtils.class), mock(CloudFilesManager.class))).retrieveByTag("foo", "foo");
         assertSame(fileInfoList, actualRetrieveByTagResult);
         assertTrue(actualRetrieveByTagResult.isEmpty());
         verify(artifactRepository).findByTag((String) any(), (String) any());

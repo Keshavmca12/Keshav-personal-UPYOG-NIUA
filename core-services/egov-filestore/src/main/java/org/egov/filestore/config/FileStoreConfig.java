@@ -24,13 +24,13 @@ public class FileStoreConfig {
 	private Set<String> allowedKeySet;
 	
 	@Value("${image.small}")
-	private String _small;
+	private String imageSmall;
 
 	@Value("${image.medium}")
-	private String _medium;
+	private String imageMedium;
 
 	@Value("${image.large}")
-	private String _large;
+	private String imageLarge;
 	
 	@Value("${image.small.width}")
 	private Integer smallWidth;

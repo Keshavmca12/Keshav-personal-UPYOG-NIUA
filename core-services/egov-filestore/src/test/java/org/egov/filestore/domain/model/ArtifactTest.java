@@ -14,7 +14,7 @@ class ArtifactTest {
 
     @Test
     void testBuilder() {
-        Artifact.builder();
+        assertSame(Artifact.class, Artifact.builder().build().getClass());
     }
 
     @Test

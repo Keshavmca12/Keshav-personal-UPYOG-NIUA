@@ -1,11 +1,12 @@
 package org.egov.filestore.domain.service;
 
 import java.awt.image.BufferedImage;
-
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.TextStyle;
 import java.util.ArrayList;
-import java.util.Calendar;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -25,7 +26,6 @@ import org.egov.filestore.repository.impl.CloudFileMgrUtils;
 import org.egov.filestore.repository.impl.minio.MinioConfig;
 import org.egov.filestore.validator.StorageValidator;
 import org.egov.tracer.model.CustomException;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -36,25 +36,16 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class StorageService {
 
-	@Autowired
-	private CloudFileMgrUtils util;
-	
-	private FileStoreConfig configs;
-
-	@Autowired
-	private CloudFilesManager cloudFilesManager;
-
 	private static final String UPLOAD_MESSAGE = "Received upload request for "
 			+ "jurisdiction: %s, module: %s, tag: %s with file count: %s";
 
-	private ArtifactRepository artifactRepository;
-	private IdGeneratorService idGeneratorService;
-
-	private FileStoreConfig fileStoreConfig;
-
-	private StorageValidator storageValidator;
-	
-	private MinioConfig minioConfig;
+	private final CloudFileMgrUtils util;
+	private final CloudFilesManager cloudFilesManager;
+	private final ArtifactRepository artifactRepository;
+	private final IdGeneratorService idGeneratorService;
+	private final FileStoreConfig fileStoreConfig;
+	private final StorageValidator storageValidator;
+	private final MinioConfig minioConfig;
 
 	@Value("${filename.length}")
 	private Integer filenameLength;
@@ -65,24 +56,22 @@ public class StorageService {
 	@Value("${filename.usenumbers}")
 	private Boolean useNumbers;
 
-
-	
-	
-
-	@Autowired
 	public StorageService(ArtifactRepository artifactRepository, IdGeneratorService idGeneratorService,
-			FileStoreConfig fileStoreConfig, StorageValidator storageValidator, FileStoreConfig configs, MinioConfig minioConfig) {
+			FileStoreConfig fileStoreConfig, StorageValidator storageValidator, MinioConfig minioConfig,
+			CloudFileMgrUtils util, CloudFilesManager cloudFilesManager) {
 		this.artifactRepository = artifactRepository;
 		this.idGeneratorService = idGeneratorService;
 		this.fileStoreConfig = fileStoreConfig;
 		this.storageValidator = storageValidator;
 		this.minioConfig = minioConfig;
-		this.configs = configs;
+		this.util = util;
+		this.cloudFilesManager = cloudFilesManager;
 	}
 
-	public List<String> save(List<MultipartFile> filesToStore, String module, String tag, String tenantId, RequestInfo requestInfo) {
+	public List<String> save(List<MultipartFile> filesToStore, String module, String tag, String tenantId,
+			RequestInfo requestInfo) {
 
-		log.info(UPLOAD_MESSAGE, module, tag, filesToStore.size());
+		log.info(UPLOAD_MESSAGE, tenantId, module, tag, filesToStore.size());
 		List<Artifact> artifacts = mapFilesToArtifact(filesToStore, module, tag, tenantId);
 		return this.artifactRepository.save(artifacts, requestInfo);
 	}
@@ -90,55 +79,56 @@ public class StorageService {
 	private List<Artifact> mapFilesToArtifact(List<MultipartFile> files, String module, String tag, String tenantId) {
 
 		final String folderName = getFolderName(module, tenantId);
-		String inputStreamAsString = null;
 		List<Artifact> artifacts = new ArrayList<>();
-		Artifact artifact = null;
 		for (MultipartFile file : files) {
 			String randomString = RandomStringUtils.random(filenameLength, useLetters, useNumbers);
-			String orignalFileName = file.getOriginalFilename();
-			String imagetype = FilenameUtils.getExtension(orignalFileName);
-			String fileName = folderName + System.currentTimeMillis() + randomString + "." +imagetype;
+			String originalFileName = file.getOriginalFilename();
+			String imageType = FilenameUtils.getExtension(originalFileName);
+			String fileName = folderName + System.currentTimeMillis() + randomString + "." + imageType;
 			String id = this.idGeneratorService.getId();
 			FileLocation fileLocation = new FileLocation(id, module, tag, tenantId, fileName, null);
+			Artifact artifact;
 			try {
-				inputStreamAsString = IOUtils.toString(file.getInputStream(), fileStoreConfig.getImageCharsetType());
+				String inputStreamAsString = IOUtils.toString(file.getInputStream(),
+						fileStoreConfig.getImageCharsetType());
 				artifact = Artifact.builder().fileContentInString(inputStreamAsString).multipartFile(file)
 						.fileLocation(fileLocation).build();
 				artifacts.add(artifact);
-
 			} catch (IOException e) {
-				// TODO Auto-generated catch block
-				log.error("IO Exception while mapping files to artifact: " + e.getMessage());
+				log.error("IO Exception while mapping files to artifact: {}", e.getMessage());
+				throw new CustomException("EG_FILESTORE_IO_ERROR", "Failed to read uploaded file content");
 			}
 			storageValidator.validate(artifact);
-			
-			if (fileStoreConfig.getImageFormats().contains(FilenameUtils.getExtension(artifact.getMultipartFile().getOriginalFilename())))
+
+			if (fileStoreConfig.getImageFormats()
+					.contains(FilenameUtils.getExtension(artifact.getMultipartFile().getOriginalFilename()))) {
 				setThumbnailImages(artifact);
+			}
 		}
 
 		return artifacts;
 	}
 
 	private void setThumbnailImages(Artifact artifact) {
-		
+
 		String completeName = artifact.getFileLocation().getFileName();
 		int index = completeName.indexOf('/');
-		String fileNameWithPath = completeName.substring(index + 1, completeName.length());
+		String fileNameWithPath = completeName.substring(index + 1);
 
 		try {
 
-			String imagetype = FilenameUtils.getExtension(artifact.getMultipartFile().getOriginalFilename());
+			String imageType = FilenameUtils.getExtension(artifact.getMultipartFile().getOriginalFilename());
 			String inputStreamAsString = artifact.getFileContentInString();
-			if (fileStoreConfig.getImageFormats().contains(imagetype)) {
+			if (fileStoreConfig.getImageFormats().contains(imageType)) {
 
-				InputStream ipStreamForImg = IOUtils.toInputStream(inputStreamAsString, configs.getImageCharsetType());
+				InputStream ipStreamForImg = IOUtils.toInputStream(inputStreamAsString,
+						fileStoreConfig.getImageCharsetType());
 				Map<String, BufferedImage> mapOfImagesAndPaths = util.createVersionsOfImage(ipStreamForImg,
 						fileNameWithPath);
 				artifact.setThumbnailImages(mapOfImagesAndPaths);
 			}
 
 		} catch (Exception e) {
-			// TODO Auto-generated catch block
 			log.error("EG_FILESTORE_INPUT_ERROR", e);
 			throw new CustomException("EG_FILESTORE_INPUT_ERROR", "Failed to read input stream from multipart file");
 		}
@@ -146,9 +136,7 @@ public class StorageService {
 	}
 
 	private String getFolderName(String module, String tenantId) {
-
-		Calendar calendar = Calendar.getInstance();
-		return minioConfig.getBucketName() + "/" + getFolderName(module, tenantId, calendar);
+		return minioConfig.getBucketName() + "/" + getFolderName(module, tenantId, ZonedDateTime.now(ZoneId.of("UTC")));
 	}
 
 	public Resource retrieve(String fileStoreId, String tenantId) throws IOException {
@@ -160,19 +148,16 @@ public class StorageService {
 	}
 
 	public Map<String, String> getUrls(String tenantId, List<String> fileStoreIds) {
-		Map<String, String> urlMap = getUrlMap(
-				artifactRepository.getByTenantIdAndFileStoreIdList(tenantId, fileStoreIds));
-		return urlMap;
+		return getUrlMap(artifactRepository.getByTenantIdAndFileStoreIdList(tenantId, fileStoreIds));
 	}
 
 	private Map<String, String> getUrlMap(List<org.egov.filestore.persistence.entity.Artifact> artifactList) {
 		return cloudFilesManager.getFiles(artifactList);
 	}
 
-	private String getFolderName(String module, String tenantId, Calendar calendar) {
-		return tenantId + "/" + module + "/" + calendar.getDisplayName(Calendar.MONTH, Calendar.LONG, Locale.ENGLISH)
-				+ "/" + calendar.get(Calendar.DATE) + "/";
+	private String getFolderName(String module, String tenantId, ZonedDateTime dateTime) {
+		return tenantId + "/" + module + "/" + dateTime.getMonth().getDisplayName(TextStyle.FULL, Locale.ENGLISH) + "/"
+				+ dateTime.getDayOfMonth() + "/";
 	}
 
-	
 }
