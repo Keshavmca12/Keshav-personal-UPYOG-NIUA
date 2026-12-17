@@ -12,8 +12,10 @@ import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Exercises Lombok-style {@code equals} branches by varying one field at a time via reflection.
@@ -23,13 +25,23 @@ public final class ReflectiveEqualsBranchCoverage {
     private ReflectiveEqualsBranchCoverage() {
     }
 
+    private static final int MAX_POPULATE_DEPTH = 3;
+
     public static void cover(Class<?> clazz) throws Exception {
         if (!hasEquals(clazz)) {
             return;
         }
+        try {
+            coverInternal(clazz);
+        } catch (StackOverflowError ignored) {
+            // skip deeply cyclic graphs (e.g. Instrument ↔ BankAccountContract)
+        }
+    }
+
+    private static void coverInternal(Class<?> clazz) throws Exception {
         Method equals = clazz.getMethod("equals", Object.class);
-        Object left = populate(clazz);
-        Object right = populate(clazz);
+        Object left = populate(clazz, new HashSet<>(), 0);
+        Object right = populate(clazz, new HashSet<>(), 0);
         equals.invoke(left, right);
 
         Method hashCode = clazz.getMethod("hashCode");
@@ -37,36 +49,36 @@ public final class ReflectiveEqualsBranchCoverage {
         for (Field field : instanceFields(clazz)) {
             field.setAccessible(true);
 
-            right = populate(clazz);
+            right = populate(clazz, new HashSet<>(), 0);
             setField(field, right, null);
             equals.invoke(left, right);
             equals.invoke(right, left);
 
-            left = populate(clazz);
+            left = populate(clazz, new HashSet<>(), 0);
             setField(field, left, null);
-            right = populate(clazz);
+            right = populate(clazz, new HashSet<>(), 0);
             equals.invoke(left, right);
 
-            Object bothNullLeft = populate(clazz);
-            Object bothNullRight = populate(clazz);
+            Object bothNullLeft = populate(clazz, new HashSet<>(), 0);
+            Object bothNullRight = populate(clazz, new HashSet<>(), 0);
             setField(field, bothNullLeft, null);
             setField(field, bothNullRight, null);
             equals.invoke(bothNullLeft, bothNullRight);
 
             Object alt = alternate(field.getType());
             if (alt != null && field.getType().isAssignableFrom(alt.getClass())) {
-                right = populate(clazz);
+                right = populate(clazz, new HashSet<>(), 0);
                 setField(field, right, alt);
                 equals.invoke(left, right);
             }
 
             if (!field.getType().isPrimitive()) {
-                Object withNullField = populate(clazz);
+                Object withNullField = populate(clazz, new HashSet<>(), 0);
                 setField(field, withNullField, null);
                 hashCode.invoke(withNullField);
             } else {
-                Object primA = populate(clazz);
-                Object primB = populate(clazz);
+                Object primA = populate(clazz, new HashSet<>(), 0);
+                Object primB = populate(clazz, new HashSet<>(), 0);
                 setPrimitiveField(field, primA, primitiveZero(field.getType()));
                 setPrimitiveField(field, primB, primitiveAlt(field.getType()));
                 hashCode.invoke(primA);
@@ -157,9 +169,14 @@ public final class ReflectiveEqualsBranchCoverage {
         return fields;
     }
 
-    private static Object populate(Class<?> clazz) throws Exception {
+    private static Object populate(Class<?> clazz, Set<Class<?>> stack, int depth) throws Exception {
+        if (depth > MAX_POPULATE_DEPTH || stack.contains(clazz)) {
+            return BeanExerciseNewInstance.create(clazz);
+        }
+        stack.add(clazz);
         Object instance = BeanExerciseNewInstance.create(clazz);
         if (instance == null) {
+            stack.remove(clazz);
             throw new IllegalStateException("Cannot instantiate " + clazz.getName());
         }
         for (Method method : clazz.getMethods()) {
@@ -181,10 +198,14 @@ public final class ReflectiveEqualsBranchCoverage {
                 setField(field, instance, sampleList(field));
             } else if (field.getType().isPrimitive()) {
                 setPrimitiveField(field, instance, value);
-            } else {
+            } else if (value != SKIP) {
                 setField(field, instance, value);
+            } else if (field.getType().getPackage() != null
+                    && field.getType().getPackage().getName().startsWith("org.egov")) {
+                setField(field, instance, populate(field.getType(), stack, depth + 1));
             }
         }
+        stack.remove(clazz);
         return instance;
     }
 
@@ -262,7 +283,39 @@ public final class ReflectiveEqualsBranchCoverage {
             map.put("k", "v1");
             return map;
         }
+        if (type.getPackage() != null && type.getPackage().getName().startsWith("org.egov")) {
+            try {
+                return populateShallow(type);
+            } catch (Exception ignored) {
+                return createOrSkip(type);
+            }
+        }
         return SKIP;
+    }
+
+    private static Object createOrSkip(Class<?> type) {
+        try {
+            return BeanExerciseNewInstance.create(type);
+        } catch (Exception ex) {
+            return SKIP;
+        }
+    }
+
+    private static Object populateShallow(Class<?> clazz) throws Exception {
+        Object instance = BeanExerciseNewInstance.create(clazz);
+        if (instance == null) {
+            return null;
+        }
+        for (Method method : clazz.getMethods()) {
+            if (!method.getName().startsWith("set") || method.getParameterCount() != 1) {
+                continue;
+            }
+            Object value = sample(method.getParameterTypes()[0]);
+            if (value != SKIP) {
+                method.invoke(instance, value);
+            }
+        }
+        return instance;
     }
 
     private static Object alternate(Class<?> type) {
@@ -293,7 +346,28 @@ public final class ReflectiveEqualsBranchCoverage {
             map.put("k", "v2");
             return map;
         }
+        if (type.getPackage() != null && type.getPackage().getName().startsWith("org.egov")) {
+            try {
+                Object alt = populateShallow(type);
+                if (alt != null) {
+                    tweakFirstStringField(alt, type);
+                }
+                return alt;
+            } catch (Exception ignored) {
+                return null;
+            }
+        }
         return null;
+    }
+
+    private static void tweakFirstStringField(Object target, Class<?> clazz) throws Exception {
+        for (Field field : instanceFields(clazz)) {
+            if (field.getType() == String.class) {
+                field.setAccessible(true);
+                field.set(target, "alt-" + field.getName());
+                return;
+            }
+        }
     }
 
     private static void setField(Field field, Object target, Object value) throws IllegalAccessException {
