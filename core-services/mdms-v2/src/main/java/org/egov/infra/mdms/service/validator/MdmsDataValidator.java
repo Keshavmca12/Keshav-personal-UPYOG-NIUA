@@ -8,7 +8,6 @@ import lombok.extern.slf4j.Slf4j;
 import net.minidev.json.JSONArray;
 import org.egov.infra.mdms.model.*;
 import org.egov.infra.mdms.repository.MdmsDataRepository;
-import org.egov.infra.mdms.service.SchemaDefinitionService;
 import org.egov.infra.mdms.utils.CompositeUniqueIdentifierGenerationUtil;
 import org.egov.infra.mdms.utils.ErrorUtil;
 import org.egov.infra.mdms.utils.FallbackUtil;
@@ -31,13 +30,10 @@ import static org.egov.infra.mdms.utils.MDMSConstants.*;
 @Slf4j
 public class MdmsDataValidator {
 
-    private final SchemaDefinitionService schemaDefinitionService;
-
     private final MdmsDataRepository mdmsDataRepository;
 
     @Autowired
-    public MdmsDataValidator(SchemaDefinitionService schemaDefinitionService, MdmsDataRepository mdmsDataRepository) {
-        this.schemaDefinitionService = schemaDefinitionService;
+    public MdmsDataValidator(MdmsDataRepository mdmsDataRepository) {
         this.mdmsDataRepository = mdmsDataRepository;
     }
 

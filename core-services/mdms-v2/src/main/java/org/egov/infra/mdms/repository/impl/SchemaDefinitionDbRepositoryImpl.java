@@ -5,6 +5,7 @@ import org.egov.infra.mdms.config.ApplicationConfig;
 import org.egov.infra.mdms.model.SchemaDefCriteria;
 import org.egov.infra.mdms.model.SchemaDefinition;
 import org.egov.infra.mdms.model.SchemaDefinitionRequest;
+import org.egov.infra.mdms.model.SchemaDeleteRequest;
 import org.egov.infra.mdms.producer.Producer;
 import org.egov.infra.mdms.repository.SchemaDefinitionRepository;
 import org.egov.infra.mdms.repository.querybuilder.SchemaDefinitionQueryBuilder;
@@ -17,6 +18,7 @@ import java.util.List;
 
 @Repository
 @Slf4j
+@SuppressWarnings("deprecation")
 public class SchemaDefinitionDbRepositoryImpl implements SchemaDefinitionRepository {
 
     private Producer producer;
@@ -38,7 +40,6 @@ public class SchemaDefinitionDbRepositoryImpl implements SchemaDefinitionReposit
         this.rowMapper = rowMapper;
         this.schemaDefinitionQueryBuilder = schemaDefinitionQueryBuilder;
     }
-
 
     /**
      * This method emits schema definition create request on kafka for async persistence
@@ -66,12 +67,32 @@ public class SchemaDefinitionDbRepositoryImpl implements SchemaDefinitionReposit
         return jdbcTemplate.query(query, preparedStatementList.toArray(), rowMapper);
     }
 
+
     /**
-     * Skeleton method for update as update API has not been implemented
-     * @param schemaDefinitionRequest
+     * Publishes schema delete request to Kafka.
+     * Persister is responsible for audit logging
+     * and deleting the schema.
      */
+    public void delete(SchemaDeleteRequest request) {
+        producer.push(applicationConfig.getDeleteSchemaTopicName(), request);
+    }
+
+    public Integer getTotalMastersCount(String tenantId) {
+
+    String query = "SELECT COUNT(DISTINCT split_part(code, '.', 1))\n"
+    		+ "FROM eg_mdms_schema_definition\n"
+    		+ "WHERE tenantid = ?";
+
+    return jdbcTemplate.queryForObject(
+            query,
+            new Object[]{tenantId},
+            Integer.class
+    );
+}
+    
     @Override
     public void update(SchemaDefinitionRequest schemaDefinitionRequest) {
+        // Update API intentionally returns NOT_IMPLEMENTED at the controller layer.
     }
 
 }

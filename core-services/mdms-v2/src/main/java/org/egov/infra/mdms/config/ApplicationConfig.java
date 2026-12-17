@@ -7,6 +7,11 @@ import org.egov.common.utils.MultiStateInstanceUtil;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.boot.web.client.RestTemplateBuilder;
+import org.springframework.context.annotation.Bean;
+import org.springframework.web.client.RestTemplate;
+
+import java.time.Duration;
 
 @Configuration
 @ToString
@@ -30,4 +35,65 @@ public class ApplicationConfig {
     @Value("${mdms.default.limit}")
     private Integer defaultLimit;
 
+    @Value("${config.search.default.offset}")
+    private Integer configSearchDefaultOffset;
+
+    @Value("${config.search.default.limit}")
+    private Integer configSearchDefaultLimit;
+
+    @Value("${egov.mdms.data.delete.topic}")
+    private String deleteMdmsDataTopicName;
+
+    @Value("${egov.mdms.schema.delete.topic}")
+    private String deleteSchemaTopicName;
+
+    /** Shared Kafka topic for saving configurations. */
+    @Value("${egov.mdms.config.save.topic}")
+    private String saveConfigTopicName;
+
+    /** Shared Kafka topic for saving configuration drafts. */
+    @Value("${egov.mdms.config.staging.save.topic}")
+    private String saveConfigStagingTopicName;
+
+    /** Shared Kafka topic for updating configuration drafts. */
+    @Value("${egov.mdms.config.draft.update.topic}")
+    private String updateConfigDraftTopicName;
+
+    /** Host of the workflow service. */
+    @Value("${workflow.host}")
+    private String workflowHost;
+
+    /** Workflow transition endpoint. */
+    @Value("${workflow.transition.endpoint}")
+    private String workflowTransitionEndpoint;
+
+    /** Workflow business service used for new configurations. */
+    @Value("${config.workflow.business.service}")
+    private String configBusinessService;
+
+    /** Legacy workflow business service used by in-flight theme requests. */
+    @Value("${theme.config.legacy.business.service}")
+    private String legacyThemeBusinessService;
+
+    /** Workflow module assigned by MDMS rather than supplied by clients. */
+    @Value("${config.workflow.module}")
+    private String configWorkflowModule;
+
+    /** Relative HTTP path for configuration REST endpoints (gateway context path is separate). */
+    @Value("${mdms.config.api.path:/v1/config}")
+    private String configApiPath;
+
+    /**
+     * Creates the shared workflow client with bounded connection and response times.
+     *
+     * @param builder Spring's configured REST client builder
+     * @return configured REST client
+     */
+    @Bean
+    public RestTemplate restTemplate(RestTemplateBuilder builder) {
+        return builder
+                .setConnectTimeout(Duration.ofSeconds(5))
+                .setReadTimeout(Duration.ofSeconds(30))
+                .build();
+    }
 }

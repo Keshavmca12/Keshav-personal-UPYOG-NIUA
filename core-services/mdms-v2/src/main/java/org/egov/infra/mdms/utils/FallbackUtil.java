@@ -35,9 +35,7 @@ public class FallbackUtil {
             if(tenantMasterMap.containsKey(subTenant)) {
                 for (Map.Entry<String, JSONArray> entry : tenantMasterMap.get(subTenant).entrySet()) {
                     String schemaCode = entry.getKey();
-                    if(!masterDataPostFallBack.containsKey(schemaCode)) {
-                        masterDataPostFallBack.put(schemaCode, entry.getValue());
-                    }
+                    masterDataPostFallBack.computeIfAbsent(schemaCode, key -> entry.getValue());
                 }
             }
         }
@@ -57,12 +55,13 @@ public class FallbackUtil {
             schemaGroupedTenantMasterMap.put(schemaCode, tenantMasterMap);
         });
 
-        for (String schemaCode : schemaGroupedTenantMasterMap.keySet()) {
-            Map<String, List<Mdms>> tenantMasterMap = schemaGroupedTenantMasterMap.get(schemaCode);
+        for (Map.Entry<String, Map<String, List<Mdms>>> schemaEntry : schemaGroupedTenantMasterMap.entrySet()) {
+            Map<String, List<Mdms>> tenantMasterMap = schemaEntry.getValue();
 
             for (String subTenant : subTenantListForFallback) {
-                if (tenantMasterMap.containsKey(subTenant))
+                if (tenantMasterMap.containsKey(subTenant)) {
                     masterDataListAfterFallback.addAll(tenantMasterMap.get(subTenant));
+                }
             }
         }
 

@@ -85,3 +85,65 @@ This method fetches a list of masters for a specified module and tenantId.
 ### Kafka Producers
 
 - NA
+
+- ## MDMS Enhancements
+
+### Schema Search Enhancements
+
+Schema search API has been enhanced with additional capabilities:
+
+- Added `isGetAllCodes` flag to support fetching all codes from schema masters.
+- Added `totalMasters` parameter to provide total master count information in schema search response.
+
+### Schema Delete API
+
+Added API support for deleting schema definitions from MDMS.
+
+Delete flow:
+1. Validates tenant and schema details.
+2. Deletes schema definition data.
+3. Publishes persistence events through Kafka.
+
+### MDMS Data and Schema Delete Support
+
+Added generic delete support for MDMS entities.
+
+Supported operations:
+- Schema definition deletion
+- MDMS data deletion
+
+### Generic Configuration Management
+
+The generic configuration API manages themes, forms and other MDMS configuration types.
+New clients should use `/mdms-v2/v1/config`; `/mdms-v2/v1/theme-config` remains available
+temporarily for existing theme clients and preserves its legacy response shape.
+
+Supported endpoints are `POST /_create`, `POST /_update`, `POST /_search` and
+`POST /_action`. Publish and update operations use the `CONFIG` workflow business
+service. Workflow actions are accepted only for records in `PENDING` state. Direct
+`ACTIVATE`, `DEPLOY`, `SET_DEFAULT` and `DEACTIVATE` actions require `CONFIG_ADMIN`;
+`DEACTIVATE` is supported for deployed `FORM` configurations.
+Approval and rejection status changes are persisted synchronously after the
+workflow transition, so a subsequent deploy does not wait for the persister.
+
+Search supports tenant, type, environment, theme type, workflow business service,
+module, status and active-state filters, with `offset` and `limit` paging. Results
+default to 100 and the maximum page size is 500. Callers without `CONFIG_ADMIN` only
+see `DEPLOYED` configurations.
+
+#### Deployment dependencies
+
+Before deploying MDMS v2:
+
+1. Apply `V20261130100000__create_generic_config_tables.sql`.
+2. Ensure the `CONFIG` workflow business service and its transitions exist.
+3. Configure the MDMS `/v1/config` actions and `CONFIG_ADMIN` role-actions.
+4. Deploy the matching `mdms-persister.yml` topic mappings for configuration
+   creation and draft updates with the service.
+5. Keep the legacy theme topic mappings while old service instances are draining.
+
+### Audit Support
+
+Generic configuration audit records retain the source configuration id. Synchronous
+approval, rejection, activation, deactivation, deployment and default changes also
+write audit snapshots.

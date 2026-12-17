@@ -55,9 +55,7 @@ public class QueryUtil {
      * @param ids
      */
     public static void addToPreparedStatement(List<Object> preparedStmtList, Set<String> ids) {
-        ids.forEach(id -> {
-            preparedStmtList.add(id);
-        });
+        ids.forEach(preparedStmtList::add);
     }
 
     /**
@@ -89,9 +87,7 @@ public class QueryUtil {
             }
         });
 
-        String partialJsonQueryString = gson.toJson(queryMap);
-
-        return partialJsonQueryString;
+        return gson.toJson(queryMap);
     }
 
     /**

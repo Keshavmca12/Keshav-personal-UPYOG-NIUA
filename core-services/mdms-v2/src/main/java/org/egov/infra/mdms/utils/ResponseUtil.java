@@ -14,16 +14,14 @@ public class ResponseUtil {
 
     private ResponseUtil(){}
 
-    public static SchemaDefinitionResponse getSchemaDefinitionResponse(RequestInfo requestInfo , List<SchemaDefinition> schemaDefinitions){
+    public static SchemaDefinitionResponse getSchemaDefinitionResponse(RequestInfo requestInfo , List<SchemaDefinition> schemaDefinitions,Integer totalMasters){
         ResponseInfo responseInfo = ResponseInfoUtil.createResponseInfoFromRequestInfo(requestInfo, Boolean.TRUE);
-        SchemaDefinitionResponse schemaDefinitionResponse = SchemaDefinitionResponse.builder().schemaDefinitions(schemaDefinitions).responseInfo(responseInfo).build();
-        return schemaDefinitionResponse;
+        return SchemaDefinitionResponse.builder().schemaDefinitions(schemaDefinitions).totalMasters(totalMasters).responseInfo(responseInfo).build();
     }
 
     public static MdmsResponseV2 getMasterDataV2Response(RequestInfo requestInfo, List<Mdms> masterDataList){
         ResponseInfo responseInfo = ResponseInfoUtil.createResponseInfoFromRequestInfo(requestInfo, Boolean.TRUE);
-        MdmsResponseV2 response = MdmsResponseV2.builder().mdms(masterDataList).responseInfo(responseInfo).build();
-        return response;
+        return MdmsResponseV2.builder().mdms(masterDataList).responseInfo(responseInfo).build();
     }
 
 }

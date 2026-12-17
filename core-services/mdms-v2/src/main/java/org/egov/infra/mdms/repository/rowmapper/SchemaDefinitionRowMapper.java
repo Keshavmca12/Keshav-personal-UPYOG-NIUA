@@ -6,7 +6,7 @@ import org.egov.common.contract.models.AuditDetails;
 import org.egov.infra.mdms.model.SchemaDefinition;
 import org.egov.tracer.model.CustomException;
 import org.postgresql.util.PGobject;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.ResultSetExtractor;
 import org.springframework.stereotype.Component;
@@ -19,10 +19,10 @@ import java.util.List;
 import java.util.Objects;
 
 @Component
+@RequiredArgsConstructor
 public class SchemaDefinitionRowMapper implements ResultSetExtractor<List<SchemaDefinition>> {
 
-    @Autowired
-    private ObjectMapper objectMapper;
+    private final ObjectMapper objectMapper;
 
     /**
      * This method accepts resultSet from query execution, extracts the respective fields

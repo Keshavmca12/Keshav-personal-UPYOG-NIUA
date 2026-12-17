@@ -2,12 +2,12 @@ package org.egov.infra.mdms.repository.rowmapper;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.egov.common.contract.models.AuditDetails;
 import org.egov.infra.mdms.model.Mdms;
 import org.egov.tracer.model.CustomException;
 import org.postgresql.util.PGobject;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.ResultSetExtractor;
 import org.springframework.stereotype.Component;
@@ -24,10 +24,10 @@ import static org.egov.infra.mdms.errors.ErrorCodes.INVALID_JSON_MSG;
 
 @Component
 @Slf4j
+@RequiredArgsConstructor
 public class MdmsDataRowMapperV2 implements ResultSetExtractor<List<Mdms>> {
 
-    @Autowired
-    private ObjectMapper objectMapper;
+    private final ObjectMapper objectMapper;
 
     /**
      * This method accepts resultSet from the executed search query and extracts data out

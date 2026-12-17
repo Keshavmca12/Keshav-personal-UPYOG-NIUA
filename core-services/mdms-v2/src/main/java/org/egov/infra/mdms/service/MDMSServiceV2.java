@@ -11,6 +11,7 @@ import org.egov.infra.mdms.utils.SchemaUtil;
 import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.egov.tracer.model.CustomException;
 import org.springframework.util.CollectionUtils;
 
 import java.util.ArrayList;
@@ -57,6 +58,8 @@ public class MDMSServiceV2 {
         // Enrich incoming master data
         mdmsDataEnricher.enrichCreateRequest(mdmsRequest, schemaObject);
 
+        mdmsRequest.getMdms().setOperation(Operation.CREATE.name());
+
         // Emit MDMS create event to be listened by persister
         mdmsDataRepository.create(mdmsRequest);
 
@@ -91,6 +94,37 @@ public class MDMSServiceV2 {
         return masterDataList;
     }
 
+    
+    public List<Mdms> delete(MdmsRequest mdmsRequest, String schemaCode) {
+
+    String tenantId = multiStateInstanceUtil.getStateLevelTenant(
+            mdmsRequest.getMdms().getTenantId());
+
+    Mdms existing = mdmsDataRepository.getById(
+            tenantId,
+            mdmsRequest.getMdms().getId());
+
+    if (existing == null) {
+        throw new CustomException("MDMS_DATA_NOT_FOUND", "Master data not found");
+    }
+    if (schemaCode != null && existing.getSchemaCode() != null
+            && !schemaCode.equalsIgnoreCase(existing.getSchemaCode())) {
+        throw new CustomException("MDMS_SCHEMA_MISMATCH", "Path schemaCode does not match stored record");
+    }
+
+    // Use state-level tenant for delete operation.
+    mdmsRequest.getMdms().setTenantId(tenantId);
+
+    // Mark operation for audit tracking before publishing delete event.
+mdmsRequest.getMdms().setOperation(Operation.DELETE.name());
+
+// Publish delete request to Kafka.
+// Persister will handle audit insertion and record deletion.
+mdmsDataRepository.delete(mdmsRequest);
+
+    return Arrays.asList(mdmsRequest.getMdms());
+}
+
     /**
      * This method processes the requests that come for master data update.
      * @param mdmsRequest
@@ -106,8 +140,28 @@ public class MDMSServiceV2 {
 
         // Enrich master data update request
         mdmsDataEnricher.enrichUpdateRequest(mdmsRequest);
+        Mdms existing = mdmsDataRepository.getById(
+        mdmsRequest.getMdms().getTenantId(),
+        mdmsRequest.getMdms().getId());
 
+if (existing == null) {
+    throw new CustomException("MDMS_DATA_NOT_FOUND", "Master data not found");
+}
+
+mdmsRequest.getMdms().setTenantId(existing.getTenantId());
+mdmsRequest.getMdms().setSchemaCode(existing.getSchemaCode());
+mdmsRequest.getMdms().setUniqueIdentifier(existing.getUniqueIdentifier());
+
+mdmsRequest.getMdms().getAuditDetails()
+        .setCreatedBy(existing.getAuditDetails().getCreatedBy());
+
+mdmsRequest.getMdms().getAuditDetails()
+        .setCreatedTime(existing.getAuditDetails().getCreatedTime());
+
+
+        mdmsRequest.getMdms().setOperation(Operation.UPDATE.name());
         // Emit MDMS update event to be listened by persister
+        
         mdmsDataRepository.update(mdmsRequest);
 
         return Arrays.asList(mdmsRequest.getMdms());
