@@ -1,6 +1,9 @@
 package com.example.gateway.constants;
 
-public class GatewayConstants {
+public final class GatewayConstants {
+
+	private GatewayConstants() {
+	}
 
     public static final String EMPTY_STRING = "";
     public static final String JSON_TYPE = "json";
@@ -35,6 +38,5 @@ public class GatewayConstants {
     public static final String REQUEST_TENANT_ID_KEY = "tenantId";
     public static final String TENANT_ID_KEY = "TENANT_ID";
     public static final String OPEN_ENDPOINT_MESSAGE = "Routing to an open endpoint: {}";
-
 
 }

@@ -16,27 +16,25 @@ import static com.example.gateway.constants.GatewayConstants.SKIP_RBAC;
 
 @Slf4j
 @Component
-public class RbacPreCheckFilterHelper implements RewriteFunction<Map,Map> {
+public class RbacPreCheckFilterHelper implements RewriteFunction<Map<String, Object>, Map<String, Object>> {
 
+    private final List<String> anonymousEndpointsWhitelist;
+    private final ApplicationProperties applicationProperties;
 
-    private List<String> anonymousEndpointsWhitelist;
-
-    private ApplicationProperties applicationProperties;
-
-    public RbacPreCheckFilterHelper(List<String> anonymousEndpointsWhitelist , ApplicationProperties applicationProperties) {
+    public RbacPreCheckFilterHelper(List<String> anonymousEndpointsWhitelist, ApplicationProperties applicationProperties) {
         this.anonymousEndpointsWhitelist = anonymousEndpointsWhitelist;
         this.applicationProperties = applicationProperties;
     }
 
     @Override
-    public Publisher<Map> apply(ServerWebExchange serverWebExchange, Map map) {
+    public Publisher<Map<String, Object>> apply(ServerWebExchange serverWebExchange, Map<String, Object> map) {
         String endPointPath = serverWebExchange.getRequest().getPath().value();
 
-        if(applicationProperties.getOpenEndpointsWhitelist().contains(endPointPath) || anonymousEndpointsWhitelist.contains(endPointPath)){
+        if (applicationProperties.getOpenEndpointsWhitelist().contains(endPointPath)
+                || anonymousEndpointsWhitelist.contains(endPointPath)) {
             serverWebExchange.getAttributes().put(RBAC_BOOLEAN_FLAG_NAME, false);
             log.info(SKIP_RBAC, endPointPath);
-        }
-        else {
+        } else {
             serverWebExchange.getAttributes().put(RBAC_BOOLEAN_FLAG_NAME, true);
         }
         return Mono.just(map);

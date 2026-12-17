@@ -1,7 +1,9 @@
 package com.example.gateway.filters.pre;
 
 import com.example.gateway.config.ApplicationProperties;
+import com.example.gateway.config.GatewayFilterTypes;
 import com.example.gateway.filters.pre.helpers.AuthPreCheckFilterHelper;
+import com.example.gateway.utils.UpyogMcpGatewaySupport;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.http.HttpHeaders;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
@@ -45,6 +47,11 @@ public class AuthPreCheckFilter implements GlobalFilter, Ordered {
             log.info(OPEN_ENDPOINT_MESSAGE, endPointPath);
             return chain.filter(exchange);
         }
+        // UPYOG MCP: enable auth for /upyog-mcp-server/** without parsing JSON-RPC as a business RequestInfo body.
+        if (UpyogMcpGatewaySupport.isMcpPath(endPointPath)) {
+            exchange.getAttributes().put(AUTH_BOOLEAN_FLAG_NAME, Boolean.TRUE);
+            return chain.filter(exchange);
+        }
         else {
             String contentType = exchange.getRequest().getHeaders().getFirst(HttpHeaders.CONTENT_TYPE);
 
@@ -59,7 +66,8 @@ public class AuthPreCheckFilter implements GlobalFilter, Ordered {
 
 
             return modifyRequestBodyFilter.apply(new ModifyRequestBodyGatewayFilterFactory.Config()
-                            .setRewriteFunction(Map.class, Map.class, authPreCheckFilterHelper))
+                            .setRewriteFunction(GatewayFilterTypes.STRING_OBJECT_MAP,
+                                    GatewayFilterTypes.STRING_OBJECT_MAP, authPreCheckFilterHelper))
                             .filter(exchange, chain);
         }
     }

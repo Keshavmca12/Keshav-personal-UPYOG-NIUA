@@ -4,6 +4,7 @@ import com.example.gateway.config.ApplicationProperties;
 import com.example.gateway.model.AuthorizationRequest;
 import com.example.gateway.model.AuthorizationRequestWrapper;
 import com.example.gateway.utils.CommonUtils;
+import com.example.gateway.utils.UpyogMcpGatewaySupport;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.egov.common.contract.request.RequestInfo;
@@ -18,7 +19,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
-import org.springframework.util.StringUtils;
+import org.springframework.util.ObjectUtils;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.server.ServerWebExchange;
@@ -32,19 +33,16 @@ import static com.example.gateway.constants.GatewayConstants.*;
 
 @Slf4j
 @Component
-public class RbacFilterHelper implements RewriteFunction<Map, Map> {
+public class RbacFilterHelper implements RewriteFunction<Map<String, Object>, Map<String, Object>> {
 
-    private ObjectMapper objectMapper;
+    private final ObjectMapper objectMapper;
+    private final MultiStateInstanceUtil centralInstanceUtil;
+    private final CommonUtils commonUtils;
+    private final ApplicationProperties applicationProperties;
+    private final RestTemplate restTemplate;
 
-    private MultiStateInstanceUtil centralInstanceUtil;
-
-    private CommonUtils commonUtils;
-
-    private ApplicationProperties applicationProperties;
-
-    private RestTemplate restTemplate;
-
-    public RbacFilterHelper(ObjectMapper objectMapper, MultiStateInstanceUtil centralInstanceUtil, CommonUtils commonUtils, ApplicationProperties applicationProperties, RestTemplate restTemplate) {
+    public RbacFilterHelper(ObjectMapper objectMapper, MultiStateInstanceUtil centralInstanceUtil, CommonUtils commonUtils,
+                            ApplicationProperties applicationProperties, RestTemplate restTemplate) {
         this.objectMapper = objectMapper;
         this.centralInstanceUtil = centralInstanceUtil;
         this.commonUtils = commonUtils;
@@ -53,36 +51,77 @@ public class RbacFilterHelper implements RewriteFunction<Map, Map> {
     }
 
     @Override
-    public Publisher<Map> apply(ServerWebExchange serverWebExchange, Map map) {
-
-        isIncomingURIInAuthorizedActionList(serverWebExchange,map);
+    public Publisher<Map<String, Object>> apply(ServerWebExchange serverWebExchange, Map<String, Object> map) {
+        isIncomingUriInAuthorizedActionList(serverWebExchange, map);
+        serverWebExchange.getAttributes().put(CURRENT_REQUEST_SANITIZED_BODY, map);
         return Mono.just(map);
     }
 
-    private void isIncomingURIInAuthorizedActionList(ServerWebExchange exchange, Map map) {
-
+    private void isIncomingUriInAuthorizedActionList(ServerWebExchange exchange, Map<String, Object> map) {
         String requestUri = exchange.getRequest().getURI().getPath();
-        RequestInfo requestInfo = objectMapper.convertValue(map.get(REQUEST_INFO_FIELD_NAME_PASCAL_CASE), RequestInfo.class);
-        User user = requestInfo.getUserInfo();
-
-        if (user == null) {
-            throw new RuntimeException("User information not found. Can't execute RBAC filter");
+        RequestInfo requestInfo;
+        Set<String> tenantIds;
+        if (UpyogMcpGatewaySupport.isMcpPath(requestUri)) {
+            requestInfo = resolveMcpRequestInfo(exchange, map);
+            tenantIds = resolveMcpTenantIds(exchange, map, requestInfo);
+        } else {
+            requestInfo = objectMapper.convertValue(map.get(REQUEST_INFO_FIELD_NAME_PASCAL_CASE), RequestInfo.class);
+            tenantIds = commonUtils.validateRequestAndSetRequestTenantId(exchange, map);
         }
+        User user = requestInfo.getUserInfo();
+        if (user == null) {
+            throw new CustomException("RBAC_USER_MISSING", "User information not found. Can't execute RBAC filter");
+        }
+        applyTenantTracing(exchange, tenantIds);
+        exchange.getAttributes().put(CURRENT_REQUEST_TENANTID, String.join(",", tenantIds));
+        logRoleDiagnostics(user, requestUri);
+        AuthorizationRequest request = AuthorizationRequest.builder()
+                .roles(new HashSet<>(user.getRoles()))
+                .uri(requestUri)
+                .tenantIds(tenantIds)
+                .build();
+        log.info("RBAC CHECK: Calling access-control service at {} with {} roles for URI {}",
+                applicationProperties.getAuthorizationUrl(), request.getRoles().size(), requestUri);
+        boolean isUriAuthorised = isUriAuthorized(request, requestInfo, exchange);
+        log.info("RBAC CHECK: Authorization result for URI {} : {}", requestUri, isUriAuthorised);
+        if (!isUriAuthorised) {
+            throw new CustomException(HttpStatus.UNAUTHORIZED.toString(), "You are not authorized to access this resource");
+        }
+    }
 
-        Set<String> tenantIds = commonUtils.validateRequestAndSetRequestTenantId(exchange,map);
+    private RequestInfo resolveMcpRequestInfo(ServerWebExchange exchange, Map<String, Object> map) {
+        RequestInfo requestInfo = exchange.getAttribute(UpyogMcpGatewaySupport.GATEWAY_REQUEST_INFO_ATTR);
+        if (requestInfo == null || requestInfo.getUserInfo() == null) {
+            throw new CustomException("RBAC_USER_MISSING", "User information not found. Can't execute RBAC filter");
+        }
+        return requestInfo;
+    }
 
-        /*
-         * Adding tenantId to header for tracer logging with correlation-id
-         */
-        if (centralInstanceUtil.getIsEnvironmentCentralInstance() && StringUtils.isEmpty(exchange.getAttributes().get(TENANTID_MDC))) {
+    private Set<String> resolveMcpTenantIds(ServerWebExchange exchange, Map<String, Object> map, RequestInfo requestInfo) {
+        Set<String> tenantIds = tenantIdsFromUser(requestInfo.getUserInfo());
+        if (tenantIds.isEmpty()) {
+            tenantIds = commonUtils.getTenantIdsFromRequest(exchange.getRequest(), map);
+        }
+        if (tenantIds.isEmpty()) {
+            CustomException customException = new CustomException(
+                    "TENANT_MISSING",
+                    "Could not resolve tenantId from authenticated user, MCP JSON-RPC body, or query parameters");
+            customException.setCode(HttpStatus.BAD_REQUEST.toString());
+            throw customException;
+        }
+        return tenantIds;
+    }
+
+    private void applyTenantTracing(ServerWebExchange exchange, Set<String> tenantIds) {
+        if (centralInstanceUtil.getIsEnvironmentCentralInstance()
+                && ObjectUtils.isEmpty(exchange.getAttributes().get(TENANTID_MDC))) {
             String singleTenantId = commonUtils.getLowLevelTenantIdFromSet(tenantIds);
             MDC.put(TENANTID_MDC, singleTenantId);
             exchange.getAttributes().put(TENANTID_MDC, singleTenantId);
         }
+    }
 
-        exchange.getAttributes().put(CURRENT_REQUEST_TENANTID, String.join(",", tenantIds));
-
-        // Log roles being sent for authorization
+    private static void logRoleDiagnostics(User user, String requestUri) {
         log.info("RBAC CHECK: User {} has {} roles for URI {}",
                 user.getUuid(), user.getRoles() != null ? user.getRoles().size() : 0, requestUri);
         if (user.getRoles() != null) {
@@ -91,48 +130,34 @@ public class RbacFilterHelper implements RewriteFunction<Map, Map> {
                         role.getCode(), role.getName(), role.getTenantId())
             );
         }
+    }
 
-        AuthorizationRequest request = AuthorizationRequest.builder()
-                .roles(new HashSet<>(user.getRoles()))
-                .uri(requestUri)
-                .tenantIds(tenantIds)
-                .build();
-
-        log.info("RBAC CHECK: Calling access-control service at {} with {} roles for URI {}",
-                applicationProperties.getAuthorizationUrl(), request.getRoles().size(), requestUri);
-
-        boolean isUriAuthorised = isUriAuthorized(request, requestInfo, exchange);
-
-        log.info("RBAC CHECK: Authorization result for URI {} : {}", requestUri, isUriAuthorised);
-
-
-        if(!isUriAuthorised) {
-            throw new CustomException(HttpStatus.UNAUTHORIZED.toString(), "You are not authorized to access this resource");
+    private static Set<String> tenantIdsFromUser(User user) {
+        Set<String> tenantIds = new HashSet<>();
+        if (user.getTenantId() != null && !user.getTenantId().isBlank()) {
+            tenantIds.add(user.getTenantId());
         }
-
+        if (user.getRoles() != null) {
+            user.getRoles().forEach(role -> {
+                if (role.getTenantId() != null && !role.getTenantId().isBlank()) {
+                    tenantIds.add(role.getTenantId());
+                }
+            });
+        }
+        return tenantIds;
     }
 
     private boolean isUriAuthorized(AuthorizationRequest authorizationRequest, RequestInfo requestInfo, ServerWebExchange exchange) {
-
-        // Use the RequestInfo from the incoming request which includes authToken for authentication
-        // This ensures external access-control services can authenticate the request
         AuthorizationRequestWrapper authorizationRequestWrapper = new AuthorizationRequestWrapper(requestInfo, authorizationRequest);
-
-
         final HttpHeaders headers = new HttpHeaders();
-
         headers.add(CORRELATION_ID_HEADER_NAME, (String) exchange.getAttributes().get(CORRELATION_ID_KEY));
-
-        if (centralInstanceUtil.getIsEnvironmentCentralInstance())
+        if (centralInstanceUtil.getIsEnvironmentCentralInstance()) {
             headers.add(REQUEST_TENANT_ID_KEY, (String) exchange.getAttributes().get(TENANTID_MDC));
-
+        }
         final HttpEntity<Object> httpEntity = new HttpEntity<>(authorizationRequestWrapper, headers);
-
         try {
-
-            ResponseEntity<Void> responseEntity = restTemplate.postForEntity(applicationProperties.getAuthorizationUrl(), httpEntity, Void
-                    .class);
-
+            ResponseEntity<Void> responseEntity = restTemplate.postForEntity(
+                    applicationProperties.getAuthorizationUrl(), httpEntity, Void.class);
             log.info("RBAC CHECK: Access-control service returned status: {}", responseEntity.getStatusCode());
             return responseEntity.getStatusCode().equals(HttpStatus.OK);
         } catch (HttpClientErrorException e) {
@@ -143,9 +168,7 @@ public class RbacFilterHelper implements RewriteFunction<Map, Map> {
         } catch (Exception e) {
             log.error("RBAC CHECK: Unknown exception occurred while calling access-control for URI: {}",
                     authorizationRequest.getUri(), e);
-
             return false;
         }
-
     }
 }

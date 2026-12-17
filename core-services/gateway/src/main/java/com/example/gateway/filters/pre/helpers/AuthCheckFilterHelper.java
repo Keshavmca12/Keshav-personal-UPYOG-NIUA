@@ -22,11 +22,10 @@ import reactor.core.publisher.Mono;
 
 @Slf4j
 @Component
-public class AuthCheckFilterHelper implements RewriteFunction<Map, Map> {
+public class AuthCheckFilterHelper implements RewriteFunction<Map<String, Object>, Map<String, Object>> {
 
-    private ObjectMapper objectMapper;
-
-    private UserUtils userUtils;
+    private final ObjectMapper objectMapper;
+    private final UserUtils userUtils;
 
     public AuthCheckFilterHelper(ObjectMapper objectMapper, UserUtils userUtils) {
         this.objectMapper = objectMapper;
@@ -34,7 +33,7 @@ public class AuthCheckFilterHelper implements RewriteFunction<Map, Map> {
     }
 
     @Override
-    public Publisher<Map> apply(ServerWebExchange serverWebExchange, Map body) {
+    public Publisher<Map<String, Object>> apply(ServerWebExchange serverWebExchange, Map<String, Object> body) {
     	String authToken=null;
     	 RequestInfo requestInfo= new RequestInfo();
     	
@@ -52,7 +51,6 @@ public class AuthCheckFilterHelper implements RewriteFunction<Map, Map> {
         	}
             User user = userUtils.getUser(authToken);
 
-            // Log user info received from /_details endpoint
             log.info("AUTH CHECK: Received user from /_details - UUID: {}, userName: {}, roles: {}",
                     user.getUuid(), user.getUserName(), user.getRoles() != null ? user.getRoles().size() : 0);
             if (user.getRoles() != null && !user.getRoles().isEmpty()) {
@@ -74,8 +72,6 @@ public class AuthCheckFilterHelper implements RewriteFunction<Map, Map> {
             return Mono.just(body);
         } catch (Exception ex) {
             log.error("An error occured while transforming the request body in class RequestBodyRewrite. {}", ex);
-
-            // Throw a custom exception
             throw new CustomException("AUTHENTICATION_ERROR", ex.getMessage());
         }
     }
