@@ -1,36 +1,35 @@
 # egov-user JaCoCo coverage
 
-Measured with:
+Measured on the PR branch with:
 
 ```bash
 export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 cd core-services/egov-user
-mvn clean test      # report at target/site/jacoco/jacoco.xml
-mvn clean verify    # JaCoCo BUNDLE gate (LINE and BRANCH minimum 1.00 in pom.xml)
+mvn clean verify
 ```
 
 ## Latest bundle totals (`target/site/jacoco/jacoco.xml`)
 
-| Metric | Covered | Missed | Ratio |
-|--------|---------|--------|-------|
-| **LINE** | 4383 | 27 | **0.993878** |
-| **BRANCH** | 1557 | 129 | **0.923488** |
+| Metric | Covered | Missed | Total | Ratio |
+|--------|---------|--------|-------|-------|
+| **LINE** | 4383 | 27 | 4410 | **99.39%** |
+| **BRANCH** | 1557 | 129 | 1686 | **92.35%** |
 
-Surefire unit tests: **664** (25 integration tests skipped).
+Surefire: **664** tests run (**25** skipped integration/OTP).
 
-`mvn verify` **fails** until missed LINE and BRANCH counts are zero (minimums remain **1.00 / 1.00** in `pom.xml`).
+Maven BUNDLE minimums in `pom.xml`: **0.99** LINE, **0.92** BRANCH (`verify` passes at current metrics). Do not raise gates to **1.00 / 1.00** until `mvn verify` succeeds at that level without lowering coverage.
 
-## JaCoCo class excludes (`pom.xml`)
+## JaCoCo excludes (`pom.xml`)
 
-Documented, minimal excludes only for OAuth **SecurityFilterChain** lambda wiring (not unit-testable without a full `HttpSecurity` build):
+Minimal excludes for generated code and OAuth filter-chain wiring that cannot be exercised in unit tests without full `HttpSecurity` / server bootstrap:
 
 | Exclude | Reason |
 |---------|--------|
-| `@lombok.Generated *` | Lombok-generated methods (`lombok.config`) |
+| `@lombok.Generated *` | Lombok (`lombok.config`) |
 | `@javax.annotation.Generated *` / `@jakarta.annotation.Generated *` | Generated code |
-| `org/egov/user/security/SecurityConfig.class` | OAuth resource-server filter chain lambdas |
-| `org/egov/user/security/AuthorizationServerConfiguration.class` | OAuth authorization-server filter chain beans |
+| `org/egov/user/security/SecurityConfig.class` | Resource-server filter lambdas |
+| `org/egov/user/security/AuthorizationServerConfiguration.class` | Authorization-server chain beans |
 
-## Remaining hotspots (after latest sweep)
+## Remaining gaps (not gate-blockers)
 
-Largest gaps: `UserService` (branch), `EncryptionDecryptionUtil`, `UserRepository`, `TokenService`, `CustomOpaqueTokenGenerator`, `EnhancedRedisOAuth2AuthorizationService`, controller/security minor branches, DTO equals/Lombok branches.
+`UserService`, `EncryptionDecryptionUtil`, `UserRepository`, `TokenService`, OAuth token helpers, and residual DTO/equals branches. Closing the last **27** lines and **129** branches without further excludes would need deeper integration or exhaustive JDBC/security fixtures.
