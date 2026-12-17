@@ -12,12 +12,11 @@ import org.egov.pg.web.models.User;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.mockito.Mock;
+import org.mockito.junit.MockitoJUnitRunner;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.junit4.SpringRunner;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.math.BigDecimal;
 import java.util.Collections;
@@ -28,26 +27,26 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@RunWith(SpringRunner.class)
-@WebMvcTest(TransactionsApiController.class)
+@RunWith(MockitoJUnitRunner.class)
 public class TransactionsApiControllerTest {
 
     private User user;
     private RequestInfo requestInfo;
 
-    @Autowired
     private MockMvc mockMvc;
 
-    @MockBean
+    @Mock
     private TransactionService transactionService;
 
-    @MockBean
+    @Mock
     private GatewayService gatewayService;
 
     private final ObjectMapper mapper = new ObjectMapper();
 
     @Before
     public void setUp() {
+        TransactionsApiController controller = new TransactionsApiController(transactionService, gatewayService);
+        mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
         user = User.builder().userName("USER001").mobileNumber("9XXXXXXXXX").name("XYZ").tenantId("pb").emailId("").build();
         requestInfo = new RequestInfo();
     }
@@ -89,16 +88,8 @@ public class TransactionsApiControllerTest {
 
     @Test
     public void transactionsV1CreatePostFailure() throws Exception {
-        Transaction transaction = Transaction.builder().txnAmount("100.00")
-                .txnId("ABC231")
-                .billId("ORDER001")
-                .productInfo("Property Tax Payment")
-                .gateway("AXIS")
-                .module("PT")
-                .tenantId("pb")
-                .callbackUrl("http://example.org/pg-service/payments/v1/_update")
-                .user(user).build();
-        when(transactionService.initiateTransaction(any(TransactionRequest.class))).thenReturn(transaction);
+        when(transactionService.initiateTransaction(any(TransactionRequest.class)))
+                .thenReturn(Transaction.builder().txnId("ABC231").build());
 
         mockMvc.perform(post("/transaction/v1/_create").contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isBadRequest());

@@ -1,0 +1,128 @@
+package org.egov.pg.utils;
+
+import org.egov.common.contract.request.RequestInfo;
+import org.egov.pg.config.AppProperties;
+import org.egov.pg.producer.Producer;
+import org.egov.pg.repository.ServiceCallRepository;
+import org.egov.pg.web.models.SMSRequest;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.MockitoJUnitRunner;
+import org.springframework.web.client.RestTemplate;
+
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import static junit.framework.TestCase.assertEquals;
+import static junit.framework.TestCase.assertNull;
+import static junit.framework.TestCase.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@RunWith(MockitoJUnitRunner.class)
+public class NotificationUtilTest {
+
+    @Mock
+    private ServiceCallRepository serviceCallRepository;
+    @Mock
+    private AppProperties appProperties;
+    @Mock
+    private Producer producer;
+    @Mock
+    private com.fasterxml.jackson.databind.ObjectMapper mapper;
+    @Mock
+    private RestTemplate restTemplate;
+
+    @InjectMocks
+    private NotificationUtil notificationUtil;
+
+    private RequestInfo requestInfo;
+
+    @Before
+    public void setUp() {
+        requestInfo = new RequestInfo();
+        requestInfo.setMsgId("1|en_IN");
+        when(appProperties.getIsLocalizationStateLevel()).thenReturn(false);
+        when(appProperties.getLocalizationHost()).thenReturn("http://localhost/");
+        when(appProperties.getLocalizationContextPath()).thenReturn("localization");
+        when(appProperties.getLocalizationSearchEndpoint()).thenReturn("/messages");
+    }
+
+    @Test
+    public void getUriBuildsLocalizationUrlTest() {
+        String uri = notificationUtil.getUri("pb.amritsar", requestInfo, "egov-pg");
+        assertTrue(uri.contains("tenantId=pb.amritsar"));
+        assertTrue(uri.contains("locale=en_IN"));
+        assertTrue(uri.contains("module=egov-pg"));
+    }
+
+    @Test
+    public void getUriUsesStateLevelTenantWhenConfiguredTest() {
+        when(appProperties.getIsLocalizationStateLevel()).thenReturn(true);
+        String uri = notificationUtil.getUri("pb.amritsar", requestInfo, "egov-pg");
+        assertTrue(uri.contains("tenantId=pb"));
+    }
+
+    @Test
+    public void getCustomizedMsgReadsFromLocalizationJsonTest() {
+        String localization = "{\"messages\":[{\"code\":\"PG_NOTIFICATION_SUCCESS\",\"message\":\"Payment done\"}]}";
+        String message = notificationUtil.getCustomizedMsg("SUCCESS", localization);
+        assertEquals("Payment done", message);
+    }
+
+    @Test
+    public void getCustomizedMsgReturnsNullWhenCodeMissingTest() {
+        assertNull(notificationUtil.getCustomizedMsg("UNKNOWN", "{}"));
+    }
+
+    @Test
+    public void sendSMSSkipsWhenDisabledTest() {
+        when(appProperties.getIsSMSEnable()).thenReturn(false);
+        notificationUtil.sendSMS(List.of(SMSRequest.builder().message("m").build()));
+        verify(producer, never()).push(anyString(), any());
+    }
+
+    @Test
+    public void sendSMSPushesWhenEnabledTest() {
+        when(appProperties.getIsSMSEnable()).thenReturn(true);
+        when(appProperties.getSmsNotifTopic()).thenReturn("sms-topic");
+        SMSRequest sms = SMSRequest.builder().message("hello").build();
+        notificationUtil.sendSMS(Collections.singletonList(sms));
+        verify(producer).push(eq("sms-topic"), eq(sms));
+    }
+
+    @Test
+    public void getShortnerURLReturnsOriginalWhenEmptyResponseTest() {
+        when(appProperties.getUrlShortnerHost()).thenReturn("http://short/");
+        when(appProperties.getUrlShortnerEndpoint()).thenReturn("shorten");
+        when(restTemplate.postForObject(anyString(), any(), eq(String.class))).thenReturn("");
+        assertEquals("https://long.url", notificationUtil.getShortnerURL("https://long.url"));
+    }
+
+    @Test
+    public void getShortnerURLReturnsShortUrlTest() {
+        when(appProperties.getUrlShortnerHost()).thenReturn("http://short/");
+        when(appProperties.getUrlShortnerEndpoint()).thenReturn("shorten");
+        when(restTemplate.postForObject(anyString(), any(), eq(String.class))).thenReturn("https://s.url");
+        assertEquals("https://s.url", notificationUtil.getShortnerURL("https://long.url"));
+    }
+
+    @Test
+    public void getLocalizationMessagesTest() {
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("messages", Collections.emptyList());
+        when(serviceCallRepository.fetchResult(anyString(), eq(requestInfo))).thenReturn(Optional.of(response));
+        when(mapper.convertValue(response, LinkedHashMap.class)).thenReturn(new LinkedHashMap<>(response));
+        assertTrue(notificationUtil.getLocalizationMessages("pb", requestInfo, "egov-pg").contains("messages"));
+    }
+}

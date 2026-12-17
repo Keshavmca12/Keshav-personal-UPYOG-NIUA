@@ -1,0 +1,88 @@
+package org.egov.pg.service.gateways.axis;
+
+import org.egov.pg.models.Transaction;
+import org.egov.pg.service.gateways.GatewayTestFixtures;
+import org.egov.tracer.model.ServiceCallException;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.mockito.Mock;
+import org.mockito.junit.MockitoJUnitRunner;
+import org.springframework.core.env.Environment;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestTemplate;
+
+import java.net.URI;
+import java.util.HashMap;
+import java.util.Map;
+
+import static junit.framework.TestCase.assertEquals;
+import static junit.framework.TestCase.assertNotNull;
+import static junit.framework.TestCase.assertTrue;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.when;
+
+@RunWith(MockitoJUnitRunner.class)
+public class AxisGatewayTest {
+
+    @Mock
+    private RestTemplate restTemplate;
+
+    private AxisGateway axisGateway;
+    private String secureSecret;
+
+    @Before
+    public void setUp() {
+        Map<String, String> env = GatewayTestFixtures.axisEnv();
+        secureSecret = env.get("axis.merchant.secret.key");
+        Environment environment = GatewayTestFixtures.environmentWith(env);
+        axisGateway = new AxisGateway(restTemplate, environment);
+    }
+
+    @Test
+    public void metadataAndRedirectUriTest() {
+        assertTrue(axisGateway.isActive());
+        assertEquals("AXIS", axisGateway.gatewayName());
+        assertEquals("vpc_MerchTxnRef", axisGateway.transactionIdKeyInResponse());
+
+        URI uri = axisGateway.generateRedirectURI(GatewayTestFixtures.sampleTransaction());
+        assertNotNull(uri);
+        assertTrue(uri.toString().contains("vpc_SecureHash="));
+        assertTrue(uri.toString().contains("vpc_MerchTxnRef=PG_TXN_001"));
+    }
+
+    @Test
+    public void fetchStatusFromCallbackWhenFailureAndChecksumValidTest() {
+        Transaction current = GatewayTestFixtures.sampleTransaction();
+        Map<String, String> params = new HashMap<>();
+        params.put("vpc_TxnResponseCode", "1");
+        params.put("vpc_Amount", "10000");
+        params.put("vpc_TransactionNo", "AXIS_TXN_1");
+        params.put("vpc_MerchTxnRef", "PG_TXN_001");
+        String hash = AxisUtils.shaHashAllFields(params, secureSecret);
+        params.put("vpc_SecureHash", hash);
+        params.put("vpc_SecureHashType", "SHA256");
+
+        Transaction result = axisGateway.fetchStatus(current, params);
+        assertEquals(Transaction.TxnStatusEnum.FAILURE, result.getTxnStatus());
+        assertEquals("1", result.getGatewayStatusCode());
+    }
+
+    @Test
+    public void fetchStatusFromGatewaySuccessTest() {
+        when(restTemplate.postForEntity(anyString(), eq(""), eq(String.class)))
+                .thenReturn(ResponseEntity.ok("vpc_TxnResponseCode=0&vpc_Amount=10000&vpc_TransactionNo=AXIS1&vpc_Card=VISA"));
+
+        Transaction result = axisGateway.fetchStatus(GatewayTestFixtures.sampleTransaction(), new HashMap<>());
+        assertEquals(Transaction.TxnStatusEnum.SUCCESS, result.getTxnStatus());
+    }
+
+    @Test(expected = ServiceCallException.class)
+    public void fetchStatusGatewayRestErrorTest() {
+        when(restTemplate.postForEntity(anyString(), eq(""), eq(String.class)))
+                .thenThrow(new RestClientException("down"));
+        axisGateway.fetchStatus(GatewayTestFixtures.sampleTransaction(), new HashMap<>());
+    }
+}
