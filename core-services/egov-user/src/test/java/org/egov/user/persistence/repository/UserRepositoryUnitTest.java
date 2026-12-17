@@ -214,4 +214,38 @@ class UserRepositoryUnitTest {
         userRepository.findUsersWithRole(UserSearchCriteria.builder().tenantId("pb").roleCodes(List.of("CITIZEN")).build());
     }
 
+    @Test void addressMandatoryFlag_genders_andRoleFilter() {
+        ReflectionTestUtils.setField(userRepository, "addressMandatoryFieldsEnabled", true);
+        Role role = Role.builder().code("CITIZEN").tenantId("pb").build();
+        when(roleRepository.findRolesByCode(any(), any())).thenReturn(Set.of(
+                Role.builder().code("CITIZEN").name("C").description("d").tenantId("pb").build()));
+        userRepository.create(User.builder().tenantId("pb.amritsar").username("skip").type(UserType.CITIZEN)
+                .roles(new HashSet<>(Set.of(role))).loggedInUserId(1L).gender(Gender.FEMALE)
+                .correspondenceAddress(Address.builder().type(AddressType.CORRESPONDENCE).build())
+                .permanentAddress(Address.builder().type(AddressType.PERMANENT).address("a").city("c").pinCode("1").build()).build());
+        userRepository.create(User.builder().tenantId("pb").username("g").type(UserType.CITIZEN)
+                .roles(new HashSet<>(Set.of(role))).loggedInUserId(1L).gender(Gender.MALE).build());
+        userRepository.create(User.builder().tenantId("pb").username("o").type(UserType.CITIZEN)
+                .roles(new HashSet<>(Set.of(role))).loggedInUserId(1L).gender(Gender.OTHERS).build());
+
+        when(jdbcTemplate.queryForList(anyString(), any(Object[].class), eq(Long.class))).thenReturn(List.of(5L));
+        when(jdbcTemplate.query(anyString(), any(Object[].class), eq(userResultSetExtractor))).thenReturn(Collections.emptyList());
+        assertTrue(userRepository.findAll(UserSearchCriteria.builder().tenantId("pb").roleCodes(List.of("R")).id(List.of(99L)).build()).isEmpty());
+    }
+
+    @Test void updateBranches_andInvalidRole() {
+        Role oldRole = Role.builder().code("CITIZEN").tenantId("pb").build();
+        User oldUser = User.builder().id(1L).username("u").tenantId("pb").type(UserType.CITIZEN)
+                .roles(new HashSet<>(Set.of(oldRole))).password("pwd").mobileNumber("9").dob(new Date())
+                .accountLocked(false).accountLockedDate(1L).bloodGroup(BloodGroup.A_POSITIVE)
+                .photo("stored").passwordExpiryDate(new Date()).build();
+        when(roleRepository.findRolesByCode(any(), any())).thenReturn(Collections.emptySet());
+        assertThrows(CustomException.class, () -> userRepository.update(User.builder().tenantId("pb")
+                .roles(new HashSet<>(Set.of(Role.builder().code("UNKNOWN").tenantId("pb").build()))).build(), oldUser, 1L, "uuid"));
+        when(roleRepository.findRolesByCode(any(), any())).thenReturn(Set.of(
+                Role.builder().code("CITIZEN").name("C").description("d").tenantId("pb").build()));
+        userRepository.update(User.builder().tenantId("pb").roles(new HashSet<>(Set.of(oldRole)))
+                .photo("http://cdn/new").accountLocked(null).mobileNumber(null).password("").dob(null).type(null).build(), oldUser, 1L, "uuid");
+    }
+
 }

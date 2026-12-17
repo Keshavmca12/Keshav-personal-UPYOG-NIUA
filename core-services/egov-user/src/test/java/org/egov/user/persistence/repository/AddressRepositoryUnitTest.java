@@ -39,5 +39,11 @@ class AddressRepositoryUnitTest {
   when(np.update(eq(AddressQueryBuilder.INSERT_ADDRESS_BYUSERID_V2),anyMap())).thenReturn(1);
   when(np.update(anyString(),anyMap())).thenReturn(1);
   repo.updateAddressV2(1L,1L,UserConstants.ADDRESS_INACTIVE_STATUS);when(qb.getAddressQuery(any(),any())).thenReturn("q");when(jt.query(anyString(),any(Object[].class),any(AddressRowMapperV2.class))).thenReturn(List.of());
-  repo.getAddressV2(AddressSearchCriteria.builder().tenantId("pb").build());repo.updateExistingAddressesV2(List.of(Address.builder().type(AddressType.PERMANENT).addressType("PERMANENT").address("n").city("c").pinCode("1").tenantId("pb").build()),1L,"pb");repo.updateExistingAddressesV2(null,1L,"pb");}
+  repo.getAddressV2(AddressSearchCriteria.builder().tenantId("pb").build());  repo.updateExistingAddressesV2(List.of(Address.builder().type(AddressType.PERMANENT).addressType("PERMANENT").address("n").city("c").pinCode("1").tenantId("pb").build()),1L,"pb");repo.updateExistingAddressesV2(null,1L,"pb");}
+  @Test void v2SyncAndDeleteBranches(){Address permanent=Address.builder().id(1L).type(AddressType.PERMANENT).addressType("PERMANENT").tenantId("pb").address("old").city("c").pinCode("1").build();
+  when(np.query(anyString(),anyMap(),any(AddressRowMapper.class))).thenReturn(List.of(permanent));
+  assertThrows(NullPointerException.class,()->repo.update(null,1L,"pb"));verify(np).update(eq(AddressRepository.DELETE_ADDRESSES),anyMap());
+  when(np.update(eq(AddressQueryBuilder.INSERT_ADDRESS_BYUSERID_V2),anyMap())).thenReturn(1);
+  repo.updateExistingAddressesV2(List.of(Address.builder().type(AddressType.PERMANENT).address("new").city("c").pinCode("1").build()),1L,"pb");
+  repo.updateExistingAddressesV2(List.of(Address.builder().type(AddressType.CORRESPONDENCE).address("c").city("c").pinCode("2").build()),1L,"pb");}
 }

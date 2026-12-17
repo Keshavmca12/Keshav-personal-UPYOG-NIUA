@@ -3,6 +3,7 @@ package org.egov.user.domain.model;
 import org.egov.user.domain.model.enums.*;
 import org.junit.jupiter.api.Test;
 
+import java.util.Date;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -24,5 +25,14 @@ class UpdateRequestTest {
     @Test void bloodGroupFromValue() {
         UpdateRequest r = UpdateRequest.builder().bloodGroup("O+").gender("MALE").build();
         assertEquals(BloodGroup.O_POSITIVE, r.toDomain(2L, false).getBloodGroup());
+    }
+
+    @Test void fullAccessorCoverage() {
+        Date now = new Date();
+        UpdateRequest r = UpdateRequest.builder().userName("u").name("n").gender("FEMALE").bloodGroup("O+")
+                .active(true).accountLocked(false).tenantId("pb").dob(now).pwdExpiryDate(now).build();
+        assertEquals("u", r.getUserName());
+        assertFalse(UpdateRequest.builder().active(null).build().toDomain(1L, true).getActive());
+        assertEquals(Gender.FEMALE, r.toDomain(3L, false).getGender());
     }
 }

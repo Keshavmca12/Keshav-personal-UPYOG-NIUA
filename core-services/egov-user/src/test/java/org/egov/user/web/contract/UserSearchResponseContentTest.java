@@ -49,4 +49,13 @@ class UserSearchResponseContentTest {
         c.setBloodGroup("not-valid");
         assertThrows(RuntimeException.class, c::toUser);
     }
+
+    @Test void constructorMapsCorrespondence() {
+        User u = User.builder().username("u").digilockerid("dl")
+                .correspondenceAddress(Address.builder().address("ca").city("cc").pinCode("cp").build())
+                .roles(Set.of(Role.builder().code("CITIZEN").name("C").build())).gender(Gender.MALE).build();
+        UserSearchResponseContent c = new UserSearchResponseContent(u);
+        assertEquals("ca", c.getCorrespondenceAddress());
+        assertEquals("dl", c.getDigilockerid());
+    }
 }

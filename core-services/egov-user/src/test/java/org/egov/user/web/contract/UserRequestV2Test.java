@@ -38,4 +38,11 @@ class UserRequestV2Test {
         assertEquals(BloodGroup.O_POSITIVE, updated.getBloodGroup());
         assertEquals("logged-in", updated.getLoggedInUserUuid());
     }
+
+    @Test void builderAccessors() {
+        UserRequestV2 r = UserRequestV2.builder().userName("u").name("n").tenantId("pb").gender("FEMALE")
+                .bloodGroup("O_POSITIVE").type(UserType.CITIZEN).active(true).build();
+        assertEquals("pb", r.getTenantId());
+        assertNotNull(new UserRequestV2(User.builder().username("x").build()));
+    }
 }

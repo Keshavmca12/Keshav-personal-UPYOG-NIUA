@@ -7,5 +7,6 @@ import static org.junit.jupiter.api.Assertions.*;
 class AddressQueryBuilderTest {
   @Test void query(){var b=new AddressQueryBuilder();var v=new ArrayList<>();
   var c=AddressSearchCriteria.builder().userUuid("u").userId(1L).tenantId("pb").addressType(AddressType.PERMANENT).city("c").pinCode("1").id(2L).status("active").build();
-  assertTrue(b.getAddressQuery(c,v).contains("uadd.tenantid = ?"));assertEquals(8,v.size());}
+  assertTrue(b.getAddressQuery(c,v).contains("uadd.tenantid = ?"));assertEquals(8,v.size());
+  assertTrue(b.getAddressQuery(AddressSearchCriteria.builder().tenantId("pb").userId(1L).build(),new ArrayList<>()).contains("AND"));}
 }

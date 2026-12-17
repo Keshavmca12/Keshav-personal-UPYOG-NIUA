@@ -11,5 +11,7 @@ class UserTypeQueryBuilderTest {
   b.getQuery(UserSearchCriteria.builder().tenantId("pb").limit(5).offset(0).sort(List.of("name")).id(List.of(1L)).userName("u").name("n").emailId("e").active(true).type(UserType.CITIZEN).mobileNumber("9").uuid(List.of("u")).addressId("1").addressStatus("active").fuzzyLogic(true).build(),v);
   assertTrue(b.getQueryV2(UserSearchCriteria.builder().tenantId("pb").excludeAddressDetails(true).build(),new ArrayList<>()).contains("userdata"));
   assertTrue(b.getQueryUserRoleSearch(UserSearchCriteria.builder().tenantId("pb").roleCodes(List.of("CITIZEN")).build(),new ArrayList<>()).contains("role_code"));
-  assertTrue(b.getInsertUserQuery().contains("insert"));}
+  assertTrue(b.getInsertUserQuery().contains("insert"));
+  assertTrue(b.getUpdateUserQuery().contains("update"));
+  b.getQuery(UserSearchCriteria.builder().tenantId("pb").addressId("1").addressStatus("active").fuzzyLogic(true).build(),new ArrayList<>());}
 }

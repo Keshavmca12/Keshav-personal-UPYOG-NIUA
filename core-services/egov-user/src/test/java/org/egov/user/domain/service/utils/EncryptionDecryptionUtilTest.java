@@ -113,4 +113,18 @@ class EncryptionDecryptionUtilTest {
         RequestInfo ri = RequestInfo.builder().userInfo(User.builder().uuid("x").type("EMPLOYEE").roles(List.of()).build()).build();
         assertNotNull(util.decryptObject(enc, "User", org.egov.user.domain.model.User.class, ri));
     }
+
+    @Test void moreDecryptAndKeyBranches() throws Exception {
+        var enc = org.egov.user.domain.model.User.builder().uuid("self").mobileNumber("1|c").build();
+        RequestInfo selfRi = RequestInfo.builder().userInfo(User.builder().uuid("self").type("CITIZEN").roles(List.of()).build()).build();
+        doReturn(List.of(enc)).when(encryptionService).decryptJson(any(), any(), eq("UserSelf"), eq("Self"), any());
+        util.decryptObject(enc, null, org.egov.user.domain.model.User.class, selfRi);
+        var enc2 = org.egov.user.domain.model.User.builder().uuid("o").pan("9|c").emailId("2|c").name("1|c").build();
+        doReturn(List.of(enc2)).when(encryptionService).decryptJson(any(), any(), anyString(), anyString(), any());
+        util.decryptObject(enc2, null, org.egov.user.domain.model.User.class,
+                RequestInfo.builder().userInfo(User.builder().uuid("caller").type("EMPLOYEE").roles(List.of()).build()).build());
+        assertEquals("BulkSearchResult", util.getKeyToDecrypt(List.of(enc, enc2), User.builder().build()).get("purpose"));
+        var plain = org.egov.user.domain.model.User.builder().uuid("p").mobileNumber("plain").roles(new HashSet<>()).build();
+        assertSame(plain, util.decryptObject(plain, "User", org.egov.user.domain.model.User.class, null));
+    }
 }

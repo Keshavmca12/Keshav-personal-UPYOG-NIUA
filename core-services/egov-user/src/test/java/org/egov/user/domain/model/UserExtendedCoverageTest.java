@@ -27,4 +27,14 @@ class UserExtendedCoverageTest {
         assertEquals(1, User.builder().correspondenceAddress(Address.builder().city("c").build()).build()
                 .getPermanentAndCorrespondenceAddresses().size());
     }
+
+    @Test void v2ValidationPaths() {
+        User invalid = User.builder().username("u").name("n").mobileNumber("9").active(true).type(UserType.CITIZEN)
+                .tenantId("t").roles(Set.of(Role.builder().code("C").build()))
+                .addresses(Set.of(Address.builder().city("x".repeat(301)).build())).build();
+        assertThrows(InvalidUserCreateException.class, () -> invalid.validateNewUserV2(true));
+        User src = User.builder().username("u").gender(org.egov.user.domain.model.enums.Gender.FEMALE).active(true)
+                .roles(Set.of(Role.builder().code("R").name("n").build())).build();
+        assertEquals(org.egov.user.domain.model.enums.Gender.FEMALE, new User().toUser(src).getGender());
+    }
 }
