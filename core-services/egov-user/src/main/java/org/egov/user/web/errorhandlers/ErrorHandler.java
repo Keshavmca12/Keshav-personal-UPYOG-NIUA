@@ -25,6 +25,7 @@ public class ErrorHandler {
         error.setCode(400);
         error.setMessage(MISSING_REQUEST_BODY_FIELDS);
         error.setDescription("Error While Binding RequestBody");
+        error.setFields(new java.util.ArrayList<>());
 
         if (bindingResult.hasFieldErrors()) {
             for (FieldError fieldError : bindingResult.getFieldErrors()) {
@@ -51,6 +52,7 @@ public class ErrorHandler {
         error.setCode(400);
         error.setMessage("Missing Required Query Parameter");
         error.setDescription("Error While Binding ModelAttribute");
+        error.setFields(new java.util.ArrayList<>());
         if (bindingResult.hasFieldErrors()) {
             for (FieldError fieldError : bindingResult.getFieldErrors()) {
                 ErrorField errorField = new ErrorField();

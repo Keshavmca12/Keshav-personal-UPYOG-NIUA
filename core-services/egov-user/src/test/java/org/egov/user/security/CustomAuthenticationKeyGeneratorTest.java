@@ -7,6 +7,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.util.Map;
 import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
 class CustomAuthenticationKeyGeneratorTest {
     private final CustomAuthenticationKeyGenerator generator = new CustomAuthenticationKeyGenerator();
@@ -21,5 +22,11 @@ class CustomAuthenticationKeyGeneratorTest {
     }
     @Test void legacy() {
         assertEquals(32, generator.extractKeyFromAuthentication(new UsernamePasswordAuthenticationToken("u","p"),"c",Set.of("read")).length());
+    }
+
+    @Test void invalidHashAlgorithmThrows() {
+        ReflectionTestUtils.setField(generator, "hashAlgorithm", "NOT_A_REAL_HASH");
+        assertThrows(IllegalStateException.class, () -> generator.extractKeyFromAuthentication(
+                new UsernamePasswordAuthenticationToken("u", "p"), "c", Set.of("read")));
     }
 }
