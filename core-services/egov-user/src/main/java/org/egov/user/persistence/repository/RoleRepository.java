@@ -75,6 +75,9 @@ public class RoleRepository {
         if (!roleList.isEmpty()) {
             for (Role role : roleList) {
                 tenantid = role.getTenantId();
+                if (role.getId() != null) {
+                    roleIdList.add(role.getId());
+                }
             }
         }
         List<Role> roles = new ArrayList<>();

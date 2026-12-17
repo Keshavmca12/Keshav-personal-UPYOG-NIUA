@@ -27,6 +27,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.client.RestTemplate;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -248,5 +249,109 @@ class UserServiceBranchGapTest {
         when(userRepository.findAll(any())).thenReturn(List.of(locked), List.of(unlock));
         userService.updateUserV2(unlock, ri());
         verify(userRepository).resetFailedLoginAttemptsForUser("u");
+    }
+
+    @Test
+    void getUniqueUser_decryptFailureAndDuplicate() {
+        User enc = User.builder().username("u").tenantId("pb").type(UserType.EMPLOYEE).build();
+        when(userRepository.findAll(any())).thenReturn(List.of(enc, enc));
+        assertThrows(org.egov.user.domain.exception.DuplicateUserNameException.class,
+                () -> userService.getUniqueUser("u", "pb", UserType.EMPLOYEE, ri()));
+
+        when(userRepository.findAll(any())).thenReturn(List.of(enc));
+        when(encryptionDecryptionUtil.decryptObject(any(), anyString(), eq(User.class), any()))
+                .thenThrow(new RuntimeException("decrypt"));
+        assertSame(enc, userService.getUniqueUser("u", "pb", UserType.EMPLOYEE, ri()));
+    }
+
+    @Test
+    void decryptUserWithContext_mapsAuthRoles() {
+        User encrypted = User.builder().uuid("1").build();
+        org.egov.user.web.contract.auth.User auth = org.egov.user.web.contract.auth.User.builder()
+                .uuid("1").id(1L).type("EMPLOYEE").tenantId("pb")
+                .roles(Set.of(new org.egov.user.web.contract.auth.Role("Admin", "ADMIN", "pb"))).build();
+        when(encryptionDecryptionUtil.decryptObject(anyList(), eq("User"), eq(User.class), any()))
+                .thenReturn(List.of(User.builder().username("d").build()));
+        assertEquals("d", userService.decryptUserWithContext(encrypted, auth).getUsername());
+    }
+
+    @Test
+    void validateAndEnrichCitizen_digilockerNonOtpPath() {
+        ReflectionTestUtils.setField(userService, "isCitizenLoginOtpBased", false);
+        User digi = User.builder().username("9876543210").password(VALID_PASSWORD).tenantId("pb.city")
+                .type(UserType.CITIZEN).digilockerRegistration(true).name("n").active(true)
+                .roles(Set.of(Role.builder().code("C").build())).build();
+        when(userRepository.isUserPresent(anyString(), anyString(), any())).thenReturn(false);
+        when(userRepository.create(any())).thenAnswer(i -> i.getArgument(0));
+        userService.createCitizen(digi, ri());
+        assertEquals("9876543210", digi.getMobileNumber());
+    }
+
+    @Test
+    void conditionallyValidateOtp_skipsWhenNotMandatory() {
+        User user = User.builder().username("9999888877").name("N").mobileNumber("9999888877").active(true)
+                .type(UserType.CITIZEN).tenantId("pb").roles(Set.of(Role.builder().code("C").build()))
+                .password(VALID_PASSWORD).otpValidationMandatory(false).build();
+        user.setMobileValidationMandatory(true);
+        when(userRepository.isUserPresent(anyString(), anyString(), any())).thenReturn(false);
+        when(userRepository.create(any())).thenAnswer(i -> i.getArgument(0));
+        userService.createUser(user, ri());
+        verify(otpRepository, never()).validateOtp(any());
+    }
+
+    @Test
+    void validateUserRoles_nullRolesThrows() {
+        assertThrows(AtleastOneRoleCodeException.class,
+                () -> ReflectionTestUtils.invokeMethod(userService, "validateUserRoles",
+                        User.builder().roles(null).build()));
+    }
+
+    @Test
+    void partialUpdate_emailBranchOnlyNewEmail() {
+        User existing = User.builder().id(1L).uuid("u").emailId(null).loggedInUserId(1L).loggedInUserUuid("u")
+                .username("user").tenantId("t").type(UserType.CITIZEN).password(VALID_PASSWORD)
+                .roles(Set.of(Role.builder().code("C").build())).build();
+        User updated = existing.toBuilder().emailId("new@e.com").build();
+        when(userRepository.findAll(any())).thenReturn(List.of(existing), List.of(updated));
+        userService.partialUpdate(updated, ri());
+        verify(notificationUtil, never()).sendEmail(any(), any(), any());
+    }
+
+    @Test
+    void setFileStoreUrls_nullPhotoAndEmptyMap() throws Exception {
+        User noPhoto = User.builder().uuid("u").tenantId("pb").photo(null).build();
+        User withPhoto = User.builder().uuid("u2").tenantId("pb").photo("fs").build();
+        when(userRepository.findAll(any())).thenReturn(List.of(noPhoto, withPhoto));
+        when(fileRepository.getUrlByFileStoreId(eq("pb"), anyList())).thenReturn(Map.of());
+        userService.searchUsers(UserSearchCriteria.builder().tenantId("pb").userName("u").build(), true, ri());
+    }
+
+    @Test
+    void createAddress_invalidUuidAndCorrespondenceDuplicate() {
+        when(userRepository.getUserIdByUuid("bad")).thenReturn(null);
+        assertThrows(IllegalArgumentException.class,
+                () -> userService.createAddress("bad", Address.builder().type(AddressType.PERMANENT).build()));
+        when(userRepository.getUserIdByUuid("uuid")).thenReturn(1L);
+        when(addressRepository.getAddressV2(any())).thenReturn(List.of(Address.builder().id(1L).build()));
+        Address corr = Address.builder().type(AddressType.CORRESPONDENCE).tenantId("pb")
+                .address("a").city("c").pinCode("1").build();
+        assertThrows(IllegalArgumentException.class, () -> userService.createAddress("uuid", corr));
+    }
+
+    @Test
+    void resetFailedLoginAttempts_contractUser() {
+        userService.resetFailedLoginAttempts(
+                org.egov.user.web.contract.auth.User.builder().uuid("u").build());
+        verify(userRepository).resetFailedLoginAttemptsForUser("u");
+    }
+
+    @Test
+    void updateUserV2_noUnlockWhenAccountLockedNull() {
+        User existing = User.builder().uuid("u").tenantId("pb").type(UserType.CITIZEN).accountLocked(true)
+                .username("u").password(VALID_PASSWORD).roles(Set.of(Role.builder().code("C").build())).build();
+        User update = existing.toBuilder().accountLocked(null).build();
+        when(userRepository.findAll(any())).thenReturn(List.of(existing), List.of(update));
+        userService.updateUserV2(update, ri());
+        verify(userRepository, never()).resetFailedLoginAttemptsForUser(anyString());
     }
 }

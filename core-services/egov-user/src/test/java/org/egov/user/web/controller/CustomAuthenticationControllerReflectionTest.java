@@ -117,4 +117,84 @@ class CustomAuthenticationControllerReflectionTest {
         org.egov.user.web.contract.auth.User back = ReflectionTestUtils.invokeMethod(controller, "convertToContractUser", domain);
         assertEquals("u6", back.getUserName());
     }
+
+    @Test
+    void convertContractDomain_withRolesAndConvertRolesNonNull() {
+        org.egov.user.web.contract.auth.User contract = org.egov.user.web.contract.auth.User.builder()
+                .id(15L).uuid("u15").userName("u15").type("CITIZEN").tenantId("pg").active(true)
+                .roles(Set.of(new org.egov.user.web.contract.auth.Role("C", "CITIZEN", "pg"))).build();
+        User domain = ReflectionTestUtils.invokeMethod(controller, "convertContractToDomainUser", contract);
+        assertNotNull(domain.getRoles());
+        @SuppressWarnings("unchecked")
+        Set<org.egov.user.web.contract.auth.Role> mapped = ReflectionTestUtils.invokeMethod(controller, "convertRoles",
+                Set.of(Role.builder().code("CITIZEN").name("C").tenantId("pg").build()));
+        assertEquals(1, mapped.size());
+    }
+
+    @Test
+    void tokenHelpers_nullUserBranchesAndSuccessResponseWithoutUser() {
+        ReflectionTestUtils.setField(controller, "tokenFormat", "jwt");
+        Jwt jwt = Jwt.withTokenValue("jwt").header("alg", "none").claim("sub", "x").build();
+        when(jwtEncoder.encode(any(JwtEncoderParameters.class))).thenReturn(jwt);
+        SecureUser secureUser = mock(SecureUser.class);
+        when(secureUser.getUsername()).thenReturn("mockUser");
+        when(secureUser.getUser()).thenReturn(null);
+        assertNotNull(ReflectionTestUtils.invokeMethod(controller, "generateJwtAccessToken", secureUser, "s"));
+        assertNotNull(ReflectionTestUtils.invokeMethod(controller, "generateJwtRefreshToken", secureUser));
+        @SuppressWarnings("unchecked")
+        Map<String, Object> noUserResponse = ReflectionTestUtils.invokeMethod(
+                controller, "createSuccessResponse", "a", "r", "s", secureUser);
+        assertFalse(noUserResponse.containsKey("UserRequest"));
+
+        ReflectionTestUtils.setField(controller, "tokenFormat", "opaque");
+        assertNotNull(ReflectionTestUtils.invokeMethod(controller, "generateOpaqueRefreshToken", (Object) null));
+    }
+
+    @Test
+    void generateOpaqueAccessToken_secureUserWithNullContractUser() {
+        SecureUser secureUser = mock(SecureUser.class);
+        when(secureUser.getUser()).thenReturn(null);
+        assertNotNull(ReflectionTestUtils.invokeMethod(controller, "generateOpaqueAccessToken", secureUser, "read"));
+    }
+
+    @Test
+    void convertContractDomain_nullRolesBranch() {
+        org.egov.user.web.contract.auth.User contract = org.egov.user.web.contract.auth.User.builder()
+                .id(17L).uuid("u17").userName("u17").type("CITIZEN").tenantId("pg").active(true).roles(null).build();
+        User domain = ReflectionTestUtils.invokeMethod(controller, "convertContractToDomainUser", contract);
+        assertNotNull(domain.getRoles());
+        assertTrue(domain.getRoles().isEmpty());
+    }
+
+    @Test
+    void generateOpaqueAccessToken_mobileNullAndPlainUserNameLog() {
+        org.egov.user.web.contract.auth.User authUser = org.egov.user.web.contract.auth.User.builder()
+                .id(18L).uuid("u18").userName("plainName").tenantId("pg").type("CITIZEN").active(true)
+                .roles(null).build();
+        when(userService.decryptUserWithContext(any(), any())).thenReturn(
+                User.builder().id(18L).uuid("u18").username("plainName").tenantId("pg").type(UserType.CITIZEN)
+                        .active(true).roles(null).build());
+        assertNotNull(ReflectionTestUtils.invokeMethod(
+                controller, "generateOpaqueAccessToken", new SecureUser(authUser), "scope"));
+    }
+
+    @Test
+    void generateOpaqueRefreshToken_nullNestedUser() {
+        SecureUser secureUser = mock(SecureUser.class);
+        when(secureUser.getUsername()).thenReturn("sub");
+        when(secureUser.getUser()).thenReturn(null);
+        assertNotNull(ReflectionTestUtils.invokeMethod(controller, "generateOpaqueRefreshToken", secureUser));
+    }
+
+    @Test
+    void generateOpaqueAccessToken_usernameNamePipeBranch() {
+        org.egov.user.web.contract.auth.User authUser = org.egov.user.web.contract.auth.User.builder()
+                .id(16L).uuid("u16").userName("enc|name").tenantId("pg").type("CITIZEN").active(true)
+                .mobileNumber("plainMobile").roles(Set.of()).build();
+        User decrypted = User.builder().id(16L).uuid("u16").username("still|pipe").tenantId("pg").type(UserType.CITIZEN)
+                .mobileNumber("9999").build();
+        when(userService.decryptUserWithContext(any(), any())).thenReturn(decrypted);
+        assertNotNull(ReflectionTestUtils.invokeMethod(
+                controller, "generateOpaqueAccessToken", new SecureUser(authUser), null));
+    }
 }

@@ -17,6 +17,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import java.util.Collections;
 import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -69,5 +70,16 @@ class AddressRepositoryUnitTest {
 
   assertFalse((Boolean) org.springframework.test.util.ReflectionTestUtils.invokeMethod(repo, "isAddressSame", (Address) null, db));
   assertFalse((Boolean) org.springframework.test.util.ReflectionTestUtils.invokeMethod(repo, "isAddressSame", changed, (Address) null));
+  }
+
+  @Test
+  void updateEarlyReturnDeleteBranchesAndGenericCreateError() {
+    when(np.query(anyString(), anyMap(), any(AddressRowMapper.class))).thenReturn(Collections.emptyList());
+    repo.update(Collections.emptyList(), 1L, "pb");
+    when(np.update(anyString(), anyMap())).thenReturn(1);
+    Address a = Address.builder().type(AddressType.PERMANENT).address("a").city("c").pinCode("1").build();
+    when(np.update(eq(AddressQueryBuilder.INSERT_ADDRESS_BYUSERID_V2), anyMap()))
+        .thenThrow(new org.springframework.jdbc.UncategorizedSQLException("task", "sql", new java.sql.SQLException("boom")));
+    assertThrows(RuntimeException.class, () -> repo.createAddressV2(a, 1L, "pb"));
   }
 }

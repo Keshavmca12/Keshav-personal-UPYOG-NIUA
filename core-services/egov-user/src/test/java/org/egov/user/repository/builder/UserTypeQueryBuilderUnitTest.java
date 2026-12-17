@@ -63,6 +63,9 @@ class UserTypeQueryBuilderUnitTest {
     void sqlAccessorMethods_returnExpectedFragments() {
         assertTrue(queryBuilder.getInsertUserQuery().contains("insert into eg_user"));
         assertTrue(queryBuilder.getUserIdByUuid().contains("uuid"));
+        assertTrue(queryBuilder.getDigilockerUpdateQuery().contains("digilockerid"));
+        assertTrue(queryBuilder.getUserPresentByUserNameAndTenant().contains("count"));
+        assertTrue(queryBuilder.getUpdateUserQuery().contains("update eg_user"));
     }
 
     @Test

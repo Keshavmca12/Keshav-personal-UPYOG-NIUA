@@ -238,4 +238,27 @@ class EncryptionDecryptionUtilTest {
         ReflectionTestUtils.invokeMethod(util, "getEncrichedandCopiedUserInfo", enrichUser);
         assertEquals("Address", util.getKeyToDecrypt(new Address(), enrichUser).get("key"));
     }
+
+    @Test
+    void encryptionDetectionPreserveRestore_andDecryptDefaults() throws Exception {
+        assertFalse((Boolean) ReflectionTestUtils.invokeMethod(util, "isEncryptedFormat", "not-a-number|c"));
+        var shortEnc = org.egov.user.domain.model.User.builder().name("1|x").build();
+        assertTrue((Boolean) ReflectionTestUtils.invokeMethod(util, "isObjectEncrypted", shortEnc));
+        var longEnc = org.egov.user.domain.model.User.builder().emailId("9|" + "c".repeat(20)).build();
+        assertTrue((Boolean) ReflectionTestUtils.invokeMethod(util, "isObjectEncrypted", longEnc));
+
+        ObjectMapper broken = mock(ObjectMapper.class);
+        when(broken.valueToTree(any())).thenThrow(new RuntimeException("tree"));
+        ReflectionTestUtils.setField(util, "objectMapper", broken);
+        assertFalse((Boolean) ReflectionTestUtils.invokeMethod(util, "isUserObjectEncrypted",
+                org.egov.user.domain.model.User.builder().uuid("u").build()));
+        ReflectionTestUtils.setField(util, "objectMapper", objectMapper);
+
+        ReflectionTestUtils.invokeMethod(util, "preserveRolesBeforeDecryption", List.of("bad-item"));
+        var solo = org.egov.user.domain.model.User.builder().uuid("solo").mobileNumber("3|c").roles(null).build();
+        ReflectionTestUtils.invokeMethod(util, "restoreRolesAfterDecryption", solo, Map.of());
+        assertNotNull(solo.getRoles());
+        ReflectionTestUtils.invokeMethod(util, "preserveRolesBeforeDecryption",
+                org.egov.user.domain.model.User.builder().uuid(null).mobileNumber("4|c").build());
+    }
 }

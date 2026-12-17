@@ -131,4 +131,65 @@ class CustomOpaqueTokenGeneratorTest {
         generator.revokeToken("tok");
         verify(redisTemplate).delete("access_token:tok");
     }
+
+    @Test
+    void generate_accessToken_preservesRolesOnDecryptedContractUser() {
+        when(context.getTokenType()).thenReturn(OAuth2TokenType.ACCESS_TOKEN);
+        Role role = new Role(org.egov.user.domain.model.Role.builder().code("CITIZEN").name("Citizen").tenantId("t").build());
+        User authUser = User.builder().id(5L).uuid("u5").userName("roleUser").mobileNumber("enc|pipe")
+                .type("CITIZEN").tenantId("t").active(true).roles(Set.of(role)).build();
+        when(context.getPrincipal()).thenReturn(
+                new UsernamePasswordAuthenticationToken(new SecureUser(authUser), null));
+        org.egov.user.domain.model.User domainWithRoles = org.egov.user.domain.model.User.builder()
+                .id(5L).uuid("u5").username("roleUser").mobileNumber("9876500000").tenantId("t")
+                .type(org.egov.user.domain.model.enums.UserType.CITIZEN).active(true)
+                .roles(Set.of(org.egov.user.domain.model.Role.builder().code("CITIZEN").name("Citizen").tenantId("t").build()))
+                .build();
+        when(userService.decryptUserWithContext(any(), any())).thenReturn(domainWithRoles);
+        assertNotNull(generator.generate(context));
+    }
+
+    @Test
+    void generate_accessToken_nullMobileAndEncryptedUsernameInLog() {
+        when(context.getTokenType()).thenReturn(OAuth2TokenType.ACCESS_TOKEN);
+        User authUser = User.builder().id(9L).uuid("u9").userName("enc|name").type("CITIZEN").tenantId("t")
+                .active(true).roles(Set.of(new Role(org.egov.user.domain.model.Role.builder()
+                        .code("CITIZEN").name("C").tenantId("t").build()))).build();
+        when(context.getPrincipal()).thenReturn(
+                new UsernamePasswordAuthenticationToken(new SecureUser(authUser), null));
+        org.egov.user.domain.model.User domain = org.egov.user.domain.model.User.builder()
+                .id(9L).uuid("u9").username("name").tenantId("t").type(org.egov.user.domain.model.enums.UserType.CITIZEN)
+                .active(true)
+                .roles(Set.of(org.egov.user.domain.model.Role.builder().code("CITIZEN").name("C").tenantId("t").build()))
+                .build();
+        when(userService.decryptUserWithContext(any(), any())).thenReturn(domain);
+        assertNotNull(generator.generate(context));
+    }
+
+    @Test
+    void convertHelpers_contractNullRolesAndDomainNullType() {
+        User contractNoRoles = User.builder().id(10L).uuid("u10").userName("n").type("CITIZEN").tenantId("t").active(true)
+                .roles(null).build();
+        assertNotNull(ReflectionTestUtils.invokeMethod(generator, "convertContractToDomainUser", contractNoRoles));
+        org.egov.user.domain.model.User domainNoType = org.egov.user.domain.model.User.builder()
+                .id(11L).uuid("u11").username("n").tenantId("t").active(true).type(null).roles(null).build();
+        assertNotNull(ReflectionTestUtils.invokeMethod(generator, "convertToContractUser", domainNoType));
+    }
+
+    @Test
+    void convertHelpers_roundTripRolesAndNullType() {
+        Role role = new Role(org.egov.user.domain.model.Role.builder().code("E").name("Emp").tenantId("t").build());
+        User contract = User.builder().id(7L).uuid("u7").userName("u7").type(null)
+                .tenantId("t").active(true).roles(Set.of(role)).build();
+        org.egov.user.domain.model.User domain = ReflectionTestUtils.invokeMethod(
+                generator, "convertContractToDomainUser", contract);
+        assertNotNull(domain);
+        org.egov.user.domain.model.User domainWithRoles = org.egov.user.domain.model.User.builder()
+                .id(8L).uuid("u8").username("u8").type(org.egov.user.domain.model.enums.UserType.EMPLOYEE)
+                .tenantId("t").active(true)
+                .roles(Set.of(org.egov.user.domain.model.Role.builder().code("E").name("Emp").tenantId("t").build()))
+                .build();
+        User back = ReflectionTestUtils.invokeMethod(generator, "convertToContractUser", domainWithRoles);
+        assertEquals(1, back.getRoles().size());
+    }
 }

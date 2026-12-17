@@ -21,6 +21,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.web.authentication.preauth.PreAuthenticatedAuthenticationToken;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.util.Set;
+
 import java.util.LinkedHashMap;
 import java.util.Set;
 
@@ -97,6 +99,38 @@ class CustomPreAuthenticatedProviderTest {
     }
 
     @Test
+    void authenticate_emptyUserType() {
+        SecureUser su = secureUser("user");
+        var details = new LinkedHashMap<String, String>();
+        details.put("tenantId", "t");
+        details.put("userType", "");
+        UsernamePasswordAuthenticationToken inner = new UsernamePasswordAuthenticationToken(su, null);
+        inner.setDetails(details);
+        assertThrows(BadCredentialsException.class,
+                () -> provider.authenticate(new PreAuthenticatedAuthenticationToken(inner, null)));
+    }
+
+    @Test
+    void authenticate_accountLockedNullTreatedAsLocked() {
+        var auth = authToken("nullLock", "t", "CITIZEN");
+        User user = user("nullLock", false);
+        user.setAccountLocked(null);
+        when(userService.getUniqueUser(any(), any(), any(), any())).thenReturn(user);
+        assertThrows(BadCredentialsException.class, () -> provider.authenticate(auth));
+    }
+
+    @Test
+    void authenticate_success_withoutAddressOrRoles() {
+        var auth = authToken("plain", "t", "CITIZEN");
+        User user = user("plain", false);
+        user.setRoles(null);
+        user.setPermanentAddress(null);
+        when(userService.getUniqueUser(any(), any(), any(), any())).thenReturn(user);
+        Authentication result = provider.authenticate(auth);
+        assertEquals("plain", ((SecureUser) result.getPrincipal()).getUsername());
+    }
+
+    @Test
     void authenticate_success_withAddress() {
         var auth = authToken("ok", "t", "CITIZEN");
         User user = user("ok", false);
@@ -121,6 +155,14 @@ class CustomPreAuthenticatedProviderTest {
     private static SecureUser secureUser(String userName) {
         return new SecureUser(org.egov.user.web.contract.auth.User.builder()
                 .userName(userName).id(1L).uuid("u").active(true).type("CITIZEN").tenantId("t").build());
+    }
+
+    @Test
+    void toAuthRole_nullRoles() {
+        @SuppressWarnings("unchecked")
+        Set<org.egov.user.web.contract.auth.Role> roles =
+                ReflectionTestUtils.invokeMethod(provider, "toAuthRole", (Object) null);
+        assertTrue(roles.isEmpty());
     }
 
     private static User user(String name, boolean locked) {

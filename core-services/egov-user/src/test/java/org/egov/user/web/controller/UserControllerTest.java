@@ -28,6 +28,7 @@ import static org.mockito.Mockito.*;
 import org.springframework.http.HttpHeaders;
 import org.springframework.web.client.HttpClientErrorException;
 
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -61,6 +62,13 @@ class UserControllerTest {
     }
 
     @Test
+    void details_nullUserDetailLogsNullBranch() {
+        when(tokenService.getUser("tok")).thenReturn(null);
+        UserController controller = new UserController(userService, tokenService);
+        assertThrows(NullPointerException.class, () -> controller.getUser("tok"));
+    }
+
+    @Test
     void details_withRoles() throws Exception {
         Role role = new Role(org.egov.user.domain.model.Role.builder().code("CITIZEN").name("C").tenantId("t").build());
         User auth = User.builder().id(1L).uuid("u").userName("n").roles(Set.of(role)).build();
@@ -68,6 +76,15 @@ class UserControllerTest {
         mockMvc.perform(post("/_details").param("access_token", "tok"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.roles[0].code").value("CITIZEN"));
+    }
+
+    @Test
+    void details_emptyNonNullRoles_skipsRoleLogLoop() throws Exception {
+        User auth = User.builder().id(1L).uuid("u").userName("n").roles(Set.of()).build();
+        when(tokenService.getUser("tok")).thenReturn(new UserDetail(new SecureUser(auth), List.of()));
+        mockMvc.perform(post("/_details").param("access_token", "tok"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.roles").isEmpty());
     }
 
     @Test
@@ -213,6 +230,16 @@ class UserControllerTest {
     }
 
     @Test
+    void search_withIdSkipsLimitCapDespiteLargePageSize() throws Exception {
+        when(userService.searchUsers(any(), anyBoolean(), any())).thenReturn(List.of(user()));
+        String body = """
+                {"RequestInfo":{"apiId":"a"},"id":[1],"tenantId":"tenantId","userType":"CITIZEN","pageSize":500}""";
+        mockMvc.perform(post("/_search").contentType(MediaType.APPLICATION_JSON).content(body)
+                        .header("x-pass-through-gateway", "true"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void search_capsZeroPageSizeForGatewayCalls() throws Exception {
         when(userService.searchUsers(any(), anyBoolean(), any())).thenReturn(List.of(user()));
         String body = """
@@ -232,6 +259,26 @@ class UserControllerTest {
     }
 
     @Test
+    void v2Search_withUuidSkipsLimitCap() throws Exception {
+        when(userService.searchUsersV2(any(), anyBoolean(), any())).thenReturn(List.of(user()));
+        String body = """
+                {"RequestInfo":{"apiId":"a"},"uuid":["u"],"userType":"CITIZEN","tenantId":"t","pageSize":500}""";
+        mockMvc.perform(post("/users/v2/_search").contentType(MediaType.APPLICATION_JSON).content(body)
+                        .header("x-pass-through-gateway", "true"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void v2Search_capsLargePageSizeForGatewayCalls() throws Exception {
+        when(userService.searchUsersV2(any(), anyBoolean(), any())).thenReturn(List.of(user()));
+        String body = """
+                {"RequestInfo":{"apiId":"a"},"userType":"CITIZEN","tenantId":"t","pageSize":500}""";
+        mockMvc.perform(post("/users/v2/_search").contentType(MediaType.APPLICATION_JSON).content(body)
+                        .header("x-pass-through-gateway", "true"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void v2Search_capsPageSizeForGatewayCalls() throws Exception {
         when(userService.searchUsersV2(any(), anyBoolean(), any())).thenReturn(List.of(user()));
         String body = """
@@ -245,6 +292,21 @@ class UserControllerTest {
     void createWithoutValidation_gatewayCallKeepsMobileValidation() throws Exception {
         UserController controller = new UserController(userService, tokenService);
         ReflectionTestUtils.setField(controller, "mobileValidationWorkaroundEnabled", "true");
+        ReflectionTestUtils.setField(controller, "IsValidationMandatory", false);
+        ReflectionTestUtils.setField(controller, "isRegWithLoginEnabled", false);
+        ReflectionTestUtils.setField(controller, "defaultSearchSize", 10);
+        ReflectionTestUtils.setField(controller, "isDigiLockerRegistration", true);
+        mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
+        when(userService.createUser(any(), any())).thenReturn(user());
+        mockMvc.perform(post("/users/_createnovalidate").contentType(MediaType.APPLICATION_JSON).content(CREATE_BODY)
+                        .header("x-pass-through-gateway", "true"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void createWithoutValidation_workaroundDisabledForGatewayCall() throws Exception {
+        UserController controller = new UserController(userService, tokenService);
+        ReflectionTestUtils.setField(controller, "mobileValidationWorkaroundEnabled", "false");
         ReflectionTestUtils.setField(controller, "IsValidationMandatory", false);
         ReflectionTestUtils.setField(controller, "isRegWithLoginEnabled", false);
         ReflectionTestUtils.setField(controller, "defaultSearchSize", 10);

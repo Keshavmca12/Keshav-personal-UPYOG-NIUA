@@ -35,6 +35,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -319,6 +320,28 @@ class UserRepositoryUnitTest {
         userRepository.create(User.builder().tenantId("pb").username("addr").type(UserType.CITIZEN)
                 .roles(new HashSet<>(Set.of(Role.builder().code("CITIZEN").tenantId("pb").build())))
                 .loggedInUserId(1L).correspondenceAddress(emptyAddr).build());
+    }
+
+    @Test
+    void nullAddressHelpers_enrichRolesAndInvalidEnumPut() {
+        assertNull(ReflectionTestUtils.invokeMethod(userRepository, "saveAddress", null, 1L, "pb"));
+        assertNull(ReflectionTestUtils.invokeMethod(userRepository, "saveAddressV2", null, 1L, "pb"));
+
+        User nullRoles = User.builder().id(3L).uuid("nr").tenantId("pb").roles(null).build();
+        ReflectionTestUtils.invokeMethod(userRepository, "enrichRoles", List.of(nullRoles));
+
+        java.util.Map<String, Object> invalidEnumMap = new java.util.HashMap<>();
+        ReflectionTestUtils.invokeMethod(UserRepository.class, "putEnumAsString", invalidEnumMap, "bg",
+                BloodGroup.A_POSITIVE, new BloodGroup[] {BloodGroup.B_POSITIVE});
+        assertEquals("", invalidEnumMap.get("bg"));
+
+        ReflectionTestUtils.setField(userRepository, "addressMandatoryFieldsEnabled", true);
+        Role role = Role.builder().code("CITIZEN").tenantId("pb").build();
+        when(roleRepository.findRolesByCode(any(), any())).thenReturn(Set.of(
+                Role.builder().code("CITIZEN").name("C").description("d").tenantId("pb").build()));
+        userRepository.createWithAddressV2(User.builder().tenantId("pb").username("skipV2").type(UserType.CITIZEN)
+                .roles(new HashSet<>(Set.of(role))).loggedInUserId(1L)
+                .addresses(new HashSet<>(Set.of(Address.builder().type(AddressType.OTHER).build()))).build());
     }
 
 }

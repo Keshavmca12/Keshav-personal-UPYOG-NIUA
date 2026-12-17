@@ -521,6 +521,100 @@ class CustomAuthenticationControllerTest {
     }
 
     @Test
+    void authenticate_password_missingOnlyPassword() {
+        when(request.getParameter("username")).thenReturn("user");
+        when(request.getParameter("password")).thenReturn(null);
+        when(request.getParameter("tenantId")).thenReturn("pg");
+        when(request.getParameter("userType")).thenReturn("CITIZEN");
+        ResponseEntity<?> response = (ResponseEntity<?>) controller.authenticate(
+                "password", "user", null, "pg", "CITIZEN", null, null, request);
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+    }
+
+    @Test
+    void authenticate_password_missingOnlyUserType() {
+        when(request.getParameter("username")).thenReturn("user");
+        when(request.getParameter("password")).thenReturn("pwd");
+        when(request.getParameter("tenantId")).thenReturn("pg");
+        when(request.getParameter("userType")).thenReturn(null);
+        ResponseEntity<?> response = (ResponseEntity<?>) controller.authenticate(
+                "password", "user", "pwd", "pg", null, null, null, request);
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+    }
+
+    @Test
+    void authenticate_password_nullUserOnSecureUserSkipsUserBlock() {
+        SecureUser principal = mock(SecureUser.class);
+        when(principal.getUser()).thenReturn(null);
+        when(principal.getUsername()).thenReturn("u22");
+        Authentication authentication = mock(Authentication.class);
+        when(authentication.isAuthenticated()).thenReturn(true);
+        when(authentication.getPrincipal()).thenReturn(principal);
+        when(authenticationManager.authenticate(any())).thenReturn(authentication);
+        ResponseEntity<?> response = (ResponseEntity<?>) controller.authenticate(
+                "password", "u22", "pwd", "pg", "CITIZEN", null, null, request);
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+    }
+
+    @Test
+    void authenticate_password_missingOnlyTenantId() {
+        when(request.getParameter(anyString())).thenReturn(null);
+        ResponseEntity<?> response = (ResponseEntity<?>) controller.authenticate(
+                "password", "user", "pwd", null, "CITIZEN", null, null, request);
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+    }
+
+    @Test
+    void authenticate_password_nullSecureUserOnPrincipal() {
+        org.egov.user.web.contract.auth.User authUser = org.egov.user.web.contract.auth.User.builder()
+                .id(20L).userName("noUuid").tenantId("pg").type("CITIZEN").active(true).build();
+        Authentication authentication = mock(Authentication.class);
+        when(authentication.isAuthenticated()).thenReturn(true);
+        when(authentication.getPrincipal()).thenReturn(new SecureUser(authUser));
+        when(authenticationManager.authenticate(any())).thenReturn(authentication);
+        when(request.getRemoteAddr()).thenReturn("127.0.0.1");
+
+        ResponseEntity<?> response = (ResponseEntity<?>) controller.authenticate(
+                "password", "noUuid", "pwd", "pg", "CITIZEN", null, null, request);
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        verify(userService, never()).resetFailedLoginAttempts(any(org.egov.user.web.contract.auth.User.class));
+    }
+
+    @Test
+    void authenticate_badCredentials_usesXRealIpWhenForwardedForAbsent() {
+        when(request.getHeader("X-Forwarded-For")).thenReturn("");
+        when(request.getHeader("X-Real-IP")).thenReturn("198.18.0.2");
+        when(authenticationManager.authenticate(any())).thenThrow(new BadCredentialsException("bad"));
+        when(request.getParameter("username")).thenReturn("user");
+        when(request.getParameter("password")).thenReturn("pwd");
+        when(request.getParameter("tenantId")).thenReturn("pg");
+        when(request.getParameter("userType")).thenReturn("CITIZEN");
+        when(userService.getUniqueUser(anyString(), anyString(), any(), any(RequestInfo.class)))
+                .thenReturn(User.builder().uuid("u").username("user").tenantId("pg").type(UserType.CITIZEN).build());
+
+        ResponseEntity<?> response = (ResponseEntity<?>) controller.authenticate(
+                "password", "user", "pwd", "pg", "CITIZEN", null, null, request);
+        assertEquals(HttpStatus.UNAUTHORIZED, response.getStatusCode());
+        verify(userService).handleFailedLogin(any(), eq("198.18.0.2"), any());
+    }
+
+    @Test
+    void authenticate_password_usernameProvidedSkipsMobileFallback() {
+        when(request.getParameter("mobileNumber")).thenReturn("1111111111");
+        org.egov.user.web.contract.auth.User authUser = org.egov.user.web.contract.auth.User.builder()
+                .id(21L).uuid("u21").userName("direct").tenantId("pg").type("CITIZEN").active(true).build();
+        Authentication authentication = mock(Authentication.class);
+        when(authentication.isAuthenticated()).thenReturn(true);
+        when(authentication.getPrincipal()).thenReturn(new SecureUser(authUser));
+        when(authenticationManager.authenticate(any())).thenReturn(authentication);
+        when(request.getRemoteAddr()).thenReturn("127.0.0.1");
+
+        ResponseEntity<?> response = (ResponseEntity<?>) controller.authenticate(
+                "password", "direct", "pwd", "pg", "CITIZEN", null, null, request);
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+    }
+
+    @Test
     void jwtRefreshAndClientCredentials_userNullBranches() {
         ReflectionTestUtils.setField(controller, "tokenFormat", "jwt");
         org.egov.user.web.contract.auth.User authUser = org.egov.user.web.contract.auth.User.builder()

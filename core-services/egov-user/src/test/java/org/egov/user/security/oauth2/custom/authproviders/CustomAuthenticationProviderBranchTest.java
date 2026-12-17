@@ -112,6 +112,107 @@ class CustomAuthenticationProviderBranchTest {
         assertNotNull(contract);
     }
 
+    @Test
+    void authenticate_passwordInternalCallStillValidatesPassword() {
+        String raw = "Secret@1";
+        Map<String, String> d = details("t", "EMPLOYEE");
+        d.put("isInternal", "true");
+        var auth = token("emp", raw, d);
+        User user = User.builder().id(1L).uuid("u").username("emp").password(passwordEncoder.encode(raw))
+                .active(true).tenantId("t").type(UserType.EMPLOYEE).accountLocked(Boolean.FALSE).build();
+        when(userService.getUniqueUser(any(), any(), any(), any())).thenReturn(user);
+        when(encryptionDecryptionUtil.decryptObject(anyList(), anyString(), any(), any())).thenReturn(List.of(user));
+        assertNotNull(provider.authenticate(auth));
+    }
+
+    @Test
+    void getUserType_defaultsWhenDetailsNotMap() {
+        var auth = new UsernamePasswordAuthenticationToken("u", "p");
+        auth.setDetails("not-map");
+        assertEquals("CITIZEN", ReflectionTestUtils.invokeMethod(provider, "getUserType", auth));
+    }
+
+    @Test
+    void toAuthRole_nullReturnsEmptySet() {
+        @SuppressWarnings("unchecked")
+        Set<org.egov.user.web.contract.auth.Role> roles =
+                ReflectionTestUtils.invokeMethod(provider, "toAuthRole", (Object) null);
+        assertTrue(roles.isEmpty());
+    }
+
+    @Test
+    void authenticate_accountLockedExplicitFalseSkipsUnlockBlock() {
+        String raw = "Secret@1";
+        var auth = token("emp", raw, details("t", "EMPLOYEE"));
+        User user = User.builder().id(1L).uuid("u").username("emp").password(passwordEncoder.encode(raw))
+                .active(true).tenantId("t").type(UserType.EMPLOYEE).accountLocked(Boolean.FALSE)
+                .roles(Set.of(Role.builder().code("EMP").name("E").tenantId("t").build()))
+                .permanentAddress(Address.builder().city("C").build()).build();
+        when(userService.getUniqueUser(any(), any(), any(), any())).thenReturn(user);
+        when(encryptionDecryptionUtil.decryptObject(anyList(), anyString(), any(), any())).thenReturn(List.of(user));
+        assertNotNull(provider.authenticate(auth));
+    }
+
+    @Test
+    void authenticate_citizenOtpFixedOtpNullAndEmptyBranches() {
+        ReflectionTestUtils.setField(provider, "citizenLoginPasswordOtpEnabled", true);
+        ReflectionTestUtils.setField(provider, "fixedOTPEnabled", true);
+        ReflectionTestUtils.setField(provider, "fixedOTPPassword", null);
+        var auth = token("cit", "111111", details("t", "CITIZEN"));
+        User user = User.builder().id(1L).uuid("u").username("cit").active(true).tenantId("t").type(UserType.CITIZEN)
+                .roles(Set.of(Role.builder().code("CITIZEN").name("C").tenantId("t").build())).build();
+        when(userService.getUniqueUser(any(), any(), any(), any())).thenReturn(user);
+        when(userService.validateOtp(any())).thenReturn(true);
+        when(encryptionDecryptionUtil.decryptObject(anyList(), anyString(), any(), any())).thenReturn(List.of(user));
+        assertNotNull(provider.authenticate(auth));
+
+        ReflectionTestUtils.setField(provider, "fixedOTPPassword", "");
+        assertNotNull(provider.authenticate(token("cit2", "222222", details("t", "CITIZEN"))));
+    }
+
+    @Test
+    void authenticate_decryptBlockWithNullRolesAndNullUserType() {
+        String raw = "Secret@1";
+        var auth = token("u", raw, Map.of("tenantId", "t"));
+        User user = User.builder().id(1L).uuid("u").username("u").password(passwordEncoder.encode(raw))
+                .active(true).tenantId("t").type(null).roles(null)
+                .permanentAddress(Address.builder().build()).build();
+        when(userService.getUniqueUser(any(), any(), any(), any())).thenReturn(user);
+        when(encryptionDecryptionUtil.decryptObject(anyList(), anyString(), any(), any())).thenReturn(null);
+        assertNotNull(provider.authenticate(auth));
+    }
+
+    @Test
+    void getUser_logsNonNullRoles() {
+        User domain = User.builder().id(1L).uuid("u").username("u").active(true).tenantId("t")
+                .type(UserType.EMPLOYEE)
+                .roles(Set.of(Role.builder().code("E").name("Emp").tenantId("t").build()))
+                .permanentAddress(Address.builder().city("City").build()).build();
+        assertNotNull(ReflectionTestUtils.invokeMethod(provider, "getUser", domain));
+    }
+
+    @Test
+    void authenticate_otpInternalFalseStillValidates() {
+        ReflectionTestUtils.setField(provider, "citizenLoginPasswordOtpEnabled", true);
+        Map<String, String> d = details("t", "CITIZEN");
+        d.put("isInternal", "false");
+        var auth = token("cit", "999999", d);
+        User user = User.builder().id(1L).uuid("u").username("cit").active(true).tenantId("t").type(UserType.CITIZEN)
+                .roles(Set.of(Role.builder().code("CITIZEN").name("C").tenantId("t").build())).build();
+        when(userService.getUniqueUser(any(), any(), any(), any())).thenReturn(user);
+        when(userService.validateOtp(any())).thenReturn(true);
+        when(encryptionDecryptionUtil.decryptObject(anyList(), anyString(), any(), any())).thenReturn(List.of(user));
+        assertNotNull(provider.authenticate(auth));
+    }
+
+    @Test
+    void isPasswordMatch_nullAuthenticationDetails() {
+        String raw = "Secret@1";
+        User user = User.builder().id(1L).username("u").password(passwordEncoder.encode(raw)).build();
+        assertTrue((Boolean) ReflectionTestUtils.invokeMethod(
+                provider, "isPasswordMatch", false, raw, user, new UsernamePasswordAuthenticationToken("u", raw)));
+    }
+
     private static UsernamePasswordAuthenticationToken token(String user, String pass, Map<String, String> details) {
         var auth = new UsernamePasswordAuthenticationToken(user, pass);
         auth.setDetails(details);

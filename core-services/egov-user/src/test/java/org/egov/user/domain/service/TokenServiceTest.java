@@ -202,4 +202,40 @@ class TokenServiceTest {
         return m;
     }
 
+    @Test
+    void opaqueDecryptSuccess_nullRolesAndLongUserId() {
+        when(authorizationService.findByToken("op", OAuth2TokenType.ACCESS_TOKEN)).thenReturn(null);
+        Map<String, Object> userReq = opaqueUser();
+        userReq.put("id", 18L);
+        userReq.put("roles", null);
+        when(valueOperations.get("access_token:op")).thenReturn(Map.of("UserRequest", userReq));
+        org.egov.user.domain.model.User decrypted = org.egov.user.domain.model.User.builder().id(18L).username("plain")
+                .roles(Set.of(org.egov.user.domain.model.Role.builder().code("EMP").build())).type(UserType.EMPLOYEE).build();
+        when(userService.decryptUserWithContext(any(), any())).thenReturn(decrypted);
+        UserDetail detail = tokenService.getUser("op");
+        assertNotNull(detail.getSecureUser().getUser().getRoles());
+    }
+
+    @Test
+    void convertHelpers_nullTypeAndRoles() {
+        org.egov.user.web.contract.auth.User contract = User.builder().id(1L).uuid("u").userName("n")
+                .type(null).roles(null).build();
+        org.egov.user.domain.model.User domain = ReflectionTestUtils.invokeMethod(tokenService, "convertContractToDomainUser", contract);
+        assertNotNull(domain.getRoles());
+        assertTrue(domain.getRoles().isEmpty());
+        org.egov.user.domain.model.User back = org.egov.user.domain.model.User.builder().id(1L).uuid("u")
+                .username("n").type(null).roles(null).active(true).build();
+        User contractBack = ReflectionTestUtils.invokeMethod(tokenService, "convertToContractUser", back);
+        assertNotNull(contractBack.getRoles());
+    }
+
+    @Test
+    void extractRoles_unexpectedItemType() {
+        Map<String, Object> req = new HashMap<>();
+        req.put("roles", List.of(42));
+        @SuppressWarnings("unchecked")
+        HashSet<Role> roles = ReflectionTestUtils.invokeMethod(tokenService, "extractRolesFromUserRequest", req);
+        assertTrue(roles.isEmpty());
+    }
+
 }

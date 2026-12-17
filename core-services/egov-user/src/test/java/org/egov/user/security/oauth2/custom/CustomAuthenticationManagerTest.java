@@ -92,4 +92,50 @@ class CustomAuthenticationManagerTest {
     void getAuthenticationProviders() {
         assertEquals(2, manager.getAuthenticationProviders().size());
     }
+
+    @Test
+    void authenticate_triesNextProviderWhenFirstReturnsNull() {
+        AuthenticationProvider first = mock(AuthenticationProvider.class);
+        AuthenticationProvider second = mock(AuthenticationProvider.class);
+        manager = new CustomAuthenticationManager(List.of(first, second));
+        UsernamePasswordAuthenticationToken input = new UsernamePasswordAuthenticationToken("u", "p");
+        UsernamePasswordAuthenticationToken result =
+                new UsernamePasswordAuthenticationToken("u", null, List.of(new SimpleGrantedAuthority("ROLE_X")));
+        when(first.supports(any())).thenReturn(true);
+        when(second.supports(any())).thenReturn(true);
+        when(first.authenticate(input)).thenReturn(null);
+        when(second.authenticate(input)).thenReturn(result);
+        assertSame(result, manager.authenticate(input));
+    }
+
+    @Test
+    void authenticate_rethrowsInternalAuthenticationServiceException() {
+        UsernamePasswordAuthenticationToken input = new UsernamePasswordAuthenticationToken("u", "p");
+        when(supportingProvider.supports(any())).thenReturn(true);
+        when(supportingProvider.authenticate(input))
+                .thenThrow(new InternalAuthenticationServiceException("internal"));
+        assertThrows(InternalAuthenticationServiceException.class, () -> manager.authenticate(input));
+    }
+
+    @Test
+    void copyDetails_skipsWhenDestinationAlreadyHasDetails() {
+        UsernamePasswordAuthenticationToken input = new UsernamePasswordAuthenticationToken("u", "p");
+        input.setDetails("from-source");
+        UsernamePasswordAuthenticationToken result = new UsernamePasswordAuthenticationToken("u", null, List.of());
+        result.setDetails("existing");
+        when(supportingProvider.supports(any())).thenReturn(true);
+        when(supportingProvider.authenticate(input)).thenReturn(result);
+        manager.authenticate(input);
+        assertEquals("existing", result.getDetails());
+    }
+
+    @Test
+    void authenticate_nonCredentialsContainerResultKeepsErasePath() {
+        manager.setEraseCredentialsAfterAuthentication(true);
+        UsernamePasswordAuthenticationToken input = new UsernamePasswordAuthenticationToken("u", "secret");
+        Authentication result = mock(Authentication.class);
+        when(supportingProvider.supports(any())).thenReturn(true);
+        when(supportingProvider.authenticate(input)).thenReturn(result);
+        assertSame(result, manager.authenticate(input));
+    }
 }

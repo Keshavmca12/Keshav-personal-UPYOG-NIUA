@@ -3,6 +3,8 @@ package org.egov.user.repository.rowmapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.egov.user.domain.model.enums.Gender;
 import org.egov.user.domain.model.enums.UserType;
+
+import java.sql.SQLException;
 import org.junit.jupiter.api.Test;
 
 import java.sql.ResultSet;
@@ -67,6 +69,64 @@ class UserResultSetExtractorBranchTest {
         var user = extractor.extractData(rs).get(0);
         assertEquals(Gender.TRANSGENDER, ((org.egov.user.domain.model.User) user).getGender());
         assertNull(((org.egov.user.domain.model.User) user).getType());
+    }
+
+    @Test
+    void extractData_femaleGenderBranch() throws Exception {
+        UserResultSetExtractor extractor = new UserResultSetExtractor(new ObjectMapper());
+        ResultSetMetaData md = mock(ResultSetMetaData.class);
+        when(md.getColumnCount()).thenReturn(2);
+        ResultSet rs = mock(ResultSet.class);
+        when(rs.getMetaData()).thenReturn(md);
+        when(rs.next()).thenReturn(true, false);
+        when(rs.getLong("id")).thenReturn(3L);
+        stubUser(rs);
+        when(rs.getInt("gender")).thenReturn(1);
+        when(rs.getString("role_code")).thenReturn(null);
+        when(rs.getLong("addr_id")).thenReturn(0L);
+        assertEquals(Gender.FEMALE, ((org.egov.user.domain.model.User) extractor.extractData(rs).get(0)).getGender());
+    }
+
+    @Test
+    void extractData_mergesDuplicateUserRows() throws Exception {
+        UserResultSetExtractor extractor = new UserResultSetExtractor(new ObjectMapper());
+        ResultSetMetaData md = mock(ResultSetMetaData.class);
+        when(md.getColumnCount()).thenReturn(2);
+        ResultSet rs = mock(ResultSet.class);
+        when(rs.getMetaData()).thenReturn(md);
+        when(rs.next()).thenReturn(true, true, false);
+        when(rs.getLong("id")).thenReturn(4L);
+        stubUser(rs);
+        when(rs.getInt("gender")).thenReturn(2);
+        when(rs.getString("role_code")).thenReturn("R1", "R2");
+        when(rs.getString("role_tenantid")).thenReturn("pb");
+        when(rs.getLong("addr_id")).thenReturn(0L);
+        assertEquals(1, extractor.extractData(rs).size());
+    }
+
+    @Test
+    void v2_metaDataSqlExceptionAndGenders() throws Exception {
+        UserResultSetExtractorV2 extractor = new UserResultSetExtractorV2(new ObjectMapper());
+        ResultSetMetaData badMd = mock(ResultSetMetaData.class);
+        when(badMd.getColumnCount()).thenReturn(1);
+        when(badMd.getColumnLabel(1)).thenThrow(new SQLException("boom"));
+        ResultSet badRs = mock(ResultSet.class);
+        when(badRs.getMetaData()).thenReturn(badMd);
+        assertThrows(RuntimeException.class, () -> extractor.extractData(badRs));
+
+        ResultSetMetaData md = mock(ResultSetMetaData.class);
+        when(md.getColumnCount()).thenReturn(2);
+        when(md.getColumnLabel(1)).thenReturn("id");
+        when(md.getColumnLabel(2)).thenReturn("tenantid");
+        ResultSet rs = mock(ResultSet.class);
+        when(rs.getMetaData()).thenReturn(md);
+        when(rs.next()).thenReturn(true, false);
+        when(rs.getLong("id")).thenReturn(6L);
+        stubUser(rs);
+        when(rs.getInt("gender")).thenReturn(3);
+        when(rs.getString("role_code")).thenReturn("CITIZEN");
+        when(rs.getString("role_tenantid")).thenReturn("pb");
+        assertEquals(Gender.OTHERS, extractor.extractData(rs).get(0).getGender());
     }
 
     private static void stubUser(ResultSet rs) throws Exception {
