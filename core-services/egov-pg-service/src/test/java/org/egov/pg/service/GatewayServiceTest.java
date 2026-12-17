@@ -104,7 +104,29 @@ public class GatewayServiceTest {
     @Test
     public void isGatewayActiveTest() {
         assertTrue(gatewayService.isGatewayActive("PAYTM"));
+        assertTrue(gatewayService.isGatewayActive("paytm"));
         assertFalse(gatewayService.isGatewayActive("DISABLED"));
         assertFalse(gatewayService.isGatewayActive("MISSING"));
+    }
+
+    @Test
+    public void initiateTxnAcceptsMixedCaseGatewayNameTest() {
+        Transaction transaction = Transaction.builder().gateway("paytm").build();
+        URI uri = gatewayService.initiateTxn(transaction);
+        assertEquals("https://gateway/pay", uri.toString());
+    }
+
+    @Test(expected = IllegalStateException.class)
+    public void nullGatewayListThrowsTest() {
+        new GatewayService(null);
+    }
+
+    @Test
+    public void emptyGatewayListStillResolvesPgTxnLabelTest() {
+        GatewayService empty = new GatewayService(Collections.emptyList());
+        Optional<String> txnId = empty.getTxnId(
+                Collections.singletonMap(PgConstants.PG_TXN_IN_LABEL, "ONLY-PG-LABEL"));
+        assertTrue(txnId.isPresent());
+        assertEquals("ONLY-PG-LABEL", txnId.get());
     }
 }

@@ -22,6 +22,9 @@ public class GatewayService {
 
     @Autowired
     public GatewayService(List<Gateway> gateways) {
+        if (Objects.isNull(gateways)) {
+            throw new IllegalStateException("No gateways found, spring initialization failed.");
+        }
         this.gateways = Collections.unmodifiableList(gateways);
         initialize();
     }
@@ -87,20 +90,22 @@ public class GatewayService {
 
 
     public boolean isGatewayActive(String gateway) {
-        return gatewayMap.containsKey(gateway) && gatewayMap.get(gateway).isActive();
+        String key = normalizeGatewayKey(gateway);
+        return gatewayMap.containsKey(key) && gatewayMap.get(key).isActive();
     }
 
     private Gateway getGateway(String gateway) {
-        return gatewayMap.get(gateway).getGateway();
+        return gatewayMap.get(normalizeGatewayKey(gateway)).getGateway();
+    }
+
+    private static String normalizeGatewayKey(String gateway) {
+        return gateway == null ? null : gateway.toUpperCase();
     }
 
 
     private void initialize() {
         // Try getting txnid from request param that was set by pg in callback
         txnIdsKeySet.add(PgConstants.PG_TXN_IN_LABEL);
-
-        if (Objects.isNull(gateways))
-            throw new IllegalStateException("No gateways found, spring initialization failed.");
 
         if (!gateways.isEmpty() && gatewayMap.isEmpty())
             gateways.forEach(gateway -> {
