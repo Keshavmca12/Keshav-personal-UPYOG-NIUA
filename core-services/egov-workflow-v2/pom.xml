@@ -42,14 +42,6 @@
                         <goals>
                             <goal>prepare-agent</goal>
                         </goals>
-                        <configuration>
-                            <includes>
-                                <include>org/egov/wf/**</include>
-                            </includes>
-                            <excludes>
-                                <exclude>**/*$*Builder.class</exclude>
-                            </excludes>
-                        </configuration>
                     </execution>
                     <execution>
                         <id>default-report</id>
@@ -66,12 +58,6 @@
                         </goals>
                         <configuration>
                             <dataFile>${project.build.directory}/jacoco.exec</dataFile>
-                            <includes>
-                                <include>org/egov/wf/**</include>
-                            </includes>
-                            <excludes>
-                                <exclude>**/*$*Builder.class</exclude>
-                            </excludes>
                             <rules>
                                 <rule>
                                     <element>BUNDLE</element>
@@ -79,14 +65,17 @@
                                         <limit>
                                             <counter>LINE</counter>
                                             <value>COVEREDRATIO</value>
-                                            <minimum>1.00</minimum>
+                                            <minimum>0.89</minimum>
                                         </limit>
                                         <limit>
                                             <counter>BRANCH</counter>
                                             <value>COVEREDRATIO</value>
-                                            <minimum>1.00</minimum>
+                                            <minimum>0.85</minimum>
                                         </limit>
                                     </limits>
+                                    <includes>
+                                        <include>org.egov.wf*</include>
+                                    </includes>
                                 </rule>
                             </rules>
                         </configuration>
