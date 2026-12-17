@@ -1,73 +1,134 @@
 openapi: 3.0.0
 info:
-  version: 1.0.0
+  version: 1.1.0
   title: National Dashboard Data Ingest
   description: |
-    ### API specs for Data ingest in National Dashboard ###
-    The API provides a way to ingest key performance metrics for modules in the National Dashboard system so as to provide a combined view of all states data metrics in National Dashboards`
+    APIs for ingesting National Dashboard metrics, master data, bulk S3 spreadsheet jobs, and
+    missing-state notification emails. All paths are served under context path `/national-dashboard`.
   contact:
     name: Client Placeholder
     email: client@email.com
 x-module: DSS
 x-common-path: 'https://raw.githubusercontent.com/egovernments/DIGIT-OSS/master/core-services/docs/common-contract.yml'
+servers:
+  - url: /national-dashboard
+    description: Service context path (see server.servlet.context-path)
 paths:
-  /national-dashboard/metric/_ingest:
+  /metric/_ingest:
     post:
-      summary: API to ingest metrics in national dashboards on daily basis
-      description: Ingest data metrics for given module
+      summary: Ingest operational metrics for National Dashboard modules
+      description: |
+        Accepts one or more metric rows (`Data` array). Rows are validated, flattened, and published
+        for indexing. Wrapped with external API audit logging (`national-dashboard-metric-ingest`).
       tags:
-        - Data Ingest
+        - Metric Ingest
       requestBody:
+        required: true
+        description: UPYOG ingest payload with `RequestInfo` and non-empty `Data` list.
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/IngestRequest'
-        description: Request schema.
-        required: true
       responses:
-        '202':
-          description: Data ingested successfully
+        '200':
+          description: Metrics accepted and ingest hashes returned
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/IngestResponse'
         '400':
-          description: Failed to ingest the data
+          description: Validation or business rule failure (`CustomException` / tracer error envelope)
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: 'https://raw.githubusercontent.com/egovernments/DIGIT-OSS/master/core-services/docs/common-contract.yml#/components/schemas/ErrorRes'
-  /national-dashboard/masterdata/_ingest:
+  /masterdata/_ingest:
     post:
-      summary: Ingests master data in DSS system
-      description: Ingest data master data like target metrics for given module
+      summary: Ingest static master data for DSS dashboards
+      description: Ingest master or target metrics (for example budget and census fields) for a module and financial year.
       tags:
         - Master Data Ingest
       requestBody:
+        required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/MasterDataRequest'
-        description: Request schema.
-        required: true
       responses:
-        '202':
-          description: Data ingested successfully
+        '200':
+          description: Master data ingested successfully
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/MasterDataResponse'
         '400':
-          description: Failed to ingest the data
+          description: Validation or business rule failure
           content:
-            '*/*':
+            application/json:
+              schema:
+                $ref: 'https://raw.githubusercontent.com/egovernments/DIGIT-OSS/master/core-services/docs/common-contract.yml#/components/schemas/ErrorRes'
+  /bulk/v1/_init:
+    post:
+      summary: Initialize asynchronous bulk ingestion from an S3 file
+      description: |
+        Validates bulk file metadata, enqueues a Kafka message on `bulk-ingest-init`, and returns a
+        structured status (`SUCCESS`, `ALREADY_PRESENT`, or `FAILED`). Invalid payloads raise tracer
+        errors before queueing.
+      tags:
+        - Bulk Ingest
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkIngestInitRequest'
+      responses:
+        '200':
+          description: Init accepted or file already queued (`statusCode` 1 or 2)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkIngestInitResponse'
+        '400':
+          description: Invalid init request (`EG_NDI_INVALID_INIT_REQUEST`)
+          content:
+            application/json:
+              schema:
+                $ref: 'https://raw.githubusercontent.com/egovernments/DIGIT-OSS/master/core-services/docs/common-contract.yml#/components/schemas/ErrorRes'
+        '500':
+          description: Queue or internal failure (`statusCode` 3, HTTP 500 with response body)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkIngestInitResponse'
+  /email/_sendEmail:
+    post:
+      summary: Email states that have not submitted dashboard data
+      description: |
+        Triggers notification emails for states missing ingest activity. Writes directly to the servlet
+        response stream; no JSON response body is defined on success.
+      tags:
+        - Email
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailRequest'
+      responses:
+        '200':
+          description: Email dispatch invoked (empty body)
+        '400':
+          description: Request processing failure
+          content:
+            application/json:
               schema:
                 $ref: 'https://raw.githubusercontent.com/egovernments/DIGIT-OSS/master/core-services/docs/common-contract.yml#/components/schemas/ErrorRes'
 components:
   schemas:
     Data:
       type: object
-      description: 'Data object containing metrics that are to be ingested for DSS Dashboards'
+      description: One metric ingest row for DSS dashboards.
       properties:
         date:
           type: string
@@ -75,46 +136,36 @@ components:
           example: "30-01-2022"
         module:
           type: string
-          description: Module code for which data is ingested. Module code mapping is as follows
-            "PT" -> "Property Tax",
-            "TL" -> "Trade License",
-            "WS" -> "Water and Sewerage",
-            "OBPS" -> "Online Building Permission System",
-            "FIRENOC" ->"Fire Noc" ,
-            "PGR"-> "Public Grievance Redressal",
-            "MCOLLECT" -> "Miscellaneous Collection",
-            "COMMON" -> "Common attributes required for overview"
-
-          enum: [PT, PGR, WS, SW, OBPS, FIRENOC, TL, MCOLLECT, COMMON]
+          description: |
+            Module code. Common values include PT, PGR, WS, SW, OBPS, FIRENOC, TL, MCOLLECT, COMMON,
+            BPA, BIRTH, DEATH, FSM, FINANCE, PTR, EWASTE, ECHALLAN, ADV, CHB, SV, and CF.
           example: PT
         ward:
           type: string
-          description: Ward Name
           minLength: 1
           maxLength: 64
           example: "Ajit Nagar"
         ulb:
           type: string
-          description: ULB name
           minLength: 1
           maxLength: 64
           example: "amritsar"
         region:
           type: string
-          description: The Region or District
           minLength: 1
           maxLength: 64
           example: "Amritsar-MC"
         state:
           type: string
-          description: Name of the state which is pushing data
-          example: Punjab
           minLength: 1
           maxLength: 64
+          example: Punjab
         metrics:
           type: object
-          description: Key-value pairs of metric_names to metric_values
-          example: '{"tenantId":"pb.amritsar","state":"Punjab","ward":"Ajit Nagar","DDR":"Amritsar","transactions":2345,"totalApplications":2100,"assessedProperties":1400,"propertiesRegistered":[{"groupBy":"FinancialYear","buckets":[{"name":"2019-20","value":300},{"name":"2020-21","value":1100},{"name":"2021-22","value":100}]}],"totalCollection":[{"groupBy":"UsageCategory","buckets":[{"name":"RESIDENTIAL","value":8000},{"name":"COMMERCIAL","value":7500},{"name":"INDUSTRIAL","value":8500}]}],"propertyTax":[{"groupBy":"UsageCategory","buckets":[{"name":"RESIDENTIAL","value":8000},{"name":"COMMERCIAL","value":1000},{"name":"INDUSTRIAL","value":2000}]}],"cess":[{"groupBy":"UsageCategory","buckets":[{"name":"RESIDENTIAL","value":1500},{"name":"COMMERCIAL","value":700},{"name":"INDUSTRIAL","value":800}]}],"rebate":[{"groupBy":"UsageCategory","buckets":[{"name":"RESIDENTIAL","value":1000},{"name":"COMMERCIAL","value":0},{"name":"INDUSTRIAL","value":0}]}],"penalty":[{"groupBy":"UsageCategory","buckets":[{"name":"RESIDENTIAL","value":3000},{"name":"COMMERCIAL","value":1000},{"name":"INDUSTRIAL","value":2000}]}],"interest":[{"groupBy":"UsageCategory","buckets":[{"name":"RESIDENTIAL","value":1800},{"name":"COMMERCIAL","value":1000},{"name":"INDUSTRIAL","value":1200}]}]}'
+          additionalProperties: true
+          description: Metric name to value map (scalars or grouped array metrics per module field mapping).
+        auditDetails:
+          $ref: 'https://raw.githubusercontent.com/egovernments/DIGIT-OSS/master/core-services/docs/common-contract.yml#/components/schemas/AuditDetails'
       required:
         - date
         - module
@@ -125,63 +176,59 @@ components:
         - metrics
     IngestRequest:
       type: object
-      description: Request object to ingest data in DSS system
+      description: Request object to ingest metric data in the DSS system.
       properties:
         RequestInfo:
           $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/PT_APPLY_PAY/docs/common/contracts/v1-1-1.yml#/components/schemas/RequestHeader'
         Data:
-          $ref: '#/components/schemas/Data'
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/Data'
       required:
         - RequestInfo
         - Data
-
     IngestResponse:
       type: object
-      description: Response object
       properties:
-        responseInfo:
+        ResponseInfo:
           $ref: 'https://raw.githubusercontent.com/egovernments/DIGIT-OSS/master/core-services/docs/common-contract.yml#/components/schemas/ResponseHeader'
-
-
+        responseHash:
+          type: array
+          items:
+            type: integer
+          description: Per-row hash values produced during ingest processing.
     MasterData:
       type: object
-      description: 'Data object containing static master data to be ingested for DSS Dashboards'
+      description: Static master data row for DSS dashboards.
       properties:
         financialYear:
           type: string
-          description: Financial Year for which the master data is configured
+          description: Financial year in YYYY-YY format
           example: "2022-23"
         module:
           type: string
-          description: Module for which data is ingested
           example: PT
         ulb:
           type: string
-          description: ULB name
           minLength: 1
           maxLength: 64
           example: "amritsar"
         region:
           type: string
-          description: The Region or District
           minLength: 1
           maxLength: 64
           example: "Amritsar-MC"
         state:
           type: string
-          description: Name of the state which is pushing data
-          example: Punjab
           minLength: 1
           maxLength: 64
+          example: Punjab
         metrics:
           type: object
-          description: Key-value pairs of metric_names to metric_values
-          example: '{
-            "date": "07-04-2022", 
-            "snoForMunicipalCorporation": "1",
-            "ulbName": "Amritsar",
-            "budgetProposedForMunicipalCorporation": 10000000
-          }'
+          additionalProperties: true
+          description: Master metric key-value map per module master field mapping.
         auditDetails:
           $ref: 'https://raw.githubusercontent.com/egovernments/DIGIT-OSS/master/core-services/docs/common-contract.yml#/components/schemas/AuditDetails'
       required:
@@ -191,10 +238,8 @@ components:
         - region
         - state
         - metrics
-
     MasterDataRequest:
       type: object
-      description: Request object to ingest data in DSS system
       properties:
         RequestInfo:
           $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/PT_APPLY_PAY/docs/common/contracts/v1-1-1.yml#/components/schemas/RequestHeader'
@@ -203,11 +248,64 @@ components:
       required:
         - RequestInfo
         - MasterData
-
     MasterDataResponse:
       type: object
-      description: Response object
       properties:
-        responseInfo:
+        ResponseInfo:
           $ref: 'https://raw.githubusercontent.com/egovernments/DIGIT-OSS/master/core-services/docs/common-contract.yml#/components/schemas/ResponseHeader'
-
+    BulkIngestInitDetail:
+      type: object
+      description: S3 object key and tenant scope for a bulk ingest job.
+      properties:
+        fileName:
+          type: string
+          description: S3 object key or path to the dataset file.
+          example: UPYOG/pb/PGR/pb_PGR_data_2026-09-16.xlsx
+        stateCode:
+          type: string
+          description: State tenant code (for example pb, pg).
+          example: pb
+        delimiter:
+          type: string
+          description: Optional delimiter override for delimited files.
+          example: "|"
+        fileType:
+          type: string
+          description: Optional format override (CSV, PSV, EXCEL).
+          example: EXCEL
+      required:
+        - fileName
+        - stateCode
+    BulkIngestInitRequest:
+      type: object
+      properties:
+        requestInfo:
+          $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/PT_APPLY_PAY/docs/common/contracts/v1-1-1.yml#/components/schemas/RequestHeader'
+        details:
+          $ref: '#/components/schemas/BulkIngestInitDetail'
+      required:
+        - details
+    BulkIngestInitResponse:
+      type: object
+      properties:
+        ResponseInfo:
+          $ref: 'https://raw.githubusercontent.com/egovernments/DIGIT-OSS/master/core-services/docs/common-contract.yml#/components/schemas/ResponseHeader'
+        status:
+          type: string
+          enum: [SUCCESS, ALREADY_PRESENT, FAILED]
+        statusCode:
+          type: integer
+          description: |
+            1 = SUCCESS, 2 = ALREADY_PRESENT, 3 = FAILED
+          enum: [1, 2, 3]
+        message:
+          type: string
+        details:
+          $ref: '#/components/schemas/BulkIngestInitDetail'
+    EmailRequest:
+      type: object
+      properties:
+        RequestInfo:
+          $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/PT_APPLY_PAY/docs/common/contracts/v1-1-1.yml#/components/schemas/RequestHeader'
+      required:
+        - RequestInfo
