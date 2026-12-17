@@ -16,6 +16,6 @@ import static org.mockito.Mockito.*;
 class AuditRepositoryUnitTest {
   @Mock NamedParameterJdbcTemplate n; @Mock JdbcTemplate j; AuditRepository repo;
   @BeforeEach void s(){repo=new AuditRepository(n,j);} 
-  @Test void audit(){repo.auditUser(User.builder().id(1L).uuid("u").username("u").tenantId("pb").gender(Gender.MALE).password("").photo("http://x").build(),1L,"a");
-  ArgumentCaptor<Map<String,Object>> c=ArgumentCaptor.forClass(Map.class);verify(n).update(eq(AuditRepository.INSERT_AUDIT_DETAILS),c.capture());}
+  @Test void audit(){for (Gender g : Gender.values()){repo.auditUser(User.builder().id(1L).uuid("u").username("u").tenantId("pb").gender(g).password("p").photo(g==Gender.FEMALE?"http://x":"local").mobileNumber("9").build(),1L,"a");}
+  ArgumentCaptor<Map<String,Object>> c=ArgumentCaptor.forClass(Map.class);verify(n, times(Gender.values().length)).update(eq(AuditRepository.INSERT_AUDIT_DETAILS),c.capture());}
 }
