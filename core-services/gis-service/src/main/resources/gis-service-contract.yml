@@ -1,0 +1,166 @@
+swagger: '2.0'
+info:
+  title: GIS Service API
+  description: Normalizes municipal service entities with point and polygon geometry for GIS consumption.
+  version: 1.0.0
+  contact:
+    name: eGov / UPYOG
+schemes:
+  - http
+  - https
+basePath: /gis-service/gis/v1
+paths:
+  /{businessService}/points/_search:
+    post:
+      tags:
+        - GisController
+      summary: Search entities with point geometry
+      consumes:
+        - application/json
+      produces:
+        - application/json
+      parameters:
+        - name: businessService
+          in: path
+          required: true
+          type: string
+          description: Municipal business service code (e.g. PT, ASSET)
+        - in: body
+          name: gisRequest
+          required: true
+          schema:
+            $ref: '#/definitions/GisRequest'
+      responses:
+        '200':
+          description: Entities with point geometry
+          schema:
+            $ref: '#/definitions/GisResponse'
+        '400':
+          description: Validation error (missing RequestInfo or tenantId)
+          schema:
+            $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/ErrorRes'
+        '500':
+          description: Unexpected processing error (empty body)
+  /{businessService}/polygons/_search:
+    post:
+      tags:
+        - GisController
+      summary: Search entities with polygon geometry
+      consumes:
+        - application/json
+      produces:
+        - application/json
+      parameters:
+        - name: businessService
+          in: path
+          required: true
+          type: string
+        - in: body
+          name: gisRequest
+          required: true
+          schema:
+            $ref: '#/definitions/GisRequest'
+      responses:
+        '200':
+          description: Entities with polygon geometry
+          schema:
+            $ref: '#/definitions/GisResponse'
+        '400':
+          description: Validation error
+          schema:
+            $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/ErrorRes'
+        '500':
+          description: Unexpected processing error (empty body)
+  /business-services:
+    get:
+      tags:
+        - GisController
+      summary: List registered municipal business services
+      produces:
+        - application/json
+      responses:
+        '200':
+          description: Business service codes supported by this deployment
+          schema:
+            type: array
+            items:
+              type: string
+        '500':
+          description: Unexpected processing error (empty body)
+definitions:
+  GisRequest:
+    type: object
+    required:
+      - RequestInfo
+      - tenantId
+      - businessService
+    properties:
+      RequestInfo:
+        $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/RequestInfo'
+      tenantId:
+        type: string
+      businessService:
+        type: string
+        description: Overwritten from path on search APIs
+      searchCriteria:
+        type: object
+        additionalProperties: true
+      entityIds:
+        type: array
+        items:
+          type: string
+      geometryType:
+        type: string
+        enum:
+          - point
+          - polygon
+      fromDate:
+        type: integer
+        format: int64
+      toDate:
+        type: integer
+        format: int64
+  GisResponse:
+    type: object
+    properties:
+      ResponseInfo:
+        $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/ResponseInfo'
+      tenantId:
+        type: string
+      businessService:
+        type: string
+      totalCount:
+        type: integer
+      entities:
+        type: array
+        items:
+          $ref: '#/definitions/Entity'
+  Entity:
+    type: object
+    properties:
+      id:
+        type: string
+      applicationNumber:
+        type: string
+      tenantId:
+        type: string
+      status:
+        type: string
+      businessService:
+        type: string
+      address:
+        type: object
+      additionalDetails:
+        type: object
+      attributes:
+        type: object
+      createdTime:
+        type: integer
+        format: int64
+      lastModifiedTime:
+        type: integer
+        format: int64
+      createdBy:
+        type: string
+      lastModifiedBy:
+        type: string
