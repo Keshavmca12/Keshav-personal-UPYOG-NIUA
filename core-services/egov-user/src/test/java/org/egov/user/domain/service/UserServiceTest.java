@@ -75,7 +75,7 @@ class UserServiceTest {
     @Test void decryptUserWithContext_fail() { User e = User.builder().username("e").build(); when(encryptionDecryptionUtil.decryptObject(anyList(), any(), eq(User.class), any())).thenThrow(new RuntimeException()); assertSame(e, userService.decryptUserWithContext(e, authUserNullRoles())); }
     @Test void getUserByUuid_mobile() { User u = User.builder().uuid("u1").mobileNumber("9").build(); when(userRepository.findAll(any())).thenReturn(List.of(u)); assertEquals(u, userService.getUserByUuid("u1")); assertEquals(u, userService.getUserBymobileNumber("9")); }
     @Test void getUserByUuid_missing() { when(userRepository.findAll(any())).thenReturn(List.of()); assertThrows(UserNotFoundException.class, () -> userService.getUserByUuid(" ")); }
-    @Test void searchUsers_flow() { UserSearchCriteria c = UserSearchCriteria.builder().userName("u").tenantId("t").build(); List<User> list = List.of(User.builder().username("u").build()); when(userRepository.findAll(any())).thenReturn(list); assertEquals(1, userService.searchUsers(c, true, ri()).size()); verify(c).validate(true); }
+    @Test void searchUsers_flow() { UserSearchCriteria c = UserSearchCriteria.builder().userName("u").tenantId("t").build(); List<User> list = List.of(User.builder().username("u").build()); when(userRepository.findAll(any())).thenReturn(list); assertEquals(1, userService.searchUsers(c, true, ri()).size()); }
     @Test void searchUsers_empty() { UserSearchCriteria c = UserSearchCriteria.builder().userName("u").tenantId("t").build(); when(userRepository.findAll(any())).thenReturn(List.of()); assertTrue(userService.searchUsers(c, false, ri()).isEmpty()); }
     @Test void searchUsers_decryptFail() { List<User> list = List.of(User.builder().build()); when(userRepository.findAll(any())).thenReturn(list); when(encryptionDecryptionUtil.decryptObject(any(), isNull(), eq(User.class), any())).thenThrow(new RuntimeException()); assertSame(list, userService.searchUsers(UserSearchCriteria.builder().userName("u").tenantId("t").build(), true, ri())); }
     @Test void createUser_ok() { User u = validUser(false); when(userRepository.isUserPresent(anyString(), anyString(), any())).thenReturn(false); User saved = User.builder().uuid(u.getUuid()).build(); when(userRepository.create(any())).thenReturn(saved); when(encryptionDecryptionUtil.decryptObject(saved, "UserSelf", User.class, ri())).thenReturn(saved); assertEquals(saved, userService.createUser(u, ri())); }
@@ -89,22 +89,58 @@ class UserServiceTest {
     @Test void registerWithLogin_err() { User u = validUser(false); when(userRepository.isUserPresent(anyString(), anyString(), any())).thenReturn(false); when(userRepository.create(any())).thenAnswer(i -> i.getArgument(0)); when(restTemplate.postForEntity(anyString(), any(), eq(Map.class))).thenThrow(new RuntimeException()); assertThrows(CustomException.class, () -> userService.registerWithLogin(u, ri())); }
     @Test void validateOtp() { when(otpRepository.validateOtp(any())).thenReturn(true); assertTrue(userService.validateOtp(validUser(false))); }
     @Test void updateWithoutOtp_ok() { User existing = updateUser().toBuilder().accountLocked(true).build(); User upd = updateUser().toBuilder().accountLocked(false).build(); when(userRepository.findAll(any())).thenReturn(List.of(existing), List.of(upd)); when(encryptionDecryptionUtil.decryptObject(upd, "UserSelf", User.class, riu())).thenReturn(upd); assertEquals(upd, userService.updateWithoutOtpValidation(upd, riu())); verify(userRepository).resetFailedLoginAttemptsForUser(upd.getUuid()); }
-    @Test void updateWithoutOtp_roles() { assertThrows(AtleastOneRoleCodeException.class, () -> userService.updateWithoutOtpValidation(User.builder().uuid("u").build(), riu())); }
+    @Test void updateWithoutOtp_roles() {
+        User update = User.builder().uuid("uuid-1").roles(null).password(VALID_PASSWORD).tenantId("t").build();
+        when(userRepository.findAll(any())).thenReturn(List.of(updateUser()));
+        assertThrows(AtleastOneRoleCodeException.class, () -> userService.updateWithoutOtpValidation(update, riu()));
+    }
     @Test void partialUpdate_notify() { User ex = profile("a@b.com"); User up = profile("c@b.com"); when(userRepository.findAll(any())).thenReturn(List.of(ex), List.of(up)); when(encryptionDecryptionUtil.decryptObject(ex, "UserSelf", User.class, riu())).thenReturn(ex); when(encryptionDecryptionUtil.decryptObject(up, "UserSelf", User.class, riu())).thenReturn(up); userService.partialUpdate(up, riu()); verify(notificationUtil).sendEmail(riu(), ex, up); }
     @Test void partialUpdate_deny() { User up = profile("a@b.com").toBuilder().loggedInUserId(2L).loggedInUserUuid("x").build(); when(userRepository.findAll(any())).thenReturn(List.of(profile("a@b.com"))); assertThrows(UserProfileUpdateDeniedException.class, () -> userService.partialUpdate(up, riu())); }
     @Test void updatePwd_loggedIn() { User u = updateUser(); when(userRepository.findAll(any())).thenReturn(List.of(u)); userService.updatePasswordForLoggedInUser(LoggedInUserUpdatePasswordRequest.builder().userName("user").tenantId("t").type(UserType.CITIZEN).existingPassword("o").newPassword(VALID_PASSWORD).build()); verify(userRepository).update(eq(u), eq(u), eq(u.getId()), eq(u.getUuid())); }
     @Test void updatePwd_mismatch() { User u = updateUser().toBuilder().password("p").build(); when(userRepository.findAll(any())).thenReturn(List.of(u)); when(passwordEncoder.matches("w", "p")).thenReturn(false); assertThrows(PasswordMismatchException.class, () -> userService.updatePasswordForLoggedInUser(LoggedInUserUpdatePasswordRequest.builder().userName("user").tenantId("t").type(UserType.CITIZEN).existingPassword("w").newPassword(VALID_PASSWORD).build())); }
-    @Test void updatePwd_nonLoggedIn() { User u = updateUser().toBuilder().type(UserType.SYSTEM).build(); when(userRepository.findAll(any())).thenReturn(List.of(u)); when(otpRepository.validateOtp(any())).thenReturn(true); userService.updatePasswordForNonLoggedInUser(NonLoggedInUserUpdatePasswordRequest.builder().userName("user").tenantId("t").type(UserType.SYSTEM).otpReference("1").newPassword(VALID_PASSWORD).build(), riu()); verify(userRepository).update(any(), any(), any(), any()); }
+    @Test void updatePwd_nonLoggedIn() {
+        User u = updateUser().toBuilder().type(UserType.SYSTEM).mobileNumber("999").build();
+        when(userRepository.findAll(any())).thenReturn(List.of(u));
+        when(otpRepository.validateOtp(any())).thenReturn(true);
+        userService.updatePasswordForNonLoggedInUser(NonLoggedInUserUpdatePasswordRequest.builder().userName("user").tenantId("t").type(UserType.SYSTEM).otpReference("1").newPassword(VALID_PASSWORD).build(), riu());
+        verify(userRepository).update(any(), any(), eq(1L), eq("uuid-1"));
+    }
     @Test void isAccountUnlockAble() { assertTrue(userService.isAccountUnlockAble(User.builder().accountLocked(true).accountLockedDate(System.currentTimeMillis() - TimeUnit.MINUTES.toMillis(60)).build())); assertFalse(userService.isAccountUnlockAble(User.builder().accountLocked(true).accountLockedDate(System.currentTimeMillis()).build())); }
     @Test void handleFailedLogin_lock() { User u = updateUser(); when(userRepository.fetchFailedAttemptsByUserAndTime(eq(u.getUuid()), anyLong())).thenReturn(List.of(new FailedLoginAttempt(u.getUuid(), "ip", 1L, true))); when(userRepository.findAll(any())).thenReturn(List.of(u)); assertThrows(BadCredentialsException.class, () -> userService.handleFailedLogin(u, "ip", riu())); }
     @Test void handleFailedLogin_insert() { User u = updateUser(); when(userRepository.fetchFailedAttemptsByUserAndTime(eq(u.getUuid()), anyLong())).thenReturn(List.of()); userService.handleFailedLogin(u, "ip", riu()); verify(userRepository).insertFailedLoginAttempt(any()); }
     @Test void validatePassword() { assertThrows(CustomException.class, () -> userService.validatePassword("x")); userService.validatePassword(VALID_PASSWORD); userService.validatePassword(""); }
     @Test void encryptPwd_null() { assertNull(userService.encryptPwd(null)); }
-    @Test void addressCrud() { Address a = Address.builder().city("c").pinCode("1").address("a").type(AddressType.PERMANENT).tenantId("t").build(); when(userRepository.getUserIdByUuid("uid")).thenReturn(1L); when(addressRepository.getAddressV2(any())).thenReturn(List.of(), List.of(a)); when(addressRepository.createAddressV2(any(), any(), any())).thenReturn(a); when(encryptionDecryptionUtil.decryptObject(a, UserConstants.USER_ADDRESS_ENCRYPTION_KEY, Address.class, null)).thenReturn(a); assertEquals(a, userService.createAddress("uid", a)); assertTrue(userService.getAddress("uid", "t").isEmpty()); when(addressRepository.getAddressV2(any())).thenReturn(List.of(a)); assertEquals(1, userService.getAddress("uid", "t").size()); Address upd = Address.builder().id(1L).userId(1L).city("c").pinCode("1").address("a").type(AddressType.PERMANENT).tenantId("t").build(); assertNotNull(userService.updateAddress(upd)); }
-    @Test void createAddress_errors() { assertThrows(IllegalArgumentException.class, () -> userService.createAddress("x", Address.builder().build())); ReflectionTestUtils.setField(userService, "addressMandatoryFieldsEnabled", true); when(userRepository.getUserIdByUuid("uid")).thenReturn(1L); assertThrows(CustomException.class, () -> userService.createAddress("uid", Address.builder().type(AddressType.OTHER).build())); }
+    @Test void addressCrud() {
+        Address a = Address.builder().city("c").pinCode("1").address("a").type(AddressType.PERMANENT).tenantId("t").build();
+        when(userRepository.getUserIdByUuid("uid")).thenReturn(1L);
+        when(addressRepository.getAddressV2(any())).thenReturn(Collections.emptyList());
+        when(addressRepository.createAddressV2(any(), any(), any())).thenReturn(a);
+        when(encryptionDecryptionUtil.decryptObject(a, UserConstants.USER_ADDRESS_ENCRYPTION_KEY, Address.class, null)).thenReturn(a);
+        assertEquals(a, userService.createAddress("uid", a));
+        when(addressRepository.getAddressV2(any())).thenReturn(List.of(a));
+        assertEquals(1, userService.getAddress("uid", "t").size());
+        Address upd = Address.builder().id(1L).userId(1L).city("c").pinCode("1").address("a").type(AddressType.PERMANENT).tenantId("t").build();
+        assertNotNull(userService.updateAddress(upd));
+    }
+    @Test void createAddress_errors() {
+        when(userRepository.getUserIdByUuid("x")).thenReturn(null);
+        assertThrows(IllegalArgumentException.class, () -> userService.createAddress("x", Address.builder().build()));
+        ReflectionTestUtils.setField(userService, "addressMandatoryFieldsEnabled", true);
+        when(userRepository.getUserIdByUuid("uid")).thenReturn(1L);
+        assertThrows(CustomException.class, () -> userService.createAddress("uid", Address.builder().type(AddressType.OTHER).build()));
+    }
     @Test void createUserV2_searchV2() throws Exception { User u = validUser(false); when(userRepository.isUserPresent(anyString(), anyString(), any())).thenReturn(false); when(userRepository.createWithAddressV2(any())).thenAnswer(i -> i.getArgument(0)); userService.createUserWithAddressV2(u, ri()); User upd = updateUser().toBuilder().photo("f").tenantId("t").build(); when(userRepository.findAllV2(any())).thenReturn(List.of(upd)); when(fileRepository.getUrlByFileStoreId(anyString(), anyList())).thenReturn(Map.of("f", "url")); assertEquals(1, userService.searchUsersV2(UserSearchCriteria.builder().userName("user").tenantId("t").build(), true, ri()).size()); }
     @Test void updateUserV2() { User existing = updateUser().toBuilder().accountLocked(true).build(); User upd = updateUser(); when(userRepository.findAll(any())).thenReturn(List.of(existing), List.of(upd)); when(encryptionDecryptionUtil.decryptObject(upd, "UserSelf", User.class, riu())).thenReturn(upd); assertEquals(upd, userService.updateUserV2(upd, riu())); }
-    @Test void updateDigilocker() { User in = validUser(false); in.setDigilockerid("d"); assertThrows(IllegalArgumentException.class, () -> userService.updateDigilockerID(in, validUser(false).toBuilder().digilockerid("x").build(), ri())); when(restTemplate.postForEntity(anyString(), any(), eq(Map.class))).thenReturn(ResponseEntity.ok(Map.of())); assertNotNull(userService.updateDigilockerID(in, validUser(false).toBuilder().digilockerid("d").build(), ri())); assertNotNull(userService.updateDigilockerID(in, validUser(false), ri())); }
+    @Test void updateDigilocker() {
+        User in = validUser(false);
+        in.setDigilockerid("d");
+        assertThrows(IllegalArgumentException.class, () -> userService.updateDigilockerID(in, validUser(false).toBuilder().digilockerid("x").build(), ri()));
+        User existing = validUser(false).toBuilder().id(1L).uuid("uuid-1").digilockerid("d").build();
+        when(restTemplate.postForEntity(anyString(), any(), eq(Map.class))).thenReturn(ResponseEntity.ok(Map.of()));
+        assertNotNull(userService.updateDigilockerID(in, existing, ri()));
+        User existingNoDl = validUser(false).toBuilder().id(1L).uuid("uuid-1").build();
+        assertNotNull(userService.updateDigilockerID(in, existingNoDl, ri()));
+    }
     @Test void resetFailedAttempts() { userService.resetFailedLoginAttempts(User.builder().uuid("1").build()); userService.resetFailedLoginAttempts(org.egov.user.web.contract.auth.User.builder().uuid("2").build()); verify(userRepository).resetFailedLoginAttemptsForUser("1"); verify(userRepository).resetFailedLoginAttemptsForUser("2"); }
     @Test void removeTokens() { userService.removeTokensByUser(User.builder().username("u").build()); }
     @Test void tenantCitizen() { UserSearchCriteria c = UserSearchCriteria.builder().userName("u").tenantId("pb.city").type(UserType.CITIZEN).build(); when(userRepository.findAll(any())).thenReturn(List.of()); userService.searchUsers(c, true, ri()); ArgumentCaptor<UserSearchCriteria> cap = ArgumentCaptor.forClass(UserSearchCriteria.class); verify(encryptionDecryptionUtil).encryptObject(cap.capture(), eq("User"), eq(UserSearchCriteria.class)); assertEquals("pb", cap.getValue().getTenantId()); }

@@ -1,112 +1,123 @@
-//package org.egov.user.domain.service;
-//
-//import org.egov.user.domain.exception.InvalidAccessTokenException;
-//import org.egov.user.domain.model.Action;
-//import org.egov.user.domain.model.SecureUser;
-//import org.egov.user.domain.model.UserDetail;
-//import org.egov.user.persistence.repository.ActionRestRepository;
-//import org.egov.user.web.contract.auth.Role;
-//import org.egov.user.web.contract.auth.User;
-//import org.junit.Test;
-//import org.junit.runner.RunWith;
-//import org.mockito.InjectMocks;
-//import org.mockito.Mock;
-//import org.mockito.runners.MockitoJUnitRunner;
-//import org.springframework.security.oauth2.provider.OAuth2Authentication;
-//import org.springframework.security.oauth2.provider.token.TokenStore;
-//
-//import java.util.ArrayList;
-//import java.util.Collections;
-//import java.util.List;
-//import java.util.Set;
-//import java.util.stream.Collectors;
-//
-//import static org.junit.Assert.assertEquals;
-//import static org.mockito.Mockito.mock;
-//import static org.mockito.Mockito.when;
-//
-//@RunWith(MockitoJUnitRunner.class)
-//public class TokenServiceTest {
-//
-//    @InjectMocks
-//    private TokenService tokenService;
-//
-//    @Mock
-//    private TokenStore tokenStore;
-//
-//    @Mock
-//    private ActionRestRepository actionRestRepository;
-//
-//    @Test
-//    public void test_should_get_user_details_for_given_token() {
-//        OAuth2Authentication oAuth2Authentication = mock(OAuth2Authentication.class);
-//        final String accessToken = "c80e0ade-f48d-4077-b0d2-4e58526a6bfd";
-//        when(tokenStore.readAuthentication(accessToken)).thenReturn(oAuth2Authentication);
-//        SecureUser secureUser = new SecureUser(getUser());
-//        when(oAuth2Authentication.getPrincipal()).thenReturn(secureUser);
-//        final List<Action> expectedActions = getActions();
-//        when(actionRestRepository.getActionByRoleCodes(getRoleCodes(), "default", null)).thenReturn(expectedActions);
-//        UserDetail actualUserDetails = tokenService.getUser(accessToken);
-//
-//        assertEquals(secureUser, actualUserDetails.getSecureUser());
-////		assertEquals(expectedActions, actualUserDetails.getActions());
-//    }
-//
-//    @Test(expected = InvalidAccessTokenException.class)
-//    public void test_should_throw_exception_when_access_token_is_not_specified() {
-//        tokenService.getUser("");
-//    }
-//
-//    @Test(expected = InvalidAccessTokenException.class)
-//    public void test_should_throw_exception_when_access_token_is_not_present_in_token_store() {
-//        when(tokenStore.readAuthentication("accessToken")).thenReturn(null);
-//
-//        tokenService.getUser("accessToken");
-//    }
-//
-//    private User getUser() {
-//        return User.builder()
-//                .id(18L)
-//                .userName("narasappa")
-//                .name("narasappa")
-//                .mobileNumber("123456789")
-//                .emailId("abc@gmail.com")
-//                .locale("en_IN")
-//                .type("EMPLOYEE")
-//                .active(Boolean.TRUE)
-//                .roles(getRoles())
-//                .tenantId("default")
-//                .build();
-//    }
-//
-//    private Set<Role> getRoles() {
-//        org.egov.user.domain.model.Role roleModel = org.egov.user.domain.model.Role.builder()
-//                .name("Employee")
-//                .code("Employee")
-//                .tenantId("default")
-//                .build();
-//
-//        return Collections.singleton(new Role(roleModel));
-//    }
-//
-//    private List<Action> getActions() {
-//        List<Action> actions = new ArrayList<>();
-//        Action action = Action.builder()
-//                .url("/pgr/receivingmode")
-//                .name("Get all ReceivingMode")
-//                .displayName("Get all ReceivingMode")
-//                .orderNumber(0)
-//                .queryParams("tenantId=")
-//                .parentModule("1")
-//                .serviceCode("PGR")
-//                .build();
-//        actions.add(action);
-//
-//        return actions;
-//    }
-//
-//    private List<String> getRoleCodes() {
-//        return getUser().getRoles().stream().map(Role::getCode).collect(Collectors.toList());
-//    }
-//
-//}
+package org.egov.user.domain.service;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+import java.lang.reflect.Constructor;
+import java.util.*;
+
+import org.egov.user.domain.exception.InvalidAccessTokenException;
+import org.egov.user.domain.model.Action;
+import org.egov.user.domain.model.SecureUser;
+import org.egov.user.domain.model.UserDetail;
+import org.egov.user.domain.model.enums.UserType;
+import org.egov.user.persistence.repository.ActionRestRepository;
+import org.egov.user.web.contract.auth.Role;
+import org.egov.user.web.contract.auth.User;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.ValueOperations;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.server.authorization.OAuth2Authorization;
+import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
+import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
+import org.springframework.test.util.ReflectionTestUtils;
+
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
+class TokenServiceTest {
+
+    @Mock private OAuth2AuthorizationService authorizationService;
+    @Mock private ActionRestRepository actionRestRepository;
+    @Mock private UserService userService;
+    @Mock private RedisTemplate<String, Object> redisTemplate;
+    @Mock private ValueOperations<String, Object> valueOperations;
+    private TokenService tokenService;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        Constructor<TokenService> c = TokenService.class.getDeclaredConstructor(
+                OAuth2AuthorizationService.class, ActionRestRepository.class, UserService.class);
+        c.setAccessible(true);
+        tokenService = c.newInstance(authorizationService, actionRestRepository, userService);
+        ReflectionTestUtils.setField(tokenService, "redisTemplate", redisTemplate);
+        ReflectionTestUtils.setField(tokenService, "isRoleStateLevel", false);
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+    }
+
+    @Test void blankToken() { assertThrows(InvalidAccessTokenException.class, () -> tokenService.getUser("")); }
+
+    @Test void jwtPath() {
+        String token = "jwt";
+        SecureUser su = new SecureUser(sampleUser());
+        Authentication auth = new UsernamePasswordAuthenticationToken(su, null);
+        OAuth2Authorization authorization = mock(OAuth2Authorization.class);
+        when(authorization.getAttribute(Authentication.class.getName())).thenReturn(auth);
+        when(authorizationService.findByToken(token, OAuth2TokenType.ACCESS_TOKEN)).thenReturn(authorization);
+        assertSame(su, tokenService.getUser(token).getSecureUser());
+    }
+
+    @Test void opaqueMissing() {
+        when(authorizationService.findByToken("op", OAuth2TokenType.ACCESS_TOKEN)).thenReturn(null);
+        when(valueOperations.get("access_token:op")).thenReturn(null);
+        assertThrows(InvalidAccessTokenException.class, () -> tokenService.getUser("op"));
+    }
+
+    @Test void opaqueNoUserRequest() {
+        when(authorizationService.findByToken("op", OAuth2TokenType.ACCESS_TOKEN)).thenReturn(null);
+        when(valueOperations.get("access_token:op")).thenReturn(Map.of("x", 1));
+        assertThrows(InvalidAccessTokenException.class, () -> tokenService.getUser("op"));
+    }
+
+    @Test void opaqueWithActions() {
+        ReflectionTestUtils.setField(tokenService, "isRoleStateLevel", true);
+        when(authorizationService.findByToken("op", OAuth2TokenType.ACCESS_TOKEN)).thenReturn(null);
+        when(valueOperations.get("access_token:op")).thenReturn(Map.of("UserRequest", opaqueUser()));
+        when(userService.decryptUserWithContext(any(), any())).thenReturn(
+                org.egov.user.domain.model.User.builder().id(18L).tenantId("pb.amritsar").active(true).username("u").build());
+        List<Action> actions = List.of(Action.builder().name("A").url("/a").build());
+        when(actionRestRepository.getActionByRoleCodes(any(), eq("pb"), any())).thenReturn(actions);
+        assertEquals(actions, tokenService.getUser("op").getActions());
+    }
+
+    @Test void opaqueDecryptFail() {
+        when(authorizationService.findByToken("op", OAuth2TokenType.ACCESS_TOKEN)).thenReturn(null);
+        when(valueOperations.get("access_token:op")).thenReturn(Map.of("UserRequest", opaqueUser()));
+        when(userService.decryptUserWithContext(any(), any())).thenThrow(new RuntimeException());
+        assertEquals(18L, tokenService.getUser("op").getSecureUser().getUser().getId());
+    }
+
+    @Test void extractRoles() {
+        Map<String, Object> req = new HashMap<>(opaqueUser());
+        req.put("roles", List.of(Map.of("name", "E", "code", "EMP", "tenantId", "pb"), new Role("C", "CIT", "pb"), 1));
+        @SuppressWarnings("unchecked")
+        HashSet<Role> roles = ReflectionTestUtils.invokeMethod(tokenService, "extractRolesFromUserRequest", req);
+        assertEquals(2, roles.size());
+    }
+
+    @Test void convertNulls() {
+        assertNull(ReflectionTestUtils.invokeMethod(tokenService, "convertContractToDomainUser", new Object[]{null}));
+        assertNull(ReflectionTestUtils.invokeMethod(tokenService, "convertToContractUser", new Object[]{null}));
+    }
+
+    private static User sampleUser() {
+        return User.builder().id(18L).userName("u").name("u").type(UserType.EMPLOYEE.name()).active(true)
+                .tenantId("pb.amritsar").roles(Set.of(new Role("E", "EMP", "pb"))).build();
+    }
+
+    private static Map<String, Object> opaqueUser() {
+        Map<String, Object> m = new HashMap<>();
+        m.put("id", 18); m.put("uuid", "u"); m.put("userName", "enc"); m.put("name", "n"); m.put("mobileNumber", "9");
+        m.put("emailId", "e"); m.put("locale", "en"); m.put("type", "EMPLOYEE"); m.put("tenantId", "pb.amritsar");
+        m.put("active", true); m.put("roles", List.of(Map.of("name", "E", "code", "EMP", "tenantId", "pb")));
+        return m;
+    }
+}
