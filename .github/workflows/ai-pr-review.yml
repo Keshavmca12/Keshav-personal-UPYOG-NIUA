@@ -1,8 +1,9 @@
+# Previously used coderabbitai/ai-pr-reviewer (repository removed). CodeRabbit reviews
+# via the GitHub App when installed. This workflow runs egov-user unit tests on PRs.
 name: Code Review
 
 permissions:
   contents: read
-  pull-requests: write
 
 on:
   pull_request:
@@ -16,13 +17,24 @@ concurrency:
 
 jobs:
   review:
+    if: github.event_name != 'pull_request_review_comment'
     runs-on: ubuntu-latest
     steps:
-      - uses: coderabbitai/ai-pr-reviewer@latest
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
         with:
-          debug: false
-          review_simple_changes: false
-          review_comment_lgtm: false
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Install local egov library dependencies
+        run: |
+          set -euo pipefail
+          for module in digit-models services-common tracer enc-client; do
+            mvn -B -ntp -f "core-services/libraries/${module}/pom.xml" -DskipTests install
+          done
+          mvn -B -ntp -f core-services/egov-notification-sms/pom.xml -DskipTests install
+
+      - name: Run egov-user unit tests
+        run: mvn -B -ntp -f core-services/egov-user/pom.xml clean test
