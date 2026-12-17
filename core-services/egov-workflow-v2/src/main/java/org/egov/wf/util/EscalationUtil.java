@@ -12,6 +12,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Map;
 
 import static org.egov.wf.util.WorkflowConstants.JSONPATH_AUTOESCALTION;
 import static org.egov.wf.util.WorkflowConstants.JSONPATH_TEANANTIDS;
@@ -106,11 +107,19 @@ public class EscalationUtil {
      * @return
      */
     public Long daysToMillisecond(Double day){
+        return daysToMillisecond((Object) day);
+    }
+
+    public Long daysToMillisecond(Object day){
 
         if(day == null)
             return null;
 
-        return (long) (day * 24L * 60 * 60 * 1000);
+        if (!(day instanceof Number)) {
+            return null;
+        }
+
+        return (long) (((Number) day).doubleValue() * 24L * 60 * 60 * 1000);
     }
 
 
@@ -121,11 +130,11 @@ public class EscalationUtil {
      */
     public List<Escalation> getEscalationsFromConfig(String businessService, Object mdmsData){
 
-        List<HashMap<String, Object>> configs = JsonPath.read(mdmsData,JSONPATH_AUTOESCALTION);
+        List<Map<String, Object>> configs = JsonPath.read(mdmsData,JSONPATH_AUTOESCALTION);
         HashMap<String, String> errorMap = new HashMap<>();
         List<Escalation> escalations = new LinkedList<>();
 
-        for (HashMap<String, Object> map : configs) {
+        for (Map<String, Object> map : configs) {
             String configBusinessService = (String) map.get("businessService");
 
             if(!configBusinessService.equalsIgnoreCase(businessService))
@@ -135,8 +144,8 @@ public class EscalationUtil {
             String action  = (String) map.get("action");
             String module  = (String) map.get("module");
             String topic  = (String) map.get("topic");
-            Long  stateSla = daysToMillisecond((Double) map.get("stateSLA"));
-            Long  businessSla = daysToMillisecond((Double) map.get("businessSLA"));
+            Long  stateSla = daysToMillisecond(map.get("stateSLA"));
+            Long  businessSla = daysToMillisecond(map.get("businessSLA"));
 
             if(stateSla == null && businessSla == null)
                 errorMap.put("INVALID_CONFIG","Both stateSLA and businessSLA are null for config with state: "+state+" and action: "+action);

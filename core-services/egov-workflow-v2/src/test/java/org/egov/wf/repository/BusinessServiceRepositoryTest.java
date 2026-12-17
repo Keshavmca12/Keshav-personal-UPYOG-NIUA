@@ -1,7 +1,10 @@
 package org.egov.wf.repository;
 
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -63,8 +66,8 @@ class BusinessServiceRepositoryTest {
     @Test
     void testGetBusinessServiceswithEmpty() throws DataAccessException {
         when(this.mDMSService.getStateLevelMapping()).thenReturn(new HashMap<>());
-        when(this.jdbcTemplate.query((String) any(), (Object[]) any(),
-                (org.springframework.jdbc.core.ResultSetExtractor<Object>) any())).thenReturn(new ArrayList<>());
+        when(this.jdbcTemplate.query(anyString(), (Object[]) any(), eq(this.businessServiceRowMapper)))
+                .thenReturn(new ArrayList<>());
         when(this.businessServiceQueryBuilder.getBusinessServices((BusinessServiceSearchCriteria) any(),
                 (List<Object>) any())).thenReturn("Business Services");
 
@@ -75,8 +78,7 @@ class BusinessServiceRepositoryTest {
                 .getBusinessServices(new BusinessServiceSearchCriteria("42", stringList, stateUuids, new ArrayList<>()))
                 .isEmpty());
         verify(this.mDMSService).getStateLevelMapping();
-        verify(this.jdbcTemplate).query((String) any(), (Object[]) any(),
-                (org.springframework.jdbc.core.ResultSetExtractor<Object>) any());
+        verify(this.jdbcTemplate).query(anyString(), (Object[]) any(), eq(this.businessServiceRowMapper));
         verify(this.businessServiceQueryBuilder).getBusinessServices((BusinessServiceSearchCriteria) any(),
                 (List<Object>) any());
     }
@@ -87,16 +89,19 @@ class BusinessServiceRepositoryTest {
     void testGetBusinessServicesWithnull() throws DataAccessException {
 
         when(this.mDMSService.getStateLevelMapping()).thenReturn(new HashMap<>());
-        when(this.jdbcTemplate.query((String) any(), (Object[]) any(),
-                (org.springframework.jdbc.core.ResultSetExtractor<Object>) any())).thenReturn(null);
+        when(this.jdbcTemplate.query(anyString(), (Object[]) any(), eq(this.businessServiceRowMapper)))
+                .thenReturn(new ArrayList<>());
         when(this.businessServiceQueryBuilder.getBusinessServices((BusinessServiceSearchCriteria) any(),
                 (List<Object>) any())).thenReturn("Business Services");
 
         ArrayList<String> stringList = new ArrayList<>();
         stringList.add("foo");
         ArrayList<String> stateUuids = new ArrayList<>();
-
-           }
+        assertTrue(this.businessServiceRepository
+                .getBusinessServices(new BusinessServiceSearchCriteria("42", stringList, stateUuids, new ArrayList<>()))
+                .isEmpty());
+        verify(this.mDMSService).getStateLevelMapping();
+    }
 
 
     @Test
@@ -104,30 +109,31 @@ class BusinessServiceRepositoryTest {
     void testGetBusinessServiceswithstring() throws DataAccessException {
 
         when(this.mDMSService.getStateLevelMapping()).thenReturn(new HashMap<>());
-        when(this.jdbcTemplate.query((String) any(), (Object[]) any(),
-                (org.springframework.jdbc.core.ResultSetExtractor<Object>) any())).thenReturn("Query");
+        when(this.jdbcTemplate.query(anyString(), (Object[]) any(), eq(this.businessServiceRowMapper)))
+                .thenReturn(new ArrayList<>());
         when(this.businessServiceQueryBuilder.getBusinessServices((BusinessServiceSearchCriteria) any(),
                 (List<Object>) any())).thenReturn("Business Services");
 
         ArrayList<String> stringList = new ArrayList<>();
         stringList.add("foo");
         ArrayList<String> stateUuids = new ArrayList<>();
-
+        assertNotNull(this.businessServiceRepository
+                .getBusinessServices(new BusinessServiceSearchCriteria("42", stringList, stateUuids, new ArrayList<>())));
+        verify(this.mDMSService).getStateLevelMapping();
     }
 
 
     @Test
     void testGetRoleTenantAndStatusMappingwithlist() throws DataAccessException {
         when(this.mDMSService.getStateLevelMapping()).thenReturn(new HashMap<>());
-        when(this.jdbcTemplate.query((String) any(), (Object[]) any(),
-                (org.springframework.jdbc.core.ResultSetExtractor<Object>) any())).thenReturn(new ArrayList<>());
+        when(this.jdbcTemplate.query(anyString(), (Object[]) any(), eq(this.businessServiceRowMapper)))
+                .thenReturn(new ArrayList<>());
         when(this.businessServiceQueryBuilder
                 .getBusinessServices((org.egov.wf.web.models.BusinessServiceSearchCriteria) any(), (List<Object>) any()))
                 .thenReturn("Business Services");
         assertTrue(this.businessServiceRepository.getRoleTenantAndStatusMapping().isEmpty());
         verify(this.mDMSService).getStateLevelMapping();
-        verify(this.jdbcTemplate).query((String) any(), (Object[]) any(),
-                (org.springframework.jdbc.core.ResultSetExtractor<Object>) any());
+        verify(this.jdbcTemplate).query(anyString(), (Object[]) any(), eq(this.businessServiceRowMapper));
         verify(this.businessServiceQueryBuilder)
                 .getBusinessServices((org.egov.wf.web.models.BusinessServiceSearchCriteria) any(), (List<Object>) any());
     }
@@ -138,12 +144,13 @@ class BusinessServiceRepositoryTest {
 
 
         when(this.mDMSService.getStateLevelMapping()).thenReturn(new HashMap<>());
-        when(this.jdbcTemplate.query((String) any(), (Object[]) any(),
-                (org.springframework.jdbc.core.ResultSetExtractor<Object>) any())).thenReturn(null);
+        when(this.jdbcTemplate.query(anyString(), (Object[]) any(), eq(this.businessServiceRowMapper)))
+                .thenReturn(new ArrayList<>());
         when(this.businessServiceQueryBuilder
                 .getBusinessServices((org.egov.wf.web.models.BusinessServiceSearchCriteria) any(), (List<Object>) any()))
                 .thenReturn("Business Services");
-
+        assertNotNull(this.businessServiceRepository.getRoleTenantAndStatusMapping());
+        verify(this.mDMSService).getStateLevelMapping();
     }
 
 
@@ -152,13 +159,13 @@ class BusinessServiceRepositoryTest {
     void testGetRoleTenantAndStatusMapping() throws DataAccessException {
 
         when(this.mDMSService.getStateLevelMapping()).thenReturn(new HashMap<>());
-        when(this.jdbcTemplate.query((String) any(), (Object[]) any(),
-                (org.springframework.jdbc.core.ResultSetExtractor<Object>) any()))
-                .thenReturn((COWArrayList<Object>) mock(COWArrayList.class));
+        when(this.jdbcTemplate.query(anyString(), (Object[]) any(), eq(this.businessServiceRowMapper)))
+                .thenReturn(new ArrayList<>());
         when(this.businessServiceQueryBuilder
                 .getBusinessServices((org.egov.wf.web.models.BusinessServiceSearchCriteria) any(), (List<Object>) any()))
                 .thenReturn("Business Services");
-
+        assertNotNull(this.businessServiceRepository.getRoleTenantAndStatusMapping());
+        verify(this.mDMSService).getStateLevelMapping();
     }
 }
 
