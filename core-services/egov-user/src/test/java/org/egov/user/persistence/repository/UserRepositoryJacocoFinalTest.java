@@ -104,7 +104,10 @@ class UserRepositoryJacocoFinalTest {
         User withRoles = User.builder().id(1L).uuid("a").tenantId("pb")
                 .roles(new HashSet<>(Set.of(Role.builder().code("CITIZEN").name("n").tenantId("pb").build()))).build();
         User nullRoles = User.builder().id(2L).uuid("b").tenantId("pb").roles(null).build();
-        ReflectionTestUtils.invokeMethod(userRepository, "enrichRoles", List.of(withRoles, nullRoles));
+        User missingMdms = User.builder().id(3L).uuid("c").tenantId("pb")
+                .roles(new HashSet<>(Set.of(Role.builder().code("NOT_IN_MDMS").build()))).build();
+        ReflectionTestUtils.invokeMethod(userRepository, "enrichRoles", List.of(withRoles, nullRoles, missingMdms));
+        assertEquals(0, (int) ReflectionTestUtils.invokeMethod(userRepository, "roleCount", nullRoles));
     }
 
     @Test
@@ -133,6 +136,31 @@ class UserRepositoryJacocoFinalTest {
         when(jdbcTemplate.query(anyString(), any(Object[].class), eq(userResultSetExtractor))).thenReturn(List.of());
         UserSearchCriteria c = UserSearchCriteria.builder().tenantId("pb").roleCodes(List.of("R")).build();
         assertDoesNotThrow(() -> userRepository.findAll(c));
+    }
+
+    @Test
+    void update_digilockerPathAndHardAddressUpdate() {
+        ReflectionTestUtils.setField(userRepository, "addressSoftUpdateFlag", false);
+        User oldUser = User.builder().id(1L).username("u").tenantId("pb").type(UserType.CITIZEN)
+                .roles(new HashSet<>(Set.of(Role.builder().code("CITIZEN").tenantId("pb").build())))
+                .password("p").mobileNumber("9").dob(new Date()).digilockerRegistration(true).build();
+        User digiUpdate = User.builder().tenantId("pb").digilockerRegistration(true)
+                .roles(new HashSet<>(Set.of(Role.builder().code("CITIZEN").tenantId("pb").build())))
+                .permanentAddress(Address.builder().type(AddressType.PERMANENT).address("a").city("c").pinCode("1").build())
+                .build();
+        userRepository.update(digiUpdate, oldUser, 1L, "uuid");
+        verify(namedParameterJdbcTemplate).update(eq(userTypeQueryBuilder.getDigilockerUpdateQuery()), anyMap());
+    }
+
+    @Test
+    void create_withRolesAndBothAddresses() {
+        User user = User.builder().tenantId("pb").username("u").type(UserType.CITIZEN).loggedInUserId(1L)
+                .roles(new HashSet<>(Set.of(Role.builder().code("CITIZEN").tenantId("pb").build())))
+                .correspondenceAddress(Address.builder().type(AddressType.CORRESPONDENCE).address("a").city("c").pinCode("1").build())
+                .permanentAddress(Address.builder().type(AddressType.PERMANENT).address("a").city("c").pinCode("1").build())
+                .build();
+        userRepository.create(user);
+        verify(namedParameterJdbcTemplate).batchUpdate(anyString(), any(Map[].class));
     }
 
     @Test

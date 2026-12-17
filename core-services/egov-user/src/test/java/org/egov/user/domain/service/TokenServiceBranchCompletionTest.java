@@ -73,4 +73,88 @@ class TokenServiceBranchCompletionTest {
                         .roles(Set.of(org.egov.user.domain.model.Role.builder().code("EMP").build())).active(true).build());
         assertNotNull(back.getRoles());
     }
+
+    @Test
+    void opaqueToken_cityLevelTenantAndLongId() {
+        Map<String, Object> userReq = new HashMap<>();
+        userReq.put("id", 18L);
+        userReq.put("uuid", "u");
+        userReq.put("userName", "enc");
+        userReq.put("tenantId", "pb");
+        userReq.put("active", true);
+        userReq.put("roles", List.of(new org.egov.user.web.contract.auth.Role("E", "EMP", "pb")));
+        when(valueOperations.get("access_token:city")).thenReturn(Map.of("UserRequest", userReq));
+        when(userService.decryptUserWithContext(any(), any())).thenReturn(
+                org.egov.user.domain.model.User.builder().id(18L).username("plain").type(UserType.EMPLOYEE)
+                        .tenantId("pb.amritsar").roles(Set.of(org.egov.user.domain.model.Role.builder().code("EMP").build()))
+                        .active(true).build());
+        ReflectionTestUtils.setField(tokenService, "isRoleStateLevel", true);
+        when(actionRestRepository.getActionByRoleCodes(any(), eq("pb"), any())).thenReturn(List.of());
+        assertNotNull(tokenService.getUser("city").getActions());
+
+        userReq.put("id", 19L);
+        when(valueOperations.get("access_token:roleset")).thenReturn(Map.of("UserRequest", userReq));
+        when(userService.decryptUserWithContext(any(), any())).thenReturn(
+                org.egov.user.domain.model.User.builder().id(19L).username("x").type(UserType.EMPLOYEE)
+                        .roles(Set.of()).active(true).build());
+        assertNotNull(tokenService.getUser("roleset"));
+    }
+
+    @Test
+    void extractRoles_directRoleObjectAndMapFailure() throws Exception {
+        Map<String, Object> userReq = new HashMap<>();
+        userReq.put("id", 1);
+        userReq.put("uuid", "u");
+        userReq.put("userName", "u");
+        userReq.put("tenantId", "pb");
+        userReq.put("active", Boolean.TRUE);
+        userReq.put("roles", List.of(new org.egov.user.web.contract.auth.Role("N", "C", "pb"), "bad"));
+        when(valueOperations.get("access_token:mix")).thenReturn(Map.of("UserRequest", userReq));
+        when(userService.decryptUserWithContext(any(), any())).thenReturn(
+                org.egov.user.domain.model.User.builder().id(1L).username("u").active(true).build());
+        assertNotNull(tokenService.getUserFromOpaqueToken("mix"));
+    }
+
+    @Test
+    void opaque_decryptFailureAndNonCollectionRoles() {
+        Map<String, Object> userReq = new HashMap<>();
+        userReq.put("id", 5L);
+        userReq.put("uuid", "u");
+        userReq.put("userName", "n");
+        userReq.put("tenantId", "pb");
+        userReq.put("active", Boolean.TRUE);
+        userReq.put("roles", "bad-type");
+        when(valueOperations.get("access_token:fail")).thenReturn(Map.of("UserRequest", userReq));
+        when(userService.decryptUserWithContext(any(), any()))
+                .thenThrow(new RuntimeException("decrypt"))
+                .thenReturn(org.egov.user.domain.model.User.builder().id(6L).username("n").active(true).roles(null).build());
+        assertNotNull(tokenService.getUserFromOpaqueToken("fail"));
+
+        Map<String, Object> nullRoleReq = new HashMap<>(userReq);
+        nullRoleReq.put("roles", null);
+        nullRoleReq.put("id", 6L);
+        when(valueOperations.get("access_token:nullroles")).thenReturn(Map.of("UserRequest", nullRoleReq));
+        assertNotNull(tokenService.getUser("nullroles"));
+    }
+
+    @Test
+    void opaque_logsNullRoleCountsAndJwtPath() {
+        Map<String, Object> userReq = new HashMap<>();
+        userReq.put("id", 7L);
+        userReq.put("uuid", "u");
+        userReq.put("userName", "n");
+        userReq.put("tenantId", "pb");
+        userReq.put("active", Boolean.TRUE);
+        userReq.put("roles", null);
+        when(valueOperations.get("access_token:logs")).thenReturn(Map.of("UserRequest", userReq));
+        when(userService.decryptUserWithContext(any(), any())).thenReturn(
+                org.egov.user.domain.model.User.builder().id(7L).username("n").active(true).roles(null).build());
+        assertNotNull(tokenService.getUserFromOpaqueToken("logs"));
+
+        ReflectionTestUtils.setField(tokenService, "isRoleStateLevel", false);
+        when(valueOperations.get("access_token:local")).thenReturn(Map.of("UserRequest", userReq));
+        when(userService.decryptUserWithContext(any(), any())).thenReturn(
+                org.egov.user.domain.model.User.builder().id(7L).username("n").active(true).tenantId("pb").build());
+        assertNotNull(tokenService.getUser("local"));
+    }
 }

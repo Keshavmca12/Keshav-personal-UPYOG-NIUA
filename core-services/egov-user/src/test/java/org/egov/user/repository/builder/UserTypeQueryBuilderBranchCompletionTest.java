@@ -31,5 +31,14 @@ class UserTypeQueryBuilderBranchCompletionTest {
 
         values.clear();
         qb.getQueryUserRoleSearch(UserSearchCriteria.builder().tenantId(null).roleCodes(List.of("R")).build(), values);
+
+        values.clear();
+        assertFalse(qb.getQuery(UserSearchCriteria.builder().build(), values).contains("WHERE"));
+
+        values.clear();
+        String v2NoAddr = qb.getQueryV2(UserSearchCriteria.builder().tenantId("ap").excludeAddressDetails(true).build(), values);
+        assertTrue(v2NoAddr.contains("userdata"));
+        values.clear();
+        qb.getQueryV2(UserSearchCriteria.builder().tenantId("ap").excludeAddressDetails(false).addressId("a1").build(), values);
     }
 }

@@ -63,6 +63,14 @@ class EncryptionDecryptionUtilCompletionTest {
     }
 
     @Test
+    void preserveRoles_unencryptedCopiesNonNullRoles() {
+        var u = org.egov.user.domain.model.User.builder().uuid("p").mobileNumber("plain")
+                .roles(new HashSet<>(Set.of(org.egov.user.domain.model.Role.builder().code("R").build()))).build();
+        util.decryptObject(u, "User", org.egov.user.domain.model.User.class, null);
+        assertEquals(1, u.getRoles().size());
+    }
+
+    @Test
     void preserveRoles_nullAndNonNullRolesOnUsers() throws Exception {
         var withRoles = org.egov.user.domain.model.User.builder().uuid("a").mobileNumber("1|c")
                 .roles(new HashSet<>(Set.of(org.egov.user.domain.model.Role.builder().code("R").build()))).build();
@@ -138,5 +146,37 @@ class EncryptionDecryptionUtilCompletionTest {
         var enc = org.egov.user.domain.model.User.builder().mobileNumber("4|c").uuid("u").build();
         doReturn(Collections.emptyList()).when(encryptionService).decryptJson(any(), any(), anyString(), anyString(), any());
         assertNotNull(util.decryptObject(enc, "User", org.egov.user.domain.model.User.class, null));
+    }
+
+    @Test
+    void plainList_mixedRolesAndEncryptedRestoreInit() throws Exception {
+        var withRoles = org.egov.user.domain.model.User.builder().uuid("a").mobileNumber("plain")
+                .roles(new HashSet<>(Set.of(org.egov.user.domain.model.Role.builder().code("R").build()))).build();
+        var nullRoles = org.egov.user.domain.model.User.builder().uuid("b").mobileNumber("plain").roles(null).build();
+        util.decryptObject(List.of(withRoles, nullRoles), "User", org.egov.user.domain.model.User.class, null);
+
+        var enc = org.egov.user.domain.model.User.builder().uuid("e").mobileNumber("9|c").build();
+        doReturn(List.of(org.egov.user.domain.model.User.builder().uuid("dec").roles(null).build()))
+                .when(encryptionService).decryptJson(any(), any(), anyString(), anyString(), any());
+        util.decryptObject(enc, "User", org.egov.user.domain.model.User.class, null);
+
+        var solo = org.egov.user.domain.model.User.builder().uuid("s").mobileNumber("8|c").build();
+        doReturn(List.of(org.egov.user.domain.model.User.builder().uuid("s").roles(null).build()))
+                .when(encryptionService).decryptJson(any(), any(), anyString(), anyString(), any());
+        util.decryptObject(solo, "User", org.egov.user.domain.model.User.class, null);
+
+        assertTrue((Boolean) ReflectionTestUtils.invokeMethod(util, "isObjectEncrypted",
+                org.egov.user.domain.model.User.builder().pan("12|cipher").build()));
+        assertFalse((Boolean) ReflectionTestUtils.invokeMethod(util, "isEncryptedFormat", "12|"));
+    }
+
+    @Test
+    void decrypt_auditFailureAndNullRequestInfo() throws Exception {
+        var enc = org.egov.user.domain.model.User.builder().uuid("u").mobileNumber("3|c").build();
+        doThrow(new RuntimeException("audit")).when(auditService).audit(any(), anyString(), anyString(), any());
+        doReturn(List.of(enc)).when(encryptionService).decryptJson(any(), any(), anyString(), anyString(), any());
+        util.decryptObject(enc, null, org.egov.user.domain.model.User.class,
+                RequestInfo.builder().userInfo(User.builder().uuid("x").build()).build());
+        util.decryptObject(enc, "User", org.egov.user.domain.model.User.class, null);
     }
 }

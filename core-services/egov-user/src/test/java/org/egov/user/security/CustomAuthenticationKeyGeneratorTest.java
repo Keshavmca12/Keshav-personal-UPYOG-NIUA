@@ -37,6 +37,25 @@ class CustomAuthenticationKeyGeneratorTest {
         assertEquals(32, generator.extractKeyFromAuthentication(null, null, null).length());
     }
 
+    @Test void extractKey_attributesWithoutTenant() {
+        OAuth2Authorization auth = mock(OAuth2Authorization.class);
+        when(auth.getRegisteredClientId()).thenReturn("c");
+        when(auth.getPrincipalName()).thenReturn("u");
+        when(auth.getAuthorizedScopes()).thenReturn(null);
+        when(auth.getAttributes()).thenReturn(Map.of("other", "x"));
+        assertEquals(32, generator.extractKey(auth).length());
+
+        OAuth2Authorization emptyTenant = mock(OAuth2Authorization.class);
+        when(emptyTenant.getRegisteredClientId()).thenReturn("c");
+        when(emptyTenant.getPrincipalName()).thenReturn("u");
+        when(emptyTenant.getAuthorizedScopes()).thenReturn(Set.of("read"));
+        when(emptyTenant.getAttributes()).thenReturn(Map.of("tenantId", ""));
+        assertEquals(32, generator.extractKey(emptyTenant).length());
+
+        assertEquals(32, generator.extractKeyFromAuthentication(
+                new UsernamePasswordAuthenticationToken("u", "p"), "c", Set.of()).length());
+    }
+
     @Test void invalidHashAlgorithmThrows() {
         ReflectionTestUtils.setField(generator, "hashAlgorithm", "NOT_A_REAL_HASH");
         assertThrows(IllegalStateException.class, () -> generator.extractKeyFromAuthentication(

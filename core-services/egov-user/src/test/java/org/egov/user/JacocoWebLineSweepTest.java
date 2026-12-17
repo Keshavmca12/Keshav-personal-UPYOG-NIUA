@@ -16,6 +16,9 @@ class JacocoWebLineSweepTest {
     @Test
     void userServiceConstants_classLoads() {
         assertNotNull(org.egov.user.config.UserServiceConstants.EMAIL_UPDATION_CODE);
+        assertNotNull(org.egov.user.domain.service.utils.UserConstants.USER_ADDRESS_ENCRYPTION_KEY);
+        assertNotNull(org.egov.user.domain.service.utils.UserConstants.ADDRESS_ACTIVE_STATUS);
+        assertNotNull(org.egov.user.domain.service.utils.UserConstants.ADDRESS_INACTIVE_STATUS);
     }
 
     @Test

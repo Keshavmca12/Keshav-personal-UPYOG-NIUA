@@ -58,7 +58,19 @@ class RedisOAuth2AuthorizationServiceTest {
         verify(redisTemplate).delete("access_token:refresh-2");
     }
 
-  @Test
+    @Test
+    void saveRemove_withoutAccessOrRefreshToken() {
+        OAuth2Authorization auth = mock(OAuth2Authorization.class);
+        when(auth.getId()).thenReturn("id-b");
+        when(auth.getAccessToken()).thenReturn(null);
+        when(auth.getRefreshToken()).thenReturn(null);
+        service.save(auth);
+        service.remove(auth);
+        when(valueOps.get(anyString())).thenReturn(null);
+        assertNull(service.findByToken("missing", OAuth2TokenType.ACCESS_TOKEN));
+    }
+
+    @Test
     void findByToken_handlesNonStringId() {
         when(valueOps.get("access_token:t")).thenReturn(42);
         when(valueOps.get("oauth2:authorization:42")).thenReturn(mock(OAuth2Authorization.class));

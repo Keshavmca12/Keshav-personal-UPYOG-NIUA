@@ -276,6 +276,21 @@ class UserServiceBranchGapTest {
     }
 
     @Test
+    void validateAndEnrichCitizen_otpUsernameNonNumericFails() {
+        ReflectionTestUtils.setField(userService, "isCitizenLoginOtpBased", true);
+        User user = User.builder().username("not-a-number").password(VALID_PASSWORD).tenantId("pb")
+                .type(UserType.CITIZEN).name("n").active(true).roles(Set.of(Role.builder().code("C").build())).build();
+        assertThrows(UserNameNotValidException.class, () -> userService.createCitizen(user, ri()));
+    }
+
+    @Test
+    void validateUserRoles_emptySetThrows() {
+        assertThrows(AtleastOneRoleCodeException.class,
+                () -> ReflectionTestUtils.invokeMethod(userService, "validateUserRoles",
+                        User.builder().roles(Set.of()).build()));
+    }
+
+    @Test
     void validateAndEnrichCitizen_digilockerNonOtpPath() {
         ReflectionTestUtils.setField(userService, "isCitizenLoginOtpBased", false);
         User digi = User.builder().username("9876543210").password(VALID_PASSWORD).tenantId("pb.city")

@@ -7,6 +7,7 @@ import org.egov.user.domain.exception.UserNotFoundException;
 import org.egov.user.domain.model.Address;
 import org.egov.user.domain.model.Role;
 import org.egov.user.domain.model.User;
+import org.egov.user.domain.model.UserSearchCriteria;
 import org.egov.user.domain.model.enums.AddressType;
 import org.egov.user.domain.model.enums.UserType;
 import org.egov.user.domain.service.utils.EncryptionDecryptionUtil;
@@ -181,6 +182,33 @@ class UserServiceJacocoCompletionTest {
         when(userRepository.findAll(any())).thenReturn(List.of(existing), List.of(updated));
         userService.partialUpdate(updated, ri());
         verify(notificationUtil, never()).sendEmail(any(), any(), any());
+    }
+
+    @Test
+    void setFileStoreUrls_appliesResolvedUrl() throws Exception {
+        User withPhoto = User.builder().uuid("u").tenantId("pb").photo("fs-id").build();
+        when(fileRepository.getUrlByFileStoreId(eq("pb"), anyList())).thenReturn(Map.of("fs-id", "http://file"));
+        ReflectionTestUtils.invokeMethod(userService, "setFileStoreUrlsByFileStoreIds", List.of(withPhoto));
+        assertEquals("http://file", withPhoto.getPhoto());
+    }
+
+    @Test
+    void validatePassword_exceedsMaxLength() {
+        assertThrows(CustomException.class, () -> userService.validatePassword("A1@bbbbbbbbbbbbbbb"));
+    }
+
+    @Test
+    void resetFailedLoginAttempts_nullUserSkipsRepository() {
+        userService.resetFailedLoginAttempts((User) null);
+        verify(userRepository, never()).resetFailedLoginAttemptsForUser(anyString());
+    }
+
+    @Test
+    void updateDigilockerId_mismatchThrows() {
+        User existing = User.builder().id(1L).uuid("u").digilockerid("d1").tenantId("pb").type(UserType.CITIZEN)
+                .password(VALID_PASSWORD).roles(Set.of(Role.builder().code("C").build())).build();
+        User mismatch = User.builder().digilockerid("d2").otpReference("o").build();
+        assertThrows(IllegalArgumentException.class, () -> userService.updateDigilockerID(mismatch, existing, ri()));
     }
 
     @Test

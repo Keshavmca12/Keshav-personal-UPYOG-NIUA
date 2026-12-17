@@ -42,6 +42,14 @@ class LocalizationUtilTest {
     }
 
     @Test
+    void getLocalizedMessage_withExplicitLocale() {
+        RequestInfo requestInfo = RequestInfo.builder().apiId("egov-user").build();
+        Map<String, Object> response = Map.of("messages", List.of(Map.of("code", "BYE", "message", "Goodbye")));
+        when(restTemplate.postForObject(contains("locale=hi_IN"), eq(requestInfo), eq(Map.class))).thenReturn(response);
+        assertEquals("Goodbye", localizationUtil.getLocalizedMessage("BYE", "hi_IN", requestInfo));
+    }
+
+    @Test
     void getUri_buildsExpectedPath() {
         String uri = localizationUtil.getUri("hi_IN");
         assertTrue(uri.contains("locale=hi_IN"));

@@ -43,6 +43,13 @@ class UserRowMapperTest {
 
     @Test
     void mapRow_mapsAllGenderValues() throws Exception {
+        ResultSet rs0 = mock(ResultSet.class);
+        stubCommonColumns(rs0);
+        when(rs0.getString("type")).thenReturn("UNKNOWN");
+        when(rs0.getString("bloodgroup")).thenReturn("UNKNOWN");
+        when(rs0.getInt("gender")).thenReturn(0);
+        when(rs0.getString("guardianrelation")).thenReturn("UNKNOWN");
+        assertNull(mapper.mapRow(rs0, 0).getGender());
         assertGender(1, Gender.FEMALE);
         assertGender(3, Gender.OTHERS);
         assertGender(4, Gender.TRANSGENDER);

@@ -214,6 +214,15 @@ class CustomAuthenticationProviderBranchTest {
     }
 
     @Test
+    void getUser_permanentCityNullSkipsBuilderField() {
+        User domain = User.builder().id(1L).uuid("u").username("u").active(true).tenantId("t")
+                .type(UserType.EMPLOYEE).roles(Set.of(Role.builder().code("E").name("E").tenantId("t").build()))
+                .permanentAddress(Address.builder().build()).build();
+        var authUser = ReflectionTestUtils.invokeMethod(provider, "getUser", domain);
+        assertNotNull(authUser);
+    }
+
+    @Test
     void getUser_logsNonNullRoles() {
         User domain = User.builder().id(1L).uuid("u").username("u").active(true).tenantId("t")
                 .type(UserType.EMPLOYEE)

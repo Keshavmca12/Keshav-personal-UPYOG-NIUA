@@ -153,6 +153,63 @@ class UserResultSetExtractorBranchTest {
         assertEquals(org.egov.user.domain.model.enums.GuardianRelation.MOTHER, user.getGuardianRelation());
     }
 
+    @Test
+    void v2_femaleGenderBranch() throws Exception {
+        UserResultSetExtractorV2 extractor = new UserResultSetExtractorV2(new ObjectMapper());
+        ResultSetMetaData md = mock(ResultSetMetaData.class);
+        when(md.getColumnCount()).thenReturn(2);
+        when(md.getColumnLabel(1)).thenReturn("id");
+        when(md.getColumnLabel(2)).thenReturn("tenantid");
+        ResultSet rs = mock(ResultSet.class);
+        when(rs.getMetaData()).thenReturn(md);
+        when(rs.next()).thenReturn(true, false);
+        when(rs.getLong("id")).thenReturn(11L);
+        stubUser(rs);
+        when(rs.getInt("gender")).thenReturn(1);
+        when(rs.getString("role_code")).thenReturn("CITIZEN");
+        when(rs.getString("role_tenantid")).thenReturn("pb");
+        assertEquals(Gender.FEMALE, extractor.extractData(rs).get(0).getGender());
+    }
+
+    @Test
+    void v2_transgenderAndInvalidBlood() throws Exception {
+        UserResultSetExtractorV2 extractor = new UserResultSetExtractorV2(new ObjectMapper());
+        ResultSetMetaData md = mock(ResultSetMetaData.class);
+        when(md.getColumnCount()).thenReturn(2);
+        when(md.getColumnLabel(1)).thenReturn("id");
+        when(md.getColumnLabel(2)).thenReturn("tenantid");
+        ResultSet rs = mock(ResultSet.class);
+        when(rs.getMetaData()).thenReturn(md);
+        when(rs.next()).thenReturn(true, false);
+        when(rs.getLong("id")).thenReturn(99L);
+        stubUser(rs);
+        when(rs.getInt("gender")).thenReturn(4);
+        when(rs.getString("bloodgroup")).thenReturn("NOT_A_BLOOD");
+        when(rs.getString("role_code")).thenReturn("CITIZEN");
+        when(rs.getString("role_tenantid")).thenReturn("pb");
+        var user = extractor.extractData(rs).get(0);
+        assertEquals(Gender.TRANSGENDER, user.getGender());
+        assertNull(user.getBloodGroup());
+    }
+
+    @Test
+    void v1_genderOthersAndNullBlood() throws Exception {
+        UserResultSetExtractor extractor = new UserResultSetExtractor(new ObjectMapper());
+        ResultSetMetaData md = mock(ResultSetMetaData.class);
+        when(md.getColumnCount()).thenReturn(2);
+        ResultSet rs = mock(ResultSet.class);
+        when(rs.getMetaData()).thenReturn(md);
+        when(rs.next()).thenReturn(true, false);
+        when(rs.getLong("id")).thenReturn(7L);
+        stubUser(rs);
+        when(rs.getInt("gender")).thenReturn(3);
+        when(rs.getString("bloodgroup")).thenReturn(null);
+        when(rs.getString("role_code")).thenReturn("CITIZEN");
+        when(rs.getString("role_tenantid")).thenReturn("pb");
+        when(rs.getLong("addr_id")).thenReturn(0L);
+        assertEquals(Gender.OTHERS, ((org.egov.user.domain.model.User) extractor.extractData(rs).get(0)).getGender());
+    }
+
     private static void stubUser(ResultSet rs) throws Exception {
         when(rs.getString("tenantid")).thenReturn("pb");
         when(rs.getString("title")).thenReturn(null);

@@ -76,6 +76,24 @@ class EnhancedRedisOAuth2AuthorizationServiceTest {
     }
 
     @Test
+    void saveRemove_withoutTokensAndFindMisses() {
+        OAuth2Authorization bare = mock(OAuth2Authorization.class);
+        when(bare.getId()).thenReturn("id-bare");
+        when(bare.getPrincipalName()).thenReturn("user-b");
+        when(bare.getAccessToken()).thenReturn(null);
+        when(bare.getRefreshToken()).thenReturn(null);
+        service.save(bare);
+        service.remove(bare);
+        when(valueOps.get(anyString())).thenReturn(null);
+        assertNull(service.findByToken("nope", OAuth2TokenType.ACCESS_TOKEN));
+        when(setOps.members(anyString())).thenReturn(null);
+        assertTrue(service.findByPrincipalName("user-b").isEmpty());
+        when(setOps.members("access_token:user:tokens:user-miss")).thenReturn(Set.of("missing-id"));
+        when(valueOps.get("oauth2:authorization:missing-id")).thenReturn(null);
+        assertTrue(service.findByPrincipalName("user-miss").isEmpty());
+    }
+
+    @Test
     void removeTokensByPrincipalName_invokesRemove() {
         when(setOps.members("access_token:user:tokens:user4")).thenReturn(Set.of("id-4"));
         OAuth2Authorization auth = mockAuthorization("id-4", "user4", "access-4", null);
