@@ -23,7 +23,7 @@ class UserExtendedCoverageTest {
         u.addRolesItem(Role.builder().code("R").build());
         u.setRoles(null);
         assertNotNull(u.getRoles());
-        assertNotNull(new User().toUser(User.builder().username("x").roles(null).build()).getRoles());
+        assertNotNull(new User().toUser(User.builder().username("x").active(true).roles(null).build()).getRoles());
         assertEquals(1, User.builder().correspondenceAddress(Address.builder().city("c").build()).build()
                 .getPermanentAndCorrespondenceAddresses().size());
     }

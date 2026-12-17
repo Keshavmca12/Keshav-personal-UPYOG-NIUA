@@ -80,9 +80,37 @@ class EncryptionDecryptionUtilTest {
     @Test void selfAndKeyHelpers() {
         var du = org.egov.user.domain.model.User.builder().uuid("same").build();
         assertTrue(util.isUserDecryptingForSelf(du, User.builder().uuid("same").build()));
+        assertFalse(util.isUserDecryptingForSelf(List.of(), User.builder().build()));
+        assertFalse(util.isUserDecryptingForSelf(new Address(), User.builder().build()));
         ReflectionTestUtils.setField(util, "abacEnabled", false);
         assertEquals("AbacDisabled", util.getKeyToDecrypt(du, User.builder().build()).get("purpose"));
         ReflectionTestUtils.setField(util, "abacEnabled", true);
         assertEquals("Address", util.getKeyToDecrypt(new Address(), User.builder().build()).get("key"));
+        assertEquals("BulkSearchResult", util.getKeyToDecrypt(List.of(), User.builder().build()).get("purpose"));
+    }
+
+    @Test void decryptEncryptedListAndRestoreRoles() throws Exception {
+        var enc = org.egov.user.domain.model.User.builder().uuid("u1").mobileNumber("3|c").build();
+        var list = List.of(enc);
+        var dec = org.egov.user.domain.model.User.builder().uuid("u1").mobileNumber("p").roles(null).build();
+        doReturn(List.of(dec)).when(encryptionService).decryptJson(any(), any(), anyString(), anyString(), any());
+        List<?> out = util.decryptObject(list, "User", org.egov.user.domain.model.User.class, null);
+        assertEquals(1, out.size());
+        assertNotNull(((org.egov.user.domain.model.User) out.get(0)).getRoles());
+    }
+
+    @Test void decryptUsesAbacDisabledPurposeWhenFlagOff() throws Exception {
+        ReflectionTestUtils.setField(util, "abacEnabled", false);
+        var enc = org.egov.user.domain.model.User.builder().mobileNumber("4|c").build();
+        doReturn(List.of(enc)).when(encryptionService).decryptJson(any(), any(), anyString(), eq("AbacDisabled"), any());
+        assertNotNull(util.decryptObject(enc, null, org.egov.user.domain.model.User.class, null));
+    }
+
+    @Test void auditFailureDoesNotAbortDecrypt() throws Exception {
+        var enc = org.egov.user.domain.model.User.builder().mobileNumber("5|c").build();
+        doThrow(new RuntimeException("audit")).when(auditService).audit(any(), anyString(), anyString(), any());
+        doReturn(List.of(enc)).when(encryptionService).decryptJson(any(), any(), anyString(), anyString(), any());
+        RequestInfo ri = RequestInfo.builder().userInfo(User.builder().uuid("x").type("EMPLOYEE").roles(List.of()).build()).build();
+        assertNotNull(util.decryptObject(enc, "User", org.egov.user.domain.model.User.class, ri));
     }
 }

@@ -6,7 +6,6 @@ import java.lang.annotation.*;
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 @TestPropertySource(properties = {
-        "server.servlet.context-path=/user",
         "mobile.number.validation.workaround.enabled=false",
         "otp.validation.register.mandatory=false",
         "citizen.registration.withlogin.enabled=false",

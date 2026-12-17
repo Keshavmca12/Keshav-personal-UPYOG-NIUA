@@ -59,8 +59,8 @@ public class AddressTest {
     public void test_isNotEmpty_and_mandatoryFields() {
         assertFalse(Address.builder().build().isNotEmpty());
         assertTrue(Address.builder().city("c").build().isNotEmpty());
-        assertTrue(Address.builder().city("c").address("a").pinCode("p").build().isMandatoryFieldsMissing(true));
-        assertFalse(Address.builder().city("c").address("a").pinCode("p").build().isMandatoryFieldsMissing(false));
+        assertTrue(Address.builder().city("").address("a").pinCode("p").build().isMandatoryFieldsMissing(true));
+        assertFalse(Address.builder().city("c").address("a").pinCode("p").build().isMandatoryFieldsMissing(true));
     }
 
     private String multiplyCharacter(int count, String character) {
