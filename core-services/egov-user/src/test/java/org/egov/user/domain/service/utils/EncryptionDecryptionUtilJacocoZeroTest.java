@@ -38,7 +38,9 @@ class EncryptionDecryptionUtilJacocoZeroTest {
     @Test
     void formatAndFieldScanBranches() {
         assertFalse((Boolean) ReflectionTestUtils.invokeMethod(util, "isEncryptedFormat", "x"));
+        assertFalse((Boolean) ReflectionTestUtils.invokeMethod(util, "isEncryptedFormat", "0|"));
         assertTrue((Boolean) ReflectionTestUtils.invokeMethod(util, "isEncryptedFormat", "0|x"));
+        assertTrue((Boolean) ReflectionTestUtils.invokeMethod(util, "isEncryptedFormat", "7|payload"));
         assertFalse((Boolean) ReflectionTestUtils.invokeMethod(util, "isUserObjectEncrypted",
                 org.egov.user.domain.model.User.builder().emailId(null).mobileNumber("plain").build()));
         assertFalse((Boolean) ReflectionTestUtils.invokeMethod(util, "isUserObjectEncrypted",
@@ -76,5 +78,9 @@ class EncryptionDecryptionUtilJacocoZeroTest {
         doReturn(List.of(org.egov.user.domain.model.User.builder().uuid("l").build()))
                 .when(encryptionService).decryptJson(any(), any(), anyString(), anyString(), any());
         util.decryptObject(listRestore, "User", org.egov.user.domain.model.User.class, null);
+
+        assertFalse(util.isUserDecryptingForSelf(
+                org.egov.user.domain.model.User.builder().uuid(null).build(),
+                User.builder().uuid("a").build()));
     }
 }

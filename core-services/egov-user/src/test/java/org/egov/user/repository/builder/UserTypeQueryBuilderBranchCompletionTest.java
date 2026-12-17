@@ -46,5 +46,7 @@ class UserTypeQueryBuilderBranchCompletionTest {
         qb.getQuery(UserSearchCriteria.builder().userName("u").build(), values);
         values.clear();
         qb.getQuery(UserSearchCriteria.builder().id(List.of()).tenantId("ap").build(), values);
+        values.clear();
+        qb.getQuery(UserSearchCriteria.builder().type(UserType.CITIZEN).build(), values);
     }
 }

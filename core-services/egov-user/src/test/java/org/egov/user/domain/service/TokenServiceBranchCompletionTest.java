@@ -1,5 +1,6 @@
 package org.egov.user.domain.service;
 
+import org.egov.user.domain.model.UserDetail;
 import org.egov.user.domain.model.enums.UserType;
 import org.egov.user.persistence.repository.ActionRestRepository;
 import org.egov.user.web.contract.auth.Role;
@@ -205,5 +206,19 @@ class TokenServiceBranchCompletionTest {
         when(valueOperations.get("access_token:missing")).thenReturn(null);
         assertThrows(org.egov.user.domain.exception.InvalidAccessTokenException.class,
                 () -> tokenService.getUserFromOpaqueToken("missing"));
+    }
+
+    @Test
+    void getUser_opaqueDetailWithoutSecureUserReturnsEarly() {
+        TokenService spy = spy(tokenService);
+        doReturn(new UserDetail(null, null)).when(spy).getUserFromOpaqueToken("bare");
+        assertNull(spy.getUser("bare").getSecureUser());
+    }
+
+    @Test
+    void getUser_nullOpaqueUserDetailReturnsNull() {
+        TokenService spy = spy(tokenService);
+        doReturn(null).when(spy).getUserFromOpaqueToken("null-detail");
+        assertNull(spy.getUser("null-detail"));
     }
 }

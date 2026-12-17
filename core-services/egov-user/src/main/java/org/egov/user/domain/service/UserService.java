@@ -374,14 +374,17 @@ public class UserService {
 
     private void validateAndEnrichCitizen(User user) {
         log.info("Validating User........");
-        if (isCitizenLoginOtpBased && !StringUtils.isNumeric(user.getUsername()))
-            throw new UserNameNotValidException();
-        else if (isCitizenLoginOtpBased)
+        if (isCitizenLoginOtpBased) {
+            if (!StringUtils.isNumeric(user.getUsername())) {
+                throw new UserNameNotValidException();
+            }
             user.setMobileNumber(user.getUsername());
-        else if(!isCitizenLoginOtpBased && user.isDigilockerRegistration())
+        } else if (user.isDigilockerRegistration()) {
             user.setMobileNumber(user.getUsername());
-        if (!isCitizenLoginOtpBased)
+        }
+        if (!isCitizenLoginOtpBased) {
             validatePassword(user.getPassword());
+        }
         user.setRoleToCitizen();
         user.setTenantId(getStateLevelTenantForCitizen(user.getTenantId(), user.getType()));
     }
@@ -480,8 +483,9 @@ public class UserService {
 
 
         // If user is being unlocked via update, reset failed login attempts
-        if (user.getAccountLocked() != null && !user.getAccountLocked() && existingUser.getAccountLocked())
+        if (Boolean.FALSE.equals(user.getAccountLocked()) && Boolean.TRUE.equals(existingUser.getAccountLocked())) {
             resetFailedLoginAttempts(user);
+        }
 
         User encryptedUpdatedUserfromDB, decryptedupdatedUserfromDB;
 
@@ -979,8 +983,9 @@ public class UserService {
         userRepository.updateV2(user, existingUser, requestInfo.getUserInfo().getId(), requestInfo.getUserInfo().getUuid());
 
         // If user is being unlocked via update, reset failed login attempts
-        if (user.getAccountLocked() != null && !user.getAccountLocked() && existingUser.getAccountLocked())
+        if (Boolean.FALSE.equals(user.getAccountLocked()) && Boolean.TRUE.equals(existingUser.getAccountLocked())) {
             resetFailedLoginAttempts(user);
+        }
 
         User encryptedUpdatedUserfromDB = getUserByUuid(user.getUuid());
 

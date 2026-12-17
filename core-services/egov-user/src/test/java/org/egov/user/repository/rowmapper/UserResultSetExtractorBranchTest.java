@@ -172,6 +172,52 @@ class UserResultSetExtractorBranchTest {
     }
 
     @Test
+    void v2_hasAddressColumnPopulatesAddresses() throws Exception {
+        UserResultSetExtractorV2 extractor = new UserResultSetExtractorV2(new ObjectMapper());
+        ResultSetMetaData md = mock(ResultSetMetaData.class);
+        when(md.getColumnCount()).thenReturn(3);
+        when(md.getColumnLabel(1)).thenReturn("id");
+        when(md.getColumnLabel(2)).thenReturn("tenantid");
+        when(md.getColumnLabel(3)).thenReturn("addr_id");
+        ResultSet rs = mock(ResultSet.class);
+        when(rs.getMetaData()).thenReturn(md);
+        when(rs.next()).thenReturn(true, false);
+        when(rs.getLong("id")).thenReturn(13L);
+        stubUser(rs);
+        when(rs.getInt("gender")).thenReturn(1);
+        when(rs.getString("role_code")).thenReturn("CITIZEN");
+        when(rs.getString("role_tenantid")).thenReturn("pb");
+        when(rs.getLong("addr_id")).thenReturn(8L);
+        when(rs.getString("addr_type")).thenReturn("PERMANENT");
+        when(rs.getString("addr_address")).thenReturn("line");
+        when(rs.getString("addr_city")).thenReturn("city");
+        when(rs.getString("addr_pincode")).thenReturn("1");
+        when(rs.getLong("addr_userid")).thenReturn(13L);
+        when(rs.getString("addr_tenantid")).thenReturn("pb");
+        org.egov.user.domain.model.User user = extractor.extractData(rs).get(0);
+        assertNotNull(user.getAddresses());
+        assertFalse(user.getAddresses().isEmpty());
+    }
+
+    @Test
+    void v2_genderZeroLeavesGenderUnset() throws Exception {
+        UserResultSetExtractorV2 extractor = new UserResultSetExtractorV2(new ObjectMapper());
+        ResultSetMetaData md = mock(ResultSetMetaData.class);
+        when(md.getColumnCount()).thenReturn(2);
+        when(md.getColumnLabel(1)).thenReturn("id");
+        when(md.getColumnLabel(2)).thenReturn("tenantid");
+        ResultSet rs = mock(ResultSet.class);
+        when(rs.getMetaData()).thenReturn(md);
+        when(rs.next()).thenReturn(true, false);
+        when(rs.getLong("id")).thenReturn(22L);
+        stubUser(rs);
+        when(rs.getInt("gender")).thenReturn(0);
+        when(rs.getString("role_code")).thenReturn("CITIZEN");
+        when(rs.getString("role_tenantid")).thenReturn("pb");
+        assertNull(extractor.extractData(rs).get(0).getGender());
+    }
+
+    @Test
     void v2_transgenderAndInvalidBlood() throws Exception {
         UserResultSetExtractorV2 extractor = new UserResultSetExtractorV2(new ObjectMapper());
         ResultSetMetaData md = mock(ResultSetMetaData.class);

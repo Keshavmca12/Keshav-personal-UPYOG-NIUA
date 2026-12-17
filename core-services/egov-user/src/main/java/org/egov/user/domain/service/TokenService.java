@@ -81,8 +81,8 @@ public class TokenService {
         UserDetail userDetail = getUserFromOpaqueToken(accessToken);
 
         // Add action resolution to prevent null pointer errors in other services
-        if (userDetail != null && userDetail.getSecureUser() != null) {
-            SecureUser secureUser = userDetail.getSecureUser();
+        SecureUser secureUser = userDetail == null ? null : userDetail.getSecureUser();
+        if (secureUser != null) {
 
             String tenantId = RoleLogUtil.resolveStateLevelTenant(
                     isRoleStateLevel, secureUser.getTenantId());

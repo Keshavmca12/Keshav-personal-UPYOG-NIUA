@@ -291,6 +291,14 @@ class UserServiceBranchGapTest {
     }
 
     @Test
+    void validateAndEnrichCitizen_otpAndDigilockerBothSetUsesOtpPath() {
+        ReflectionTestUtils.setField(userService, "isCitizenLoginOtpBased", true);
+        User user = User.builder().username("9876543210").type(UserType.CITIZEN).digilockerRegistration(true).build();
+        ReflectionTestUtils.invokeMethod(userService, "validateAndEnrichCitizen", user);
+        assertEquals("9876543210", user.getMobileNumber());
+    }
+
+    @Test
     void validateAndEnrichCitizen_digilockerNonOtpPath() {
         ReflectionTestUtils.setField(userService, "isCitizenLoginOtpBased", false);
         User digiOnly = User.builder().username("999").type(UserType.CITIZEN).digilockerRegistration(true).build();
@@ -494,6 +502,18 @@ class UserServiceBranchGapTest {
         userService.updatePasswordForLoggedInUser(LoggedInUserUpdatePasswordRequest.builder()
                 .userName("u").tenantId("pb").type(UserType.CITIZEN)
                 .existingPassword(VALID_PASSWORD).newPassword(VALID_PASSWORD).build());
+    }
+
+    @Test
+    void updatePassword_loggedInEmployeeWhenOtpDisabledSucceeds() {
+        ReflectionTestUtils.setField(userService, "isEmployeeLoginOtpBased", false);
+        User employee = User.builder().id(1L).uuid("e").username("e").tenantId("pb").type(UserType.EMPLOYEE)
+                .password(VALID_PASSWORD).roles(Set.of(Role.builder().code("E").build())).build();
+        when(userRepository.findAll(any())).thenReturn(List.of(employee));
+        userService.updatePasswordForLoggedInUser(LoggedInUserUpdatePasswordRequest.builder()
+                .userName("e").tenantId("pb").type(UserType.EMPLOYEE)
+                .existingPassword(VALID_PASSWORD).newPassword(VALID_PASSWORD).build());
+        verify(userRepository).update(eq(employee), eq(employee), eq(1L), eq("e"));
     }
 
     @Test

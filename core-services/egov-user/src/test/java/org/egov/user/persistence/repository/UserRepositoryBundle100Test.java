@@ -268,6 +268,32 @@ class UserRepositoryBundle100Test {
     }
 
     @Test
+    void applyRoleSearchFilter_nullTenantAndDisjointIds() {
+        when(jdbcTemplate.query(anyString(), any(Object[].class), eq(userResultSetExtractor))).thenReturn(List.of());
+        repo.findAll(UserSearchCriteria.builder().roleCodes(List.of("R")).tenantId(null).build());
+        when(jdbcTemplate.queryForList(anyString(), any(Object[].class), eq(Long.class))).thenReturn(List.of(5L));
+        assertTrue(repo.findAll(UserSearchCriteria.builder().tenantId("pb").roleCodes(List.of("R")).id(List.of(99L)).build())
+                .isEmpty());
+    }
+
+    @Test
+    void putBloodGroupForUpdate_nullOldUserUsesEmptyString() {
+        Map<String, Object> map = new HashMap<>();
+        ReflectionTestUtils.invokeMethod(UserRepository.class, "putBloodGroupForUpdate", map,
+                User.builder().bloodGroup(null).build(), null);
+        assertEquals("", map.get("BloodGroup"));
+    }
+
+    @Test
+    void saveAddressIfValid_unknownTypeStillPersists() {
+        User saved = User.builder().id(6L).username("u").tenantId("pb").build();
+        ReflectionTestUtils.invokeMethod(repo, "saveAddressIfValid",
+                Address.builder().type(AddressType.OTHER).address("a").city("c").pinCode("1").build(),
+                saved, "mailing");
+        verify(addressRepository).create(any(), eq(6L), eq("pb"));
+    }
+
+    @Test
     void update_skipsRoleBlockWhenUnchanged() {
         Role role = Role.builder().code("CITIZEN").tenantId("pb").build();
         User oldUser = User.builder().id(1L).username("u").tenantId("pb").type(UserType.CITIZEN)

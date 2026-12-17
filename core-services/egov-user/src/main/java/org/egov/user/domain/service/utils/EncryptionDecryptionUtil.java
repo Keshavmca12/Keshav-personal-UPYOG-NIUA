@@ -64,13 +64,19 @@ public class EncryptionDecryptionUtil {
             return false;
         }
         // Check if value follows the encrypted format: keyId|ciphertext
-        String[] parts = value.split("\\|");
+        String[] parts = value.split("\\|", -1);
         if (parts.length != 2) {
             return false;
         }
         try {
             int keyId = Integer.parseInt(parts[0].trim());
-            return keyId >= 0 && !parts[1].trim().isEmpty();
+            if (keyId < 0) {
+                return false;
+            }
+            if (parts[1].trim().isEmpty()) {
+                return false;
+            }
+            return true;
         } catch (NumberFormatException e) {
             return false;
         }
@@ -107,7 +113,7 @@ public class EncryptionDecryptionUtil {
             String[] fieldsToCheck = {"mobileNumber", "emailId", "name", "aadhaarNumber", "pan"};
 
             for (String field : fieldsToCheck) {
-                if (userNode.has(field) && userNode.get(field) != null && !userNode.get(field).isNull()) {
+                if (userNode.has(field) && !userNode.get(field).isNull()) {
                     String value = userNode.get(field).asText();
                     if (!value.isEmpty() && isEncryptedFormat(value)) {
                         log.debug("Found encrypted field '{}' with value starting with: {}", field,
@@ -255,10 +261,15 @@ public class EncryptionDecryptionUtil {
             return false;
         }
 
-        if ((userToDecrypt != null && userToDecrypt.getUuid() != null) && userInfo != null && userToDecrypt.getUuid().equalsIgnoreCase(userInfo.getUuid()))
-            return true;
-        else
+        if (userToDecrypt == null || userInfo == null) {
             return false;
+        }
+        String decryptedUuid = userToDecrypt.getUuid();
+        String requestUuid = userInfo.getUuid();
+        if (decryptedUuid == null || requestUuid == null) {
+            return false;
+        }
+        return decryptedUuid.equalsIgnoreCase(requestUuid);
     }
 
     private boolean isDecryptionForIndividualUser(Object objectToDecrypt) {
@@ -331,7 +342,10 @@ public class EncryptionDecryptionUtil {
             }
         }
 
-        if (newRoleList.stream().filter(role -> (role.getCode() != null) && (userInfo.getType() != null) && role.getCode().equalsIgnoreCase(userInfo.getType())).count() == 0) {
+        boolean hasRoleMatchingType = newRoleList.stream()
+                .anyMatch(role -> role.getCode() != null && userInfo.getType() != null
+                        && role.getCode().equalsIgnoreCase(userInfo.getType()));
+        if (!hasRoleMatchingType) {
             Role roleFromtype = Role.builder().code(userInfo.getType()).name(userInfo.getType()).build();
             newRoleList.add(roleFromtype);
         }

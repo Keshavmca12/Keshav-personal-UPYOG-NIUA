@@ -188,7 +188,7 @@ public class AddressRepository {
         List<Long> ids = entityAddresses.parallelStream().map(Address::getId).toList();
         final Map<String, Object> adressInputs = new HashMap<>();
         adressInputs.put("id", ids);
-        if (ids != null && !ids.isEmpty()) {
+        if (!ids.isEmpty()) {
             namedParameterJdbcTemplate.update(DELETE_ADDRESSES, adressInputs);
         }
     }
@@ -265,7 +265,8 @@ public class AddressRepository {
             throw new DuplicateKeyException("Address already exists for user with type: " + address.getType());
         } catch (DataIntegrityViolationException e) {
             // Handle foreign key constraint violation specifically
-            if (e.getMessage() != null && e.getMessage().contains("eg_user_address_user_fkey")) {
+            String violationMessage = e.getMessage();
+            if (violationMessage != null && violationMessage.contains("eg_user_address_user_fkey")) {
                 throw new IllegalArgumentException("User not found: Cannot add address for non-existent user with ID " + userId + " and tenantId '" + tenantId + "'");
             }
             throw new RuntimeException("Data integrity violation while creating address: " + e.getMessage(), e);

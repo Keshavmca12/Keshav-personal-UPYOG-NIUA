@@ -593,10 +593,10 @@ public class UserRepository {
         if (shouldPersistAddress(address)) {
             log.info("Saving {} address for user: {}", addressType, savedUser.getUsername());
             Address savedAddress = saveAddress(address, savedUser.getId(), savedUser.getTenantId());
-            if ("correspondence".equals(addressType)) {
-                savedUser.setCorrespondenceAddress(savedAddress);
-            } else if ("permanent".equals(addressType)) {
-                savedUser.setPermanentAddress(savedAddress);
+            switch (addressType) {
+                case "correspondence" -> savedUser.setCorrespondenceAddress(savedAddress);
+                case "permanent" -> savedUser.setPermanentAddress(savedAddress);
+                default -> { /* unknown addressType label */ }
             }
         } else {
             log.info("Skipping {} address persistence - missing required fields (city, pincode, or address) for user: {}", 
@@ -664,10 +664,11 @@ public class UserRepository {
     }
 
     private static void putBloodGroupForUpdate(Map<String, Object> updateuserInputs, User user, User oldUser) {
-        if (user.getBloodGroup() != null) {
-            putEnumAsString(updateuserInputs, BLOOD_GROUP, user.getBloodGroup(), BloodGroup.values());
-        } else if (oldUser != null && oldUser.getBloodGroup() != null) {
-            putEnumAsString(updateuserInputs, BLOOD_GROUP, oldUser.getBloodGroup(), BloodGroup.values());
+        BloodGroup fromUser = user.getBloodGroup();
+        BloodGroup fromOld = oldUser == null ? null : oldUser.getBloodGroup();
+        BloodGroup bloodGroup = fromUser != null ? fromUser : fromOld;
+        if (bloodGroup != null) {
+            putEnumAsString(updateuserInputs, BLOOD_GROUP, bloodGroup, BloodGroup.values());
         } else {
             updateuserInputs.put(BLOOD_GROUP, "");
         }
@@ -718,11 +719,9 @@ public class UserRepository {
         } else {
             updateuserInputs.put(PASSWORD, oldUser.getPassword());
         }
-        if (oldUser != null && user.getPhoto() != null && user.getPhoto().contains("http")) {
-            updateuserInputs.put(PHOTO, oldUser.getPhoto());
-        } else {
-            updateuserInputs.put(PHOTO, user.getPhoto());
-        }
+        String photoForUpdate = user.getPhoto();
+        boolean retainStoredPhoto = photoForUpdate != null && photoForUpdate.contains("http");
+        updateuserInputs.put(PHOTO, retainStoredPhoto ? oldUser.getPhoto() : photoForUpdate);
         if (user.getPasswordExpiryDate() != null) {
             updateuserInputs.put(PASSWORD_EXPIRY_DATE, user.getPasswordExpiryDate());
         } else {

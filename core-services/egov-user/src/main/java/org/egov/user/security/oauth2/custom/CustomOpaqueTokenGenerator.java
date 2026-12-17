@@ -112,7 +112,7 @@ public class CustomOpaqueTokenGenerator implements OAuth2TokenGenerator<OAuth2Ac
             // CRITICAL FIX: Convert roles to serializable format for Redis
             // Redis cannot properly serialize/deserialize Set<Role> objects
             // So we convert to List<Map<String, String>> which preserves all role data
-            if (userToStore.getRoles() != null && !userToStore.getRoles().isEmpty()) {
+            if (!org.springframework.util.CollectionUtils.isEmpty(userToStore.getRoles())) {
                 List<Map<String, String>> rolesList = userToStore.getRoles().stream()
                     .map(role -> {
                         Map<String, String> roleMap = new HashMap<>();

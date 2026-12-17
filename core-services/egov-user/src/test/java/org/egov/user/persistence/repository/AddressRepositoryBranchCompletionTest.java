@@ -48,6 +48,23 @@ class AddressRepositoryBranchCompletionTest {
     }
 
     @Test
+    void createAddressV2_nullViolationMessageFallsThrough() {
+        Address a = Address.builder().type(AddressType.PERMANENT).address("a").city("c").pinCode("1").build();
+        DataIntegrityViolationException ex = mock(DataIntegrityViolationException.class);
+        when(ex.getMessage()).thenReturn(null);
+        when(np.update(eq(AddressQueryBuilder.INSERT_ADDRESS_BYUSERID_V2), anyMap())).thenThrow(ex);
+        assertThrows(RuntimeException.class, () -> repo.createAddressV2(a, 1L, "pb"));
+    }
+
+    @Test
+    void createAddressV2_userForeignKeyViolation() {
+        Address a = Address.builder().type(AddressType.PERMANENT).address("a").city("c").pinCode("1").build();
+        when(np.update(eq(AddressQueryBuilder.INSERT_ADDRESS_BYUSERID_V2), anyMap()))
+                .thenThrow(new DataIntegrityViolationException("eg_user_address_user_fkey on table"));
+        assertThrows(IllegalArgumentException.class, () -> repo.createAddressV2(a, 99L, "pb"));
+    }
+
+    @Test
     void createAddressV2_dataIntegrityBranches() {
         Address a = Address.builder().type(AddressType.OTHER).address("a").city("c").pinCode("1").build();
         when(np.update(eq(AddressQueryBuilder.INSERT_ADDRESS_BYUSERID_V2), anyMap()))
