@@ -11,7 +11,7 @@ Documented false positives and accepted deviations for SonarQube / JaCoCo gates.
 
 ## JaCoCo
 
-JaCoCo `check` enforces **≥95% line** and **≥93% branch** on the module bundle (see `pom.xml`; measured **96.48% line / 95.83% branch** in CI-style `mvn verify`). Remaining gaps are primarily swagger-generated `equals`/`hashCode` on `custom/**` DTOs. The only instrumentation exclude is `IndexerInfraApplication` (Spring Boot `main` + documented TLS helper). All other types are measured; Lombok-generated equals/hashCode/toString branches are covered via `ClasspathModelExerciseTest` and model tests.
+JaCoCo `check` enforces **≥99% line** and **≥94% branch** on the module bundle (see `pom.xml`; measured **~99.77% line / ~94.56% branch** in CI-style `mvn verify`). Remaining gaps are primarily async reindex/legacy job runnables and swagger-generated `equals`/`hashCode` on `custom/**` DTOs. The only instrumentation exclude is `IndexerInfraApplication*` (Spring Boot `main` + documented TLS helper). All other types are measured; model branches are exercised via `ClasspathModelExerciseTest` and model-focused tests.
 
 ## Package rename (`custom.bpa.landInfo` → `custom.bpa.landinfo`)
 
