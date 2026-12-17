@@ -14,13 +14,25 @@ import static org.mockito.Mockito.*;
 class JacocoWebLineSweepTest {
 
     @Test
+    void userServiceConstants_classLoads() {
+        assertNotNull(org.egov.user.config.UserServiceConstants.EMAIL_UPDATION_CODE);
+    }
+
+    @Test
     void egovUserApplication_contentNegotiation() {
         EgovUserApplication app = new EgovUserApplication();
         org.springframework.test.util.ReflectionTestUtils.setField(app, "timeZone", "UTC");
+        org.springframework.test.util.ReflectionTestUtils.setField(app, "host", "localhost");
         ContentNegotiationConfigurer configurer = mock(ContentNegotiationConfigurer.class);
         when(configurer.defaultContentType(any())).thenReturn(configurer);
         app.webMvcConfigurerAdapter().configureContentNegotiation(configurer);
         verify(configurer).defaultContentType(MediaType.APPLICATION_JSON_UTF8);
+        app.initialize();
+        assertNotNull(app.jacksonConverter());
+        assertNotNull(app.objectMapper());
+        assertNotNull(app.passwordEncoder());
+        assertNotNull(app.redisConnectionFactory());
+        assertNotNull(app.redisTemplate(app.redisConnectionFactory()));
     }
 
     @Test

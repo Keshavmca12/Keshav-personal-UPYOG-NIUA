@@ -25,4 +25,11 @@ class SecureUserTest {
         assertFalse(s.isEnabled());
         assertTrue(s.getRoleCodes().isEmpty());
     }
+
+    @Test void activeUserWithNullRoles() {
+        SecureUser s = new SecureUser(User.builder().userName("u").active(true).roles(null).build());
+        assertTrue(s.isEnabled());
+        assertTrue(s.getRoleCodes().isEmpty());
+        assertTrue(s.isAccountNonLocked());
+    }
 }

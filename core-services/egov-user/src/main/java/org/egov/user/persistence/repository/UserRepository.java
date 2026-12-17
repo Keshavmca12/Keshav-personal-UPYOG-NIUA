@@ -649,19 +649,12 @@ public class UserRepository {
         if (gender == null) {
             return 0;
         }
-        if (Gender.FEMALE.equals(gender)) {
-            return 1;
-        }
-        if (Gender.MALE.equals(gender)) {
-            return 2;
-        }
-        if (Gender.OTHERS.equals(gender)) {
-            return 3;
-        }
-        if (Gender.TRANSGENDER.equals(gender)) {
-            return 4;
-        }
-        return 0;
+        return switch (gender) {
+            case FEMALE -> 1;
+            case MALE -> 2;
+            case OTHERS -> 3;
+            case TRANSGENDER -> 4;
+        };
     }
 
     private static <E extends Enum<E>> void putEnumAsString(Map<String, Object> target, String key, E value, E[] allowed) {

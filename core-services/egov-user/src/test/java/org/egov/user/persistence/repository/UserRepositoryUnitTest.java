@@ -33,6 +33,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -342,6 +343,47 @@ class UserRepositoryUnitTest {
         userRepository.createWithAddressV2(User.builder().tenantId("pb").username("skipV2").type(UserType.CITIZEN)
                 .roles(new HashSet<>(Set.of(role))).loggedInUserId(1L)
                 .addresses(new HashSet<>(Set.of(Address.builder().type(AddressType.OTHER).build()))).build());
+    }
+
+    @Test
+    void genderToDbValue_defaultBranch() {
+        assertEquals(0, (int) ReflectionTestUtils.invokeMethod(UserRepository.class, "genderToDbValue",
+                new Object[]{null}));
+    }
+
+    @Test
+    void roleFilterOverlapAndNullRolesEnrich() {
+        User nullRolesUser = User.builder().id(5L).uuid("nr").tenantId("pb").roles(null).build();
+        ReflectionTestUtils.invokeMethod(userRepository, "enrichRoles", List.of(nullRolesUser));
+
+        when(jdbcTemplate.queryForList(anyString(), any(Object[].class), eq(Long.class))).thenReturn(List.of(2L));
+        when(jdbcTemplate.query(anyString(), any(Object[].class), eq(userResultSetExtractor)))
+                .thenReturn(Collections.emptyList());
+        UserSearchCriteria overlap = UserSearchCriteria.builder().tenantId("pb").roleCodes(List.of("R"))
+                .id(List.of(1L, 2L)).build();
+        assertDoesNotThrow(() -> userRepository.findAll(overlap));
+    }
+
+    @Test
+    void findAll_roleFilter_intersectsIdsAndQueries() {
+        User nullRolesUser = User.builder().id(9L).uuid("n").tenantId("pb").roles(null).build();
+        when(jdbcTemplate.queryForList(anyString(), any(Object[].class), eq(Long.class))).thenReturn(List.of(2L));
+        when(jdbcTemplate.query(anyString(), any(Object[].class), eq(userResultSetExtractor)))
+                .thenReturn(List.of(nullRolesUser));
+        UserSearchCriteria criteria = UserSearchCriteria.builder().tenantId("pb").roleCodes(List.of("ADMIN"))
+                .id(List.of(1L, 2L)).build();
+        assertEquals(1, userRepository.findAll(criteria).size());
+        assertEquals(Integer.valueOf(0), ReflectionTestUtils.invokeMethod(UserRepository.class, "roleCount", nullRolesUser));
+    }
+
+    @Test
+    void updateV2_skipsRolesWhenUnchanged() {
+        Role role = Role.builder().code("CITIZEN").tenantId("pb").build();
+        User oldUser = User.builder().id(1L).username("u").tenantId("pb").type(UserType.CITIZEN)
+                .roles(new HashSet<>(Set.of(role))).password("p").mobileNumber("1").dob(new Date()).build();
+        User sameRoles = User.builder().tenantId("pb").roles(new HashSet<>(Set.of(role))).build();
+        userRepository.updateV2(sameRoles, oldUser, 1L, "uuid");
+        verify(roleRepository, never()).findRolesByCode(any(), any());
     }
 
 }

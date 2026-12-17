@@ -129,6 +129,30 @@ class UserResultSetExtractorBranchTest {
         assertEquals(Gender.OTHERS, extractor.extractData(rs).get(0).getGender());
     }
 
+    @Test
+    void v2_bloodMaleGuardianBranches() throws Exception {
+        UserResultSetExtractorV2 extractor = new UserResultSetExtractorV2(new ObjectMapper());
+        ResultSetMetaData md = mock(ResultSetMetaData.class);
+        when(md.getColumnCount()).thenReturn(2);
+        when(md.getColumnLabel(1)).thenReturn("id");
+        when(md.getColumnLabel(2)).thenReturn("tenantid");
+        ResultSet rs = mock(ResultSet.class);
+        when(rs.getMetaData()).thenReturn(md);
+        when(rs.next()).thenReturn(true, false);
+        when(rs.getLong("id")).thenReturn(8L);
+        stubUser(rs);
+        when(rs.getString("type")).thenReturn("CITIZEN");
+        when(rs.getString("bloodgroup")).thenReturn("B_POSITIVE");
+        when(rs.getInt("gender")).thenReturn(2);
+        when(rs.getString("guardianrelation")).thenReturn("MOTHER");
+        when(rs.getString("role_code")).thenReturn("CITIZEN");
+        when(rs.getString("role_tenantid")).thenReturn("pb");
+        org.egov.user.domain.model.User user = extractor.extractData(rs).get(0);
+        assertEquals(org.egov.user.domain.model.enums.Gender.MALE, user.getGender());
+        assertEquals(org.egov.user.domain.model.enums.BloodGroup.B_POSITIVE, user.getBloodGroup());
+        assertEquals(org.egov.user.domain.model.enums.GuardianRelation.MOTHER, user.getGuardianRelation());
+    }
+
     private static void stubUser(ResultSet rs) throws Exception {
         when(rs.getString("tenantid")).thenReturn("pb");
         when(rs.getString("title")).thenReturn(null);
