@@ -12,6 +12,7 @@ import org.egov.user.domain.model.Address;
 import org.egov.user.domain.model.Role;
 import org.egov.user.domain.model.User;
 import org.egov.user.domain.model.enums.*;
+import java.time.Instant;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.Set;
@@ -187,8 +188,8 @@ public class UserRequestV2 {
                 .identificationMark(this.identificationMark)
                 .gender(this.gender != null ? Gender.valueOf(this.gender.toUpperCase()) : null)
                 .bloodGroup(bloodGroup)
-                .lastModifiedDate(new Date())
-                .createdDate(new Date())
+                .lastModifiedDate(Date.from(Instant.now()))
+                .createdDate(Date.from(Instant.now()))
                 .otpReference(this.otpReference)
                 .tenantId(this.tenantId)
                 .password(this.password)

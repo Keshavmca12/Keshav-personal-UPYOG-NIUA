@@ -5,13 +5,11 @@ import org.egov.user.security.oauth2.custom.CustomTokenEnhancer;
 import org.egov.user.security.oauth2.custom.CustomOpaqueTokenGenerator;
 import org.egov.user.security.oauth2.custom.CustomOpaqueRefreshTokenGenerator;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -71,10 +69,9 @@ public class AuthorizationServerConfiguration {
     @Value("${oauth2.token.format:jwt}")
     private String tokenFormat;
 
-    @Autowired
-    @Qualifier("customAuthenticationManager")
-    private AuthenticationManager customAuthenticationManager;
-    
+    @Value("${security.oauth.client.secret}")
+    private String oauthClientSecret;
+
     @Autowired
     private PasswordEncoder passwordEncoder;
     
@@ -131,7 +128,7 @@ public class AuthorizationServerConfiguration {
         
         RegisteredClient userClient = RegisteredClient.withId(UUID.randomUUID().toString())
                 .clientId(USER_CLIENT_ID)
-                .clientSecret(passwordEncoder.encode("egov-user-secret"))
+                .clientSecret(passwordEncoder.encode(oauthClientSecret))
                 .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
                 .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_POST)
                 .authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS)

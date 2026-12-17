@@ -1,15 +1,13 @@
 package org.egov.user.security;
 
-import java.util.Arrays;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
-import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationProvider;
-import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.web.SecurityFilterChain;
@@ -17,6 +15,12 @@ import org.springframework.security.web.SecurityFilterChain;
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
+
+    @Value("${security.oauth.client.id:egov-user-client}")
+    private String oauthClientId;
+
+    @Value("${security.oauth.client.secret}")
+    private String oauthClientSecret;
 
 	@Autowired
     @Qualifier("customAuthProvider")
@@ -87,7 +91,7 @@ public class SecurityConfig {
             .oauth2ResourceServer(oauth2 -> oauth2.opaqueToken(opaque -> {
                 // Configure opaque token introspection if needed
                 opaque.introspectionUri("http://localhost:8080/user/oauth/introspect");
-                opaque.introspectionClientCredentials("egov-user-client", "egov-user-secret");
+                opaque.introspectionClientCredentials(oauthClientId, oauthClientSecret);
             }))
             .build();
     }

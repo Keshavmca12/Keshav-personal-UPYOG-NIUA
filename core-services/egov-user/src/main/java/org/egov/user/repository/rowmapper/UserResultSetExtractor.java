@@ -27,6 +27,8 @@ import static org.egov.user.domain.model.enums.AddressType.PERMANENT;
 @Slf4j
 public class UserResultSetExtractor implements ResultSetExtractor<List<User>> {
 
+    private static final String GENDER = "gender";
+    private static final String ADDR_ID = "addr_id";
     private ObjectMapper objectMapper;
 
     @Autowired
@@ -73,13 +75,13 @@ public class UserResultSetExtractor implements ResultSetExtractor<List<User>> {
                     }
                 }
 
-                if (rs.getInt("gender") == 1) {
+                if (rs.getInt(GENDER) == 1) {
                     user.setGender(Gender.FEMALE);
-                } else if (rs.getInt("gender") == 2) {
+                } else if (rs.getInt(GENDER) == 2) {
                     user.setGender(Gender.MALE);
-                } else if (rs.getInt("gender") == 3) {
+                } else if (rs.getInt(GENDER) == 3) {
                     user.setGender(Gender.OTHERS);
-                } else if (rs.getInt("gender") == 4) {
+                } else if (rs.getInt(GENDER) == 4) {
                     user.setGender(Gender.TRANSGENDER);
                 }
                 for (GuardianRelation guardianRelation : GuardianRelation.values()) {
@@ -135,13 +137,13 @@ public class UserResultSetExtractor implements ResultSetExtractor<List<User>> {
     }
 
     private Address populateAddress(ResultSet rs, User user) throws SQLException {
-        long id = rs.getLong("addr_id");
+        long id = rs.getLong(ADDR_ID);
         if (id == 0L) {
             return null;
         }
 
         Address address = Address.builder()
-                .id(rs.getLong("addr_id"))
+                .id(rs.getLong(ADDR_ID))
                 .addressType(rs.getString("addr_type"))
                 .type(AddressType.fromValue(rs.getString("addr_type")))
                 .address(rs.getString("addr_address"))

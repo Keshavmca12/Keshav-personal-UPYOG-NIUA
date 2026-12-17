@@ -25,6 +25,9 @@ import java.util.stream.Collectors;
 @Slf4j
 @Component
 public class EncryptionDecryptionUtil {
+
+    private static final String PURPOSE = "purpose";
+    private static final String BULK_SEARCH_RESULT = "BulkSearchResult";
     private EncryptionService encryptionService;
     @Autowired
     private AuditService auditService;
@@ -155,7 +158,7 @@ public class EncryptionDecryptionUtil {
             String purpose = null;
             if (requestInfo != null && requestInfo.getUserInfo() != null) {
                 Map<String, String> keyPurposeMap = getKeyToDecrypt(objectToDecrypt, requestInfo.getUserInfo());
-                purpose = keyPurposeMap.get("purpose");
+                purpose = keyPurposeMap.get(PURPOSE);
 
                 if (key == null) {
                     key = keyPurposeMap.get("key");
@@ -176,7 +179,7 @@ public class EncryptionDecryptionUtil {
 
             // If purpose is still null, use default based on ABAC setting
             if (purpose == null) {
-                purpose = abacEnabled ? "BulkSearchResult" : "AbacDisabled";
+                purpose = abacEnabled ? BULK_SEARCH_RESULT : "AbacDisabled";
             }
 
             // Create a safe RequestInfo for encryption service to avoid null user info issues
@@ -280,7 +283,7 @@ public class EncryptionDecryptionUtil {
             if (listToDecrypt.isEmpty()) {
                 // Default for empty list
                 keyPurposeMap.put("key", "User");
-                keyPurposeMap.put("purpose", "BulkSearchResult");
+                keyPurposeMap.put(PURPOSE, BULK_SEARCH_RESULT);
                 return keyPurposeMap;
             }
             firstObject = listToDecrypt.get(0);
@@ -291,29 +294,29 @@ public class EncryptionDecryptionUtil {
 
         if (!abacEnabled){
             keyPurposeMap.put("key","UserSelf");
-            keyPurposeMap.put("purpose","AbacDisabled");
+            keyPurposeMap.put(PURPOSE,"AbacDisabled");
         }
 
         // Handle Address objects
         else if (firstObject instanceof org.egov.user.domain.model.Address) {
             keyPurposeMap.put("key", "Address");
-            keyPurposeMap.put("purpose", "Address");
+            keyPurposeMap.put(PURPOSE, "Address");
         }
 
         else if (isUserDecryptingForSelf(objectToDecrypt, userInfo)){
             keyPurposeMap.put("key","UserSelf");
-            keyPurposeMap.put("purpose","Self");
+            keyPurposeMap.put(PURPOSE,"Self");
         }
 
 
         else if (isDecryptionForIndividualUser(objectToDecrypt)){
             keyPurposeMap.put("key","User");
-            keyPurposeMap.put("purpose","SingleSearchResult");
+            keyPurposeMap.put(PURPOSE,"SingleSearchResult");
         }
 
         else{
             keyPurposeMap.put("key","User");
-            keyPurposeMap.put("purpose","BulkSearchResult");
+            keyPurposeMap.put(PURPOSE,BULK_SEARCH_RESULT);
         }
 
         return keyPurposeMap;

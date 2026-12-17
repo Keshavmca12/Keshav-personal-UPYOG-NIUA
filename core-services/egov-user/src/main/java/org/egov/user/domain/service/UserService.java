@@ -51,15 +51,12 @@ import org.springframework.security.oauth2.server.authorization.OAuth2Authorizat
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
 import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
 
-// REMOVED DEPRECATED IMPORTS:
-// import org.springframework.security.oauth2.common.OAuth2AccessToken;
-// import org.springframework.security.oauth2.common.exceptions.OAuth2Exception;
-// import org.springframework.security.oauth2.provider.token.TokenStore;
-
 @Service
 @Slf4j
 public class UserService {
 
+    private static final String USER_SELF = "UserSelf";
+    private static final String PASSWORD = "password";
     private UserRepository userRepository;
     private OtpRepository otpRepository;
     private PasswordEncoder passwordEncoder;
@@ -68,10 +65,8 @@ public class UserService {
     private boolean isEmployeeLoginOtpBased;
     private FileStoreRepository fileRepository;
     private EncryptionDecryptionUtil encryptionDecryptionUtil;
-    //private TokenStore tokenStore;
     private AddressRepository addressRepository;
-    
-    // CHANGED: TokenStore -> OAuth2AuthorizationService
+
     private OAuth2AuthorizationService authorizationService;
 
     @Value("${egov.user.host}")
@@ -112,7 +107,6 @@ public class UserService {
 
 	public UserService(UserRepository userRepository, OtpRepository otpRepository, FileStoreRepository fileRepository,
 			PasswordEncoder passwordEncoder, EncryptionDecryptionUtil encryptionDecryptionUtil,
-			// REMOVED: OAuth2AuthorizationService authorizationService,
 			@Value("${default.password.expiry.in.days}") int defaultPasswordExpiryInDays,
 			@Value("${citizen.login.password.otp.enabled}") boolean isCitizenLoginOtpBased,
 			@Value("${employee.login.password.otp.enabled}") boolean isEmployeeLoginOtpBased,
@@ -127,7 +121,6 @@ public class UserService {
 		this.isEmployeeLoginOtpBased = isEmployeeLoginOtpBased;
 		this.fileRepository = fileRepository;
 		this.encryptionDecryptionUtil = encryptionDecryptionUtil;
-		// REMOVED: this.authorizationService = authorizationService;
 		this.pwdRegex = pwdRegex;
 		this.pwdMaxLength = pwdMaxLength;
 		this.pwdMinLength = pwdMinLength;
@@ -223,7 +216,7 @@ public class UserService {
                                 .name(role.getName())
                                 .tenantId(role.getTenantId()) // Added for proper ABAC evaluation
                                 .build())
-                            .collect(Collectors.toList()) : new ArrayList<>())
+                            .toList() : new ArrayList<>())
                     .build())
                 .build();
 
@@ -283,7 +276,6 @@ public class UserService {
             log.error("Mobile Number is mandatory");
             throw new UserNotFoundException(userSearchCriteria);
         }
-        //userSearchCriteria.setDigilockersearch(isDigiLockerSearch);
         List<User> users = userRepository.findAll(userSearchCriteria);
 
         if (users.isEmpty())
@@ -305,18 +297,7 @@ public class UserService {
         searchCriteria.validate(isInterServiceCall);
 
         searchCriteria.setTenantId(getStateLevelTenantForCitizen(searchCriteria.getTenantId(), searchCriteria.getType()));
-
-            String altmobnumber = null;
-
-            if (searchCriteria.getMobileNumber() != null) {
-                altmobnumber = searchCriteria.getMobileNumber();
-            }
-
-            searchCriteria = encryptionDecryptionUtil.encryptObject(searchCriteria, "User", UserSearchCriteria.class);
-
-            if (altmobnumber != null) {
-                searchCriteria.setAlternatemobilenumber(altmobnumber);
-            }
+        searchCriteria = encryptSearchCriteria(searchCriteria);
         log.info("Search Criteria :-"+ searchCriteria);
         List<org.egov.user.domain.model.User> list = userRepository.findAll(searchCriteria);
 
@@ -330,7 +311,7 @@ public class UserService {
         // Use same defensive error handling as /oauth/token endpoint to handle corrupted ciphertext
         try {
             list = encryptionDecryptionUtil.decryptObject(list, null, User.class, requestInfo);
-            log.info("Successfully decrypted user list with {} users", list != null ? list.size() : 0);
+            log.info("Successfully decrypted user list with {} users", decryptedUserListSize(list));
         } catch (Exception e) {
             log.warn("Failed to decrypt user list, returning encrypted/partial data. Error: {}", e.getMessage());
             log.debug("Decryption error stack trace:", e);
@@ -339,7 +320,6 @@ public class UserService {
             // allowing the request to succeed even with corrupted ciphertext in database
         }
 
-        //setFileStoreUrlsByFileStoreIds(list);
         return list;
     }
 
@@ -366,7 +346,7 @@ public class UserService {
         user.setTenantId(getStateLevelTenantForCitizen(user.getTenantId(), user.getType()));
 
         User persistedNewUser = persistNewUser(user);
-        return encryptionDecryptionUtil.decryptObject(persistedNewUser, "UserSelf", User.class, requestInfo);
+        return encryptionDecryptionUtil.decryptObject(persistedNewUser, USER_SELF, User.class, requestInfo);
 
         /* decrypt here  because encrypted data coming from DB*/
 
@@ -435,11 +415,11 @@ public class UserService {
             map.add("username", user.getUsername());
             
             if (!isEmpty(password))
-                map.add("password", password);
+                map.add(PASSWORD, password);
             else
-                map.add("password", user.getPassword());
+                map.add(PASSWORD, user.getPassword());
                 
-            map.add("grant_type", "password");
+            map.add("grant_type", PASSWORD);
             map.add("scope", "read write");
             map.add("tenantId", user.getTenantId());
             map.add("userType", UserType.CITIZEN.name());
@@ -512,30 +492,10 @@ public class UserService {
         User encryptedUpdatedUserfromDB, decryptedupdatedUserfromDB;
 
             encryptedUpdatedUserfromDB = getUserByUuid(user.getUuid());
-            decryptedupdatedUserfromDB = encryptionDecryptionUtil.decryptObject(encryptedUpdatedUserfromDB, "UserSelf", User.class, requestInfo);
+            decryptedupdatedUserfromDB = encryptionDecryptionUtil.decryptObject(encryptedUpdatedUserfromDB, USER_SELF, User.class, requestInfo);
             return decryptedupdatedUserfromDB;
     }
 
-	/*
-	 * public void removeTokensByUser(User user) { Collection<OAuth2AccessToken>
-	 * tokens = tokenStore.findTokensByClientIdAndUserName(USER_CLIENT_ID,
-	 * user.getUsername());
-	 * 
-	 * for (OAuth2AccessToken token : tokens) { if (token.getAdditionalInformation()
-	 * != null && token.getAdditionalInformation().containsKey("UserRequest")) { if
-	 * (token.getAdditionalInformation().get("UserRequest") instanceof
-	 * org.egov.user.web.contract.auth.User) { org.egov.user.web.contract.auth.User
-	 * userInfo = (org.egov.user.web.contract.auth.User)
-	 * token.getAdditionalInformation().get( "UserRequest"); if
-	 * (user.getUsername().equalsIgnoreCase(userInfo.getUserName()) &&
-	 * user.getTenantId().equalsIgnoreCase(userInfo.getTenantId()) &&
-	 * user.getType().equals(UserType.fromValue(userInfo.getType())))
-	 * tokenStore.removeAccessToken(token); } } }
-	 * 
-	 * }
-	 */
-    
-    
     public void removeTokensByUser(User user) {
         log.info("Token removal requested for user: {} - tokens will expire naturally", user.getUsername());
     }
@@ -570,10 +530,9 @@ public class UserService {
         User updatedUser = getUserByUuid(user.getUuid());
 
         /* decrypt here */
-        existingUser = encryptionDecryptionUtil.decryptObject(existingUser, "UserSelf", User.class, requestInfo);
-        updatedUser = encryptionDecryptionUtil.decryptObject(updatedUser, "UserSelf", User.class, requestInfo);
+        existingUser = encryptionDecryptionUtil.decryptObject(existingUser, USER_SELF, User.class, requestInfo);
+        updatedUser = encryptionDecryptionUtil.decryptObject(updatedUser, USER_SELF, User.class, requestInfo);
 
-        //setFileStoreUrlsByFileStoreIds(Collections.singletonList(updatedUser));
         String oldEmail = existingUser.getEmailId();
         String newEmail = updatedUser.getEmailId();
         if((oldEmail != null && !oldEmail.isEmpty()) && newEmail != null && !(newEmail.equalsIgnoreCase(oldEmail))) {
@@ -736,18 +695,6 @@ public class UserService {
         }
     }
 
-//    /**
-//     * this api will check user is exist or not, If not exist it will throw
-//     * exception.
-//     *
-//     * @param user
-//     */
-//    private void validateUserPresent(User user) {
-//        if (user == null) {
-//            throw new UserNotFoundException(null);
-//        }
-//    }
-
     /**
      * this api will validate, updating the profile for same logged-in user or
      * not
@@ -787,7 +734,7 @@ public class UserService {
      */
     private void setFileStoreUrlsByFileStoreIds(List<User> userList) {
         List<String> fileStoreIds = userList.parallelStream().filter(p -> p.getPhoto() != null).map(User::getPhoto)
-                .collect(Collectors.toList());
+                .toList();
         if (!isEmpty(fileStoreIds)) {
             Map<String, String> fileStoreUrlList = null;
             try {
@@ -810,8 +757,11 @@ public class UserService {
     public void validatePassword(String password) {
         Map<String, String> errorMap = new HashMap<>();
         if (!StringUtils.isEmpty(password)) {
-            if (password.length() < pwdMinLength || password.length() > pwdMaxLength)
-                errorMap.put("INVALID_PWD_LENGTH", "Password must be of minimum: " + pwdMinLength + " and maximum: " + pwdMaxLength + " characters.");
+            int minLength = resolvePasswordMinLength();
+            int maxLength = resolvePasswordMaxLength();
+            if (password.length() < minLength || password.length() > maxLength) {
+                errorMap.put("INVALID_PWD_LENGTH", "Password must be of minimum: " + minLength + " and maximum: " + maxLength + " characters.");
+            }
             Pattern p = Pattern.compile(pwdRegex);
             Matcher m = p.matcher(password);
             if (!m.find()) {
@@ -998,7 +948,7 @@ public class UserService {
         User persistedNewUser = persistNewUserWithAddressV2(user);
 
         // Decrypt the persisted user before returning the response
-        return encryptionDecryptionUtil.decryptObject(persistedNewUser, "UserSelf", User.class, requestInfo);
+        return encryptionDecryptionUtil.decryptObject(persistedNewUser, USER_SELF, User.class, requestInfo);
     }
 
     /**
@@ -1040,7 +990,7 @@ public class UserService {
 
         User encryptedUpdatedUserfromDB = getUserByUuid(user.getUuid());
 
-        User decryptedupdatedUserfromDB = encryptionDecryptionUtil.decryptObject(encryptedUpdatedUserfromDB, "UserSelf", User.class, requestInfo);
+        User decryptedupdatedUserfromDB = encryptionDecryptionUtil.decryptObject(encryptedUpdatedUserfromDB, USER_SELF, User.class, requestInfo);
         return decryptedupdatedUserfromDB;
     }
 
@@ -1062,17 +1012,7 @@ public class UserService {
         searchCriteria.validate(isInterServiceCall);
 
         searchCriteria.setTenantId(getStateLevelTenantForCitizen(searchCriteria.getTenantId(), searchCriteria.getType()));
-        String altmobnumber = null;
-
-        if (searchCriteria.getMobileNumber() != null) {
-            altmobnumber = searchCriteria.getMobileNumber();
-        }
-        /* encrypt here / encrypted searchcriteria will be used for search*/
-        searchCriteria = encryptionDecryptionUtil.encryptObject(searchCriteria, "User", UserSearchCriteria.class);
-
-        if (altmobnumber != null) {
-            searchCriteria.setAlternatemobilenumber(altmobnumber);
-        }
+        searchCriteria = encryptSearchCriteria(searchCriteria);
 
         List<org.egov.user.domain.model.User> list = userRepository.findAllV2(searchCriteria);
 
@@ -1086,5 +1026,35 @@ public class UserService {
 
         setFileStoreUrlsByFileStoreIds(list);
         return list;
+    }
+
+    private UserSearchCriteria encryptSearchCriteria(UserSearchCriteria searchCriteria) {
+        String alternateMobileFromCriteria = searchCriteria.getMobileNumber();
+        UserSearchCriteria encrypted = encryptionDecryptionUtil.encryptObject(searchCriteria, "User", UserSearchCriteria.class);
+        if (alternateMobileFromCriteria != null) {
+            encrypted.setAlternatemobilenumber(alternateMobileFromCriteria);
+        }
+        return encrypted;
+    }
+
+    private static int decryptedUserListSize(List<User> list) {
+        if (list == null) {
+            return 0;
+        }
+        return list.size();
+    }
+
+    private int resolvePasswordMinLength() {
+        if (pwdMinLength != null) {
+            return pwdMinLength;
+        }
+        return 0;
+    }
+
+    private int resolvePasswordMaxLength() {
+        if (pwdMaxLength != null) {
+            return pwdMaxLength;
+        }
+        return Integer.MAX_VALUE;
     }
 }

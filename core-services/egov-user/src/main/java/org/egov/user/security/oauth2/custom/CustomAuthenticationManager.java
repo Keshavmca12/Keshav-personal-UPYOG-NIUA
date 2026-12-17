@@ -9,7 +9,6 @@ import org.springframework.security.core.CredentialsContainer;
 import org.springframework.stereotype.Service;
 
 // REMOVED DEPRECATED IMPORT:
-// import org.springframework.security.oauth2.common.exceptions.OAuth2Exception;
 
 import java.util.List;
 

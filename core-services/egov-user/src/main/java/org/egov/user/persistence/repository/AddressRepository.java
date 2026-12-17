@@ -2,6 +2,7 @@ package org.egov.user.persistence.repository;
 
 import static org.springframework.util.CollectionUtils.isEmpty;
 
+import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -23,6 +24,14 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class AddressRepository {
 
+    private static final String ADDRESS = "address";
+    private static final String PINCODE = "pincode";
+    private static final String USERID = "userid";
+    private static final String TENANTID = "tenantid";
+    private static final String LASTMODIFIEDDATE = "lastmodifieddate";
+    private static final String LASTMODIFIEDBY = "lastmodifiedby";
+    private static final String STATUS = "status";
+    private static final String TENANT_ID = "tenantId";
     public static final String GET_ADDRESS_BY_USERID = "select * from eg_user_address where userid=:userId and tenantid =:tenantId and status=:status";
     public static final String INSERT_ADDRESS_BYUSERID = "insert into eg_user_address (id,type,address,city,pincode,userid,tenantid,createddate,lastmodifieddate,createdby,lastmodifiedby) "
             + "values(:id,:type,:address,:city,:pincode,:userid,:tenantid,:createddate,:lastmodifieddate,:createdby,:lastmodifiedby)";
@@ -50,20 +59,20 @@ public class AddressRepository {
      * @return
      */
     public Address create(Address address, Long userId, String tenantId) {
-        Map<String, Object> addressInputs = new HashMap<String, Object>();
+        Map<String, Object> addressInputs = new HashMap<>();
 
         addressInputs.put("id", getNextSequence());
         addressInputs.put("type", address.getType().toString());
-        addressInputs.put("address", address.getAddress());
+        addressInputs.put(ADDRESS, address.getAddress());
         addressInputs.put("city", address.getCity());
-        addressInputs.put("pincode", address.getPinCode());
-        addressInputs.put("userid", userId);
-        addressInputs.put("tenantid", tenantId);
-        addressInputs.put("createddate", new Date());
-        addressInputs.put("lastmodifieddate", new Date());
+        addressInputs.put(PINCODE, address.getPinCode());
+        addressInputs.put(USERID, userId);
+        addressInputs.put(TENANTID, tenantId);
+        addressInputs.put("createddate", currentDate());
+        addressInputs.put(LASTMODIFIEDDATE, currentDate());
         addressInputs.put("createdby", userId);
-        addressInputs.put("lastmodifiedby", address.getUserId());
-        addressInputs.put("status", UserConstants.ADDRESS_ACTIVE_STATUS); // Set status to active
+        addressInputs.put(LASTMODIFIEDBY, address.getUserId());
+        addressInputs.put(STATUS, UserConstants.ADDRESS_ACTIVE_STATUS); // Set status to active
 
         namedParameterJdbcTemplate.update(INSERT_ADDRESS_BYUSERID, addressInputs);
         return address;
@@ -87,10 +96,10 @@ public class AddressRepository {
      */
     public void update(List<Address> domainAddresses, Long userId, String tenantId) {
 
-        final Map<String, Object> Map = new HashMap<String, Object>();
+        final Map<String, Object> Map = new HashMap<>();
         Map.put("userId", userId);
-        Map.put("tenantId", tenantId);
-        Map.put("status", UserConstants.ADDRESS_ACTIVE_STATUS);
+        Map.put(TENANT_ID, tenantId);
+        Map.put(STATUS, UserConstants.ADDRESS_ACTIVE_STATUS);
 
         List<Address> entityAddresses = namedParameterJdbcTemplate.query(GET_ADDRESS_BY_USERID, Map,
                 new AddressRowMapper());
@@ -114,10 +123,10 @@ public class AddressRepository {
      */
     public List<Address> find(Long userId, String tenantId) {
 
-        final Map<String, Object> Map = new HashMap<String, Object>();
+        final Map<String, Object> Map = new HashMap<>();
         Map.put("userId", userId);
-        Map.put("tenantId", tenantId);
-        Map.put("status", UserConstants.ADDRESS_ACTIVE_STATUS);
+        Map.put(TENANT_ID, tenantId);
+        Map.put(STATUS, UserConstants.ADDRESS_ACTIVE_STATUS);
 
         List<Address> addressList = namedParameterJdbcTemplate.query(GET_ADDRESS_BY_USERID, Map,
                 new AddressRowMapper());
@@ -150,16 +159,16 @@ public class AddressRepository {
         if (matchingEntityAddress == null) {
             return;
         }
-        Map<String, Object> addressInputs = new HashMap<String, Object>();
+        Map<String, Object> addressInputs = new HashMap<>();
 
-        addressInputs.put("address", address.getAddress());
+        addressInputs.put(ADDRESS, address.getAddress());
         addressInputs.put("type", address.getType().toString());
         addressInputs.put("city", address.getCity());
-        addressInputs.put("pincode", address.getPinCode());
-        addressInputs.put("userid", userId);
-        addressInputs.put("tenantid", matchingEntityAddress.getTenantId());
-        addressInputs.put("lastmodifieddate", new Date());
-        addressInputs.put("lastmodifiedby", userId);
+        addressInputs.put(PINCODE, address.getPinCode());
+        addressInputs.put(USERID, userId);
+        addressInputs.put(TENANTID, matchingEntityAddress.getTenantId());
+        addressInputs.put(LASTMODIFIEDDATE, currentDate());
+        addressInputs.put(LASTMODIFIEDBY, userId);
 
         namedParameterJdbcTemplate.update(UPDATE_ADDRESS_BYIDAND_TENANTID, addressInputs);
     }
@@ -176,8 +185,8 @@ public class AddressRepository {
 
     private void deleteEntityAddresses(List<Address> entityAddresses) {
 
-        List<Long> ids = entityAddresses.parallelStream().map(Address::getId).collect(Collectors.toList());
-        final Map<String, Object> adressInputs = new HashMap<String, Object>();
+        List<Long> ids = entityAddresses.parallelStream().map(Address::getId).toList();
+        final Map<String, Object> adressInputs = new HashMap<>();
         adressInputs.put("id", ids);
         if (ids != null && !ids.isEmpty()) {
             namedParameterJdbcTemplate.update(DELETE_ADDRESSES, adressInputs);
@@ -186,7 +195,7 @@ public class AddressRepository {
 
     private void deleteEntityAddress(Address adress) {
 
-        final Map<String, Object> adressInputs = new HashMap<String, Object>();
+        final Map<String, Object> adressInputs = new HashMap<>();
         adressInputs.put("id", adress.getId());
         namedParameterJdbcTemplate.update(DELETE_ADDRESS, adressInputs);
     }
@@ -206,15 +215,15 @@ public class AddressRepository {
     }
 
     private List<String> getAddressTypesToRetain(List<Address> domainAddresses) {
-        return domainAddresses.stream().map(address -> address.getType().name()).collect(Collectors.toList());
+        return domainAddresses.stream().map(address -> address.getType().name()).toList();
     }
 
     private List<AddressType> getAddressTypesToCreate(List<Address> domainAddresses, List<Address> entityAddresses) {
         final List<String> entityAddressTypes = entityAddresses.stream().map(Address::getAddressType)
-                .collect(Collectors.toList());
+                .toList();
 
         return domainAddresses.stream().filter(address -> !entityAddressTypes.contains(address.getType().name()))
-                .map(Address::getType).collect(Collectors.toList());
+                .map(Address::getType).toList();
     }
 
     /**
@@ -231,15 +240,15 @@ public class AddressRepository {
         Long addressId = getNextSequence();  // Generate the next unique address ID from the sequence
         addressInputs.put("id", addressId);
         addressInputs.put("type", address.getType().toString());
-        addressInputs.put("address", address.getAddress());
+        addressInputs.put(ADDRESS, address.getAddress());
         addressInputs.put("city", address.getCity());
-        addressInputs.put("pincode", address.getPinCode());
-        addressInputs.put("userid", userId);
-        addressInputs.put("tenantid", tenantId);
-        addressInputs.put("createddate", new Date());
-        addressInputs.put("lastmodifieddate", new Date());
+        addressInputs.put(PINCODE, address.getPinCode());
+        addressInputs.put(USERID, userId);
+        addressInputs.put(TENANTID, tenantId);
+        addressInputs.put("createddate", currentDate());
+        addressInputs.put(LASTMODIFIEDDATE, currentDate());
         addressInputs.put("createdby", userId);
-        addressInputs.put("lastmodifiedby", address.getUserId());
+        addressInputs.put(LASTMODIFIEDBY, address.getUserId());
         // New fields for v2 insert: additional address details
         addressInputs.put("address2", address.getAddress2());
         addressInputs.put("houseNumber", address.getHouseNumber());
@@ -247,7 +256,7 @@ public class AddressRepository {
         addressInputs.put("streetName", address.getStreetName());
         addressInputs.put("landmark", address.getLandmark());
         addressInputs.put("locality", address.getLocality());
-        addressInputs.put("status", UserConstants.ADDRESS_ACTIVE_STATUS); // Set status to active
+        addressInputs.put(STATUS, UserConstants.ADDRESS_ACTIVE_STATUS); // Set status to active
 
         try {
             String query = AddressQueryBuilder.INSERT_ADDRESS_BYUSERID_V2;
@@ -277,9 +286,9 @@ public class AddressRepository {
     public void updateAddressV2(Long addressId, Long userId, String addressStatus ) {
         final Map<String, Object> params = new HashMap<>();
         params.put("addressid", addressId);
-        params.put("status", addressStatus);
-        params.put("lastmodifieddate", new Date());
-        params.put("lastmodifiedby", userId);
+        params.put(STATUS, addressStatus);
+        params.put(LASTMODIFIEDDATE, currentDate());
+        params.put(LASTMODIFIEDBY, userId);
         String query = AddressQueryBuilder.UPDATE_ADDRESS_STATUS;
         namedParameterJdbcTemplate.update(query, params);
     }
@@ -314,23 +323,29 @@ public class AddressRepository {
                 .collect(Collectors.toMap(a -> a.getType().name(), a -> a));
         // Iterate through payload addresses and compare with existing ones
         for (Address payloadAddress : addresses) {
-            if (payloadAddress == null || payloadAddress.getType() == null) continue;
-
-            String addressType = payloadAddress.getType().name();
-            Address dbAddress = dbAddressMap.get(addressType);
-
-            if (dbAddress != null && !isAddressSame(payloadAddress, dbAddress)) {
-                // Mark existing address as inactive
-                updateAddressV2(dbAddressMap.get(addressType).getId(), userId, UserConstants.ADDRESS_INACTIVE_STATUS);
-                log.info("Address of type {} for user {} marked as inactive due to change.", addressType, userId);
-
-                // Insert new address as active
-                createAddressV2(payloadAddress, userId, tenantId);
-            } else if (dbAddress == null) {
-                // Address type does not exist in DB — create new one
-                createAddressV2(payloadAddress, userId, tenantId);
-            }
+            syncAddressV2IfChanged(payloadAddress, dbAddressMap, userId, tenantId);
         }
+    }
+
+    private void syncAddressV2IfChanged(Address payloadAddress, Map<String, Address> dbAddressMap, Long userId,
+                                        String tenantId) {
+        if (payloadAddress == null || payloadAddress.getType() == null) {
+            return;
+        }
+        String addressType = payloadAddress.getType().name();
+        Address dbAddress = dbAddressMap.get(addressType);
+
+        if (dbAddress != null && !isAddressSame(payloadAddress, dbAddress)) {
+            updateAddressV2(dbAddress.getId(), userId, UserConstants.ADDRESS_INACTIVE_STATUS);
+            log.info("Address of type {} for user {} marked as inactive due to change.", addressType, userId);
+            createAddressV2(payloadAddress, userId, tenantId);
+        } else if (dbAddress == null) {
+            createAddressV2(payloadAddress, userId, tenantId);
+        }
+    }
+
+    private static Date currentDate() {
+        return Date.from(Instant.now());
     }
 
     /**

@@ -1,30 +1,19 @@
 package org.egov.user;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import lombok.extern.slf4j.Slf4j;
-import org.egov.encryption.EncryptionService;
 import org.egov.encryption.config.EncryptionConfiguration;
 import org.egov.tracer.config.TracerConfiguration;
-import org.egov.tracer.model.CustomException;
-import org.egov.user.domain.model.Address;
-import org.egov.user.domain.model.Role;
-import org.egov.user.domain.model.User;
-import org.egov.user.domain.model.enums.*;
-import org.egov.user.domain.service.utils.EncryptionDecryptionUtil;
-import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
-import org.springframework.data.redis.connection.jedis.JedisConnectionFactory;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
@@ -37,16 +26,10 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import jakarta.annotation.PostConstruct;
 import java.text.SimpleDateFormat;
-import java.util.*;
 import java.util.Locale;
 import java.util.TimeZone;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
-
-// REMOVE THESE DEPRECATED IMPORTS:
-// import org.springframework.security.oauth2.provider.token.TokenStore;
-// import org.springframework.security.oauth2.provider.token.store.redis.RedisTokenStore;
-// import org.egov.user.security.CustomAuthenticationKeyGenerator;
 
 @SpringBootApplication(exclude = {org.springframework.boot.autoconfigure.flyway.FlywayAutoConfiguration.class})
 @Slf4j
@@ -60,10 +43,6 @@ public class EgovUserApplication {
 
     @Value("${spring.redis.host}")
     private String host;
-
-    // REMOVE THIS DEPRECATED DEPENDENCY:
-    // @Autowired
-    // private CustomAuthenticationKeyGenerator customAuthenticationKeyGenerator;
 
     @PostConstruct
     public void initialize() {
@@ -142,21 +121,6 @@ public class EgovUserApplication {
         template.afterPropertiesSet();
         return template;
     }
-
-    // REMOVE THESE DEPRECATED BEANS:
-    /*
-    @Bean
-    public TokenStore tokenStore() {
-        RedisTokenStore redisTokenStore = new RedisTokenStore(connectionFactory());
-        redisTokenStore.setAuthenticationKeyGenerator(customAuthenticationKeyGenerator);
-        return redisTokenStore;
-    }
-
-    @Bean
-    public JedisConnectionFactory connectionFactory() {
-        return new JedisConnectionFactory(new JedisShardInfo(host));
-    }
-    */
 
     public static void main(String[] args) {
         SpringApplication.run(EgovUserApplication.class, args);

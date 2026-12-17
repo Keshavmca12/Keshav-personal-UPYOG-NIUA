@@ -9,6 +9,7 @@ import org.egov.user.domain.model.enums.Gender;
 import org.egov.user.domain.model.enums.UserType;
 import org.egov.user.web.contract.RoleRequest;
 
+import java.time.Instant;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.Set;
@@ -157,8 +158,8 @@ public class UpdateRequest {
                 .identificationMark(this.identificationMark)
                 .gender(this.gender != null ? Gender.valueOf(this.gender.toUpperCase()) : null)
                 .bloodGroup(bloodGroup)
-                .lastModifiedDate(new Date())
-                .createdDate(new Date())
+                .lastModifiedDate(Date.from(Instant.now()))
+                .createdDate(Date.from(Instant.now()))
                 .otpReference(this.otpReference)
                 .tenantId(this.tenantId)
                 .password(this.password)

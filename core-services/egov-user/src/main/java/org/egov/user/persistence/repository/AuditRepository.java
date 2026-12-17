@@ -1,15 +1,11 @@
 package org.egov.user.persistence.repository;
 
-import static java.util.Objects.isNull;
 import static org.springframework.util.StringUtils.isEmpty;
 
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import org.egov.user.domain.model.User;
 import org.egov.user.domain.model.enums.BloodGroup;
 import org.egov.user.domain.model.enums.Gender;
@@ -36,122 +32,83 @@ public class AuditRepository {
     }    
 
 	public void auditUser(User oldUser, long userId, String uuid) {
-			
-		Map<String, Object> auditInputs = new HashMap<String, Object>();
+        Map<String, Object> auditInputs = buildAuditInputs(oldUser, uuid);
+        namedParameterJdbcTemplate.update(INSERT_AUDIT_DETAILS, auditInputs);
+	}
 
-    	
-    	auditInputs.put("auditcreatedby", uuid);
-    	auditInputs.put("auditcreatedtime", System.currentTimeMillis() );
-    	
-    	auditInputs.put("id", oldUser.getId());
+    private Map<String, Object> buildAuditInputs(User oldUser, String uuid) {
+        Map<String, Object> auditInputs = new HashMap<>();
+        auditInputs.put("auditcreatedby", uuid);
+        auditInputs.put("auditcreatedtime", System.currentTimeMillis());
+        auditInputs.put("id", oldUser.getId());
         auditInputs.put("uuid", oldUser.getUuid());
-    	
-    	auditInputs.put("username", oldUser.getUsername());
-        auditInputs.put("type", oldUser.getType().toString());
+        auditInputs.put("username", oldUser.getUsername());
         auditInputs.put("tenantid", oldUser.getTenantId());
         auditInputs.put("aadhaarnumber", oldUser.getAadhaarNumber());
-
         auditInputs.put("accountlocked", oldUser.getAccountLocked());
         auditInputs.put("accountlockeddate", oldUser.getAccountLockedDate());
-        
-
         auditInputs.put("active", oldUser.getActive());
         auditInputs.put("altcontactnumber", oldUser.getAltContactNumber());
-
-        List<Enum> bloodGroupEnumValues = Arrays.asList(BloodGroup.values());
-        if (oldUser.getBloodGroup() != null) {
-            if (bloodGroupEnumValues.contains(oldUser.getBloodGroup()))
-                auditInputs.put("bloodgroup", oldUser.getBloodGroup().toString());
-            else
-                auditInputs.put("bloodgroup", "");
-        }
-        else {
-            auditInputs.put("bloodgroup", "");
-        }
-
-        
+        putEnumAsString(auditInputs, "bloodgroup", oldUser.getBloodGroup(), BloodGroup.values());
         auditInputs.put("dob", oldUser.getDob());
-        
         auditInputs.put("emailid", oldUser.getEmailId());
-
-        if (oldUser.getGender() != null) {
-            if (Gender.FEMALE.toString().equals(oldUser.getGender().toString())) {
-                auditInputs.put("gender", 1);
-            } else if (Gender.MALE.toString().equals(oldUser.getGender().toString())) {
-                auditInputs.put("gender", 2);
-            } else if (Gender.OTHERS.toString().equals(oldUser.getGender().toString())) {
-                auditInputs.put("gender", 3);
-            } else if (Gender.TRANSGENDER.toString().equals(oldUser.getGender().toString())) {
-                auditInputs.put("gender", 4); 
-            } else {
-                auditInputs.put("gender", 0);
-            }
-        } else {
-            auditInputs.put("gender", 0);
-        }
+        auditInputs.put("gender", genderToDbValue(oldUser.getGender()));
         auditInputs.put("guardian", oldUser.getGuardian());
-
-        List<Enum> enumValues = Arrays.asList(GuardianRelation.values());
-        if (oldUser.getGuardianRelation() != null) {
-            if(enumValues.contains(oldUser.getGuardianRelation()))
-                auditInputs.put("guardianrelation", oldUser.getGuardianRelation().toString());
-            else {
-                auditInputs.put("guardianrelation", "");
-            }
-            
-        } else {
-            auditInputs.put("guardianrelation", "");
-        }
+        putEnumAsString(auditInputs, "guardianrelation", oldUser.getGuardianRelation(), GuardianRelation.values());
         auditInputs.put("identificationmark", oldUser.getIdentificationMark());
         auditInputs.put("locale", oldUser.getLocale());
-        if (null != oldUser.getMobileNumber())
+        if (oldUser.getMobileNumber() != null) {
             auditInputs.put("mobilenumber", oldUser.getMobileNumber());
-
+        }
         auditInputs.put("name", oldUser.getName());
         auditInputs.put("pan", oldUser.getPan());
-
-        if (!isEmpty(oldUser.getPassword()))
-            auditInputs.put("password", oldUser.getPassword());
-        else {
-        	auditInputs.put("password", "");
-        }
-        
-
-        if ( oldUser.getPhoto() != null && oldUser.getPhoto().contains("http")) {
-            auditInputs.put("photo", oldUser.getPhoto());
-        }
-        else {
-        	auditInputs.put("photo", "");
-        }
-
-        
+        auditInputs.put("password", isEmpty(oldUser.getPassword()) ? "" : oldUser.getPassword());
+        auditInputs.put("photo", photoForAudit(oldUser.getPhoto()));
         auditInputs.put("pwdexpirydate", oldUser.getPasswordExpiryDate());
-        
         auditInputs.put("salutation", oldUser.getSalutation());
         auditInputs.put("signature", oldUser.getSignature());
         auditInputs.put("title", oldUser.getTitle());
-
-
-        List<Enum> userTypeEnumValues = Arrays.asList(UserType.values());
-        if (oldUser.getType() != null) {
-            if (userTypeEnumValues.contains(oldUser.getType()))
-                auditInputs.put("type", oldUser.getType().toString());
-            else {
-                auditInputs.put("type", "");
-            }
-        }
-        else {
-            auditInputs.put("type", "");
-        }
-        
-
+        putEnumAsString(auditInputs, "type", oldUser.getType(), UserType.values());
         auditInputs.put("alternatemobilenumber", oldUser.getAlternateMobileNumber());
+        return auditInputs;
+    }
 
-        
-        
-    	
-        namedParameterJdbcTemplate.update(INSERT_AUDIT_DETAILS, auditInputs); 
-    	
-	}
+    private static String photoForAudit(String photo) {
+        if (photo != null && photo.contains("http")) {
+            return photo;
+        }
+        return "";
+    }
+
+    private static int genderToDbValue(Gender gender) {
+        if (gender == null) {
+            return 0;
+        }
+        if (Gender.FEMALE.equals(gender)) {
+            return 1;
+        }
+        if (Gender.MALE.equals(gender)) {
+            return 2;
+        }
+        if (Gender.OTHERS.equals(gender)) {
+            return 3;
+        }
+        if (Gender.TRANSGENDER.equals(gender)) {
+            return 4;
+        }
+        return 0;
+    }
+
+    private static <E extends Enum<E>> void putEnumAsString(Map<String, Object> target, String key, E value, E[] allowed) {
+        if (value == null) {
+            target.put(key, "");
+            return;
+        }
+        if (Arrays.asList(allowed).contains(value)) {
+            target.put(key, value.toString());
+        } else {
+            target.put(key, "");
+        }
+    }
 
 }

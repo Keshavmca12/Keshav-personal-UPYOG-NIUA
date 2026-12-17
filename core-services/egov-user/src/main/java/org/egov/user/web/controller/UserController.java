@@ -182,7 +182,7 @@ public class UserController {
                         .name(role.getName())
                         .tenantId(role.getTenantId())
                         .build())
-                    .collect(Collectors.toList()) : Collections.emptyList())
+                    .toList() : Collections.emptyList())
             .build();
 
         // Debug logging for authorization troubleshooting
@@ -323,7 +323,7 @@ public class UserController {
 
         List<User> userModels = userService.searchUsers(searchCriteria, isInterServiceCall(headers), request.getRequestInfo());
         List<UserSearchResponseContent> userContracts = userModels.stream().map(UserSearchResponseContent::new)
-                .collect(Collectors.toList());
+                .toList();
         ResponseInfo responseInfo = ResponseInfo.builder().status(String.valueOf(HttpStatus.OK.value())).build();
         return new UserSearchResponse(responseInfo, userContracts);
     }
@@ -472,7 +472,7 @@ public class UserController {
         List<User> userModels = userService.searchUsersV2(searchCriteria, isInterServiceCall(headers), request.getRequestInfo());
         List<UserSearchResponseContent> userContracts = userModels.stream()
                 .map(UserSearchResponseContent::new)
-                .collect(Collectors.toList());
+                .toList();
         ResponseInfo responseInfo = ResponseInfo.builder().status(String.valueOf(HttpStatus.OK.value())).build();
 
         return new UserSearchResponse(responseInfo, userContracts);

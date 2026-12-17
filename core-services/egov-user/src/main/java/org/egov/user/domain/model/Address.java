@@ -22,7 +22,9 @@ public class Address {
     private String tenantId;
     private Long userId;
     private String addressType;
+    @SuppressWarnings("java:S1845") // matches persisted / JSON field naming in API
     private Long LastModifiedBy;
+    @SuppressWarnings("java:S1845") // matches persisted / JSON field naming in API
     private Date LastModifiedDate;
 //    Adding new fields in Address model for profile update as part of V2 api
     private String address2;

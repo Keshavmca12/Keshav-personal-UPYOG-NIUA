@@ -183,13 +183,6 @@ public class UserTypeQueryBuilder {
             selectQuery.append(" userdata.emailid = ?");
             preparedStatementValues.add(userSearchCriteria.getEmailId().trim());
         }
-//
-//        if (userSearchCriteria.getAadhaarNumber() != null) {
-//            isAppendAndClause = addAndClauseIfRequired(isAppendAndClause, selectQuery);
-//            selectQuery.append(" user.aadhaarnumber = ?");
-//            preparedStatementValues.add(userSearchCriteria.getAadhaarNumber().trim());
-//        }
-
         if (userSearchCriteria.getMobileNumber() != null && userSearchCriteria.getAlternatemobilenumber()!=null) {
             isAppendAndClause = addAndClauseIfRequired(isAppendAndClause, selectQuery);
             selectQuery.append(" ( userdata.mobilenumber = ? OR ");
@@ -203,12 +196,6 @@ public class UserTypeQueryBuilder {
             selectQuery.append(" userdata.mobilenumber = ? ");
             preparedStatementValues.add(userSearchCriteria.getMobileNumber().trim());
         }
-
-//        if (userSearchCriteria.getPan() != null) {
-//            isAppendAndClause = addAndClauseIfRequired(isAppendAndClause, selectQuery);
-//            selectQuery.append(" user.pan = ?");
-//            preparedStatementValues.add(userSearchCriteria.getPan().trim());
-//        }
 
         if (userSearchCriteria.getType() != null) {
             isAppendAndClause = addAndClauseIfRequired(isAppendAndClause, selectQuery);
@@ -236,11 +223,6 @@ public class UserTypeQueryBuilder {
             selectQuery.append(" addr.status = ? ");
             preparedStatementValues.add(userSearchCriteria.getAddressStatus());
         }
-//        if(!isEmpty(userSearchCriteria.getRoleCodes())){
-//            isAppendAndClause = addAndClauseIfRequired(isAppendAndClause, selectQuery);
-//            selectQuery.append(" ur.role_code IN (").append(getQueryForCollection(userSearchCriteria.getRoleCodes(),
-//                    preparedStatementValues)).append(" )");
-//        }
     }
 
     private void addOrderByClause(final StringBuilder selectQuery, final UserSearchCriteria userSearchCriteria) {

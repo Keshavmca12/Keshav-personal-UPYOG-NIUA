@@ -22,6 +22,7 @@ import org.egov.user.domain.model.enums.GuardianRelation;
 import org.egov.user.domain.model.enums.UserType;
 import org.springframework.util.CollectionUtils;
 
+import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -287,7 +288,7 @@ public class User {
 
     public void setDefaultPasswordExpiry(int expiryInDays) {
         if (passwordExpiryDate == null) {
-            passwordExpiryDate = DateUtils.addDays(new Date(), expiryInDays);
+            passwordExpiryDate = DateUtils.addDays(Date.from(Instant.now()), expiryInDays);
         }
     }
 
@@ -342,27 +343,8 @@ public class User {
         user.setCreatedDate(u.createdDate);
         user.setLastModifiedBy(u.lastModifiedBy);
         user.setLastModifiedDate(u.lastModifiedDate);
-//        user.setGuardian(u.fatherOrHusbandName);
-//        user.setGuardianRelation(u.relationship);
         user.setActive(u.active);
         user.setAlternateMobileNumber(u.alternateMobileNumber);
- 
-        // Address mappings
-//        if (u.permanentAddress != null || u.permanentCity != null || u.permanentPinCode != null) {
-//            Address permanentAddress = new Address();
-//            permanentAddress.setAddress(u.permanentAddress);
-//            permanentAddress.setCity(u.permanentCity);
-//            permanentAddress.setPinCode(u.permanentPinCode);
-//            user.setPermanentAddress(permanentAddress);
-//        }
- 
-//        if (u.correspondenceAddress != null || u.correspondenceCity != null || u.correspondencePinCode != null) {
-//            Address correspondenceAddress = new Address();
-//            correspondenceAddress.setAddress(u.correspondenceAddress);
-//            correspondenceAddress.setCity(u.correspondenceCity);
-//            correspondenceAddress.setPinCode(u.correspondencePinCode);
-//            user.setCorrespondenceAddress(correspondenceAddress);
-//        }
  
         user.setAddresses(u.addresses);
  

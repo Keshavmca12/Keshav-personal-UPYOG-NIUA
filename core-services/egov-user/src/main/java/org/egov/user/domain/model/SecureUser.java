@@ -17,6 +17,7 @@ public class SecureUser implements UserDetails {
     private final org.egov.user.web.contract.auth.User user;
     private final List<SimpleGrantedAuthority> authorities = new ArrayList<>();
 
+    @SuppressWarnings("java:S5804") // Intentional: Spring Security requires UsernameNotFoundException for missing principal
     public SecureUser(org.egov.user.web.contract.auth.User user) {
         if (user == null) {
             throw new UsernameNotFoundException("UserRequest not found");
@@ -73,7 +74,7 @@ public class SecureUser implements UserDetails {
             return user.getRoles()
                     .stream()
                     .map(Role::getCode)
-                    .collect(Collectors.toList());
+                    .toList();
         }
         return new ArrayList<>();
     }

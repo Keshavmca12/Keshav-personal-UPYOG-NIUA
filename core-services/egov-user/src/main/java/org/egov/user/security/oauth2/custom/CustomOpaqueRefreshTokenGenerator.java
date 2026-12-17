@@ -13,6 +13,7 @@ import java.util.concurrent.TimeUnit;
 
 public class CustomOpaqueRefreshTokenGenerator implements OAuth2TokenGenerator<OAuth2RefreshToken> {
 
+    private static final String REFRESH_TOKEN = "refresh_token:";
     private RedisTemplate<String, Object> redisTemplate;
 
     public void setRedisTemplate(RedisTemplate<String, Object> redisTemplate) {
@@ -49,17 +50,17 @@ public class CustomOpaqueRefreshTokenGenerator implements OAuth2TokenGenerator<O
         }
         
         // Store in Redis with expiration
-        String key = "refresh_token:" + tokenValue;
+        String key = REFRESH_TOKEN + tokenValue;
         redisTemplate.opsForValue().set(key, tokenMetadata, 1209600, TimeUnit.MINUTES);
     }
 
     public Map<String, Object> getRefreshTokenMetadata(String tokenValue) {
-        String key = "refresh_token:" + tokenValue;
+        String key = REFRESH_TOKEN + tokenValue;
         return (Map<String, Object>) redisTemplate.opsForValue().get(key);
     }
 
     public void revokeRefreshToken(String tokenValue) {
-        String key = "refresh_token:" + tokenValue;
+        String key = REFRESH_TOKEN + tokenValue;
         redisTemplate.delete(key);
     }
 }

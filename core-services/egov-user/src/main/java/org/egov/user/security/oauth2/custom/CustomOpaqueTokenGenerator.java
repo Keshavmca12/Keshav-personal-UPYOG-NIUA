@@ -17,6 +17,8 @@ import java.util.stream.Collectors;
 @Slf4j
 public class CustomOpaqueTokenGenerator implements OAuth2TokenGenerator<OAuth2AccessToken> {
 
+    private static final String TENANT_ID = "tenantId";
+    private static final String ACCESS_TOKEN = "access_token:";
     private RedisTemplate<String, Object> redisTemplate;
     private UserService userService;
 
@@ -104,7 +106,7 @@ public class CustomOpaqueTokenGenerator implements OAuth2TokenGenerator<OAuth2Ac
             userInfo.put("emailId", userToStore.getEmailId());
             userInfo.put("locale", userToStore.getLocale());
             userInfo.put("type", userToStore.getType());
-            userInfo.put("tenantId", userToStore.getTenantId());
+            userInfo.put(TENANT_ID, userToStore.getTenantId());
             userInfo.put("active", userToStore.isActive());
 
             // CRITICAL FIX: Convert roles to serializable format for Redis
@@ -116,15 +118,15 @@ public class CustomOpaqueTokenGenerator implements OAuth2TokenGenerator<OAuth2Ac
                         Map<String, String> roleMap = new HashMap<>();
                         roleMap.put("code", role.getCode());
                         roleMap.put("name", role.getName());
-                        roleMap.put("tenantId", role.getTenantId());
+                        roleMap.put(TENANT_ID, role.getTenantId());
                         return roleMap;
                     })
-                    .collect(Collectors.toList());
+                    .toList();
                 userInfo.put("roles", rolesList);
                 log.info("REDIS STORE: Converted {} roles to Map format for Redis storage", rolesList.size());
                 rolesList.forEach(roleMap ->
                     log.info("  REDIS STORE: Storing role - code: {}, name: {}, tenantId: {}",
-                        roleMap.get("code"), roleMap.get("name"), roleMap.get("tenantId"))
+                        roleMap.get("code"), roleMap.get("name"), roleMap.get(TENANT_ID))
                 );
             } else {
                 userInfo.put("roles", new ArrayList<>());
@@ -135,7 +137,7 @@ public class CustomOpaqueTokenGenerator implements OAuth2TokenGenerator<OAuth2Ac
             tokenMetadata.put("userId", userToStore.getId());
             tokenMetadata.put("userName", userToStore.getUserName());
             tokenMetadata.put("userType", userToStore.getType());
-            tokenMetadata.put("tenantId", userToStore.getTenantId());
+            tokenMetadata.put(TENANT_ID, userToStore.getTenantId());
         }
 
         // Add ResponseInfo
@@ -149,18 +151,18 @@ public class CustomOpaqueTokenGenerator implements OAuth2TokenGenerator<OAuth2Ac
         tokenMetadata.put("ResponseInfo", responseInfo);
 
         // Store in Redis with expiration - using access_token: prefix to match RedisOAuth2AuthorizationService
-        String key = "access_token:" + tokenValue;
+        String key = ACCESS_TOKEN + tokenValue;
         redisTemplate.opsForValue().set(key, tokenMetadata, 604800, TimeUnit.MINUTES);
         System.out.println("REDIS STORE: Token metadata stored in Redis with key: " + key);
     }
 
     public Map<String, Object> getTokenMetadata(String tokenValue) {
-        String key = "access_token:" + tokenValue;
+        String key = ACCESS_TOKEN + tokenValue;
         return (Map<String, Object>) redisTemplate.opsForValue().get(key);
     }
 
     public void revokeToken(String tokenValue) {
-        String key = "access_token:" + tokenValue;
+        String key = ACCESS_TOKEN + tokenValue;
         redisTemplate.delete(key);
     }
 

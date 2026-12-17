@@ -14,13 +14,13 @@ import org.springframework.stereotype.Component;
 
 // REMOVE THESE DEPRECATED IMPORTS:
 // import org.springframework.security.oauth2.common.util.OAuth2Utils;
-// import org.springframework.security.oauth2.provider.OAuth2Authentication;
 // import org.springframework.security.oauth2.provider.OAuth2Request;
 // import org.springframework.security.oauth2.provider.token.AuthenticationKeyGenerator;
 
 @Component
 public class CustomAuthenticationKeyGenerator {
-    
+
+    private static final String TENANT_ID = "tenantId";
     private static final String CLIENT_ID = "client_id";
     private static final String SCOPE = "scope";
     private static final String USERNAME = "username";
@@ -47,10 +47,10 @@ public class CustomAuthenticationKeyGenerator {
         
         // Extract tenantId from attributes if available
         Map<String, Object> attributes = authorization.getAttributes();
-        if (attributes != null && attributes.containsKey("tenantId")) {
-            Object tenantId = attributes.get("tenantId");
+        if (attributes != null && attributes.containsKey(TENANT_ID)) {
+            Object tenantId = attributes.get(TENANT_ID);
             if (tenantId != null && !tenantId.toString().isEmpty()) {
-                values.put("tenantId", tenantId.toString());
+                values.put(TENANT_ID, tenantId.toString());
             }
         }
 

@@ -14,6 +14,8 @@ import org.springframework.validation.FieldError;
 
 @Component
 public class ErrorHandler {
+
+    private static final String MISSING_REQUEST_BODY_FIELDS = "Missing RequestBody Fields";
     @Autowired
     private ResponseInfoFactory responseInfoFactory;
 
@@ -21,14 +23,14 @@ public class ErrorHandler {
                                                                                                                        RequestInfo requestInfo) {
         org.egov.common.contract.response.Error error = new org.egov.common.contract.response.Error();
         error.setCode(400);
-        error.setMessage("Missing RequestBody Fields");
+        error.setMessage(MISSING_REQUEST_BODY_FIELDS);
         error.setDescription("Error While Binding RequestBody");
 
         if (bindingResult.hasFieldErrors()) {
             for (FieldError fieldError : bindingResult.getFieldErrors()) {
                 ErrorField errorField = new ErrorField();
                 errorField.setCode("400");
-                errorField.setMessage("Missing RequestBody Fields");
+                errorField.setMessage(MISSING_REQUEST_BODY_FIELDS);
                 errorField.setField(fieldError.getField());
                 error.getFields().add(errorField);
             }
@@ -53,7 +55,7 @@ public class ErrorHandler {
             for (FieldError fieldError : bindingResult.getFieldErrors()) {
                 ErrorField errorField = new ErrorField();
                 errorField.setCode("400");
-                errorField.setMessage("Missing RequestBody Fields");
+                errorField.setMessage(MISSING_REQUEST_BODY_FIELDS);
                 errorField.setField(fieldError.getField());
                 error.getFields().add(errorField);
             }

@@ -36,6 +36,29 @@ import java.util.stream.Collectors;
 @Slf4j
 public class CustomAuthenticationController {
 
+    private static final String CLIENT_CREDENTIALS = "client_credentials";
+    private static final String SERVER_ERROR = "server_error";
+    private static final String TENANT_ID = "tenantId";
+    private static final String USER_TYPE = "userType";
+    private static final String SCOPE = "scope";
+    private static final String IS_INTERNAL = "isInternal";
+    private static final String RESPONSE_INFO = "ResponseInfo";
+    private static final String ACCESS_TOKEN = "access_token";
+    private static final String ACCESS_TOKEN_REDIS_PREFIX = "access_token:";
+    private static final String TOKEN_TYPE = "token_type";
+    private static final String READ_WRITE = "read write";
+    private static final String GRANT_TYPE = "grant_type";
+    private static final String OPAQUE = "opaque";
+    private static final String USER_NAME = "userName";
+    private static final String ACTIVE = "active";
+    private static final String USER_REQUEST = "UserRequest";
+    private static final String USER_ID = "userId";
+    private static final String ACCESS_TOKEN_GENERATED_SUCCESSFULLY = "Access Token generated successfully";
+    private static final String HTTP_LOCALHOST_8080 = "http://localhost:8080";
+    private static final String EGOV_USER_CLIENT = "egov-user-client";
+    private static final String REFRESH_TOKEN = "refresh_token";
+    private static final String REFRESH_TOKEN_REDIS_PREFIX = "refresh_token:";
+    private static final String ERROR = "error";
     @Autowired
     private AuthenticationManager authenticationManager;
 
@@ -72,7 +95,7 @@ public class CustomAuthenticationController {
         try {
             if ("password".equals(grantType)) {
                 return handlePasswordGrant(username, password, tenantId, userType, scope, request);
-            } else if ("client_credentials".equals(grantType)) {
+            } else if (CLIENT_CREDENTIALS.equals(grantType)) {
                 return handleClientCredentialsGrant(scope);
             } else {
                 return ResponseEntity.badRequest()
@@ -85,7 +108,7 @@ public class CustomAuthenticationController {
         } catch (Exception e) {
             log.error("Token generation failed", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(createErrorResponse("server_error", "Token generation failed: " + e.getMessage()));
+                .body(createErrorResponse(SERVER_ERROR, "Token generation failed: " + e.getMessage()));
         }
     }
 
@@ -110,13 +133,13 @@ public class CustomAuthenticationController {
             password = request.getParameter("password");
         }
         if (tenantId == null) {
-            tenantId = request.getParameter("tenantId");
+            tenantId = request.getParameter(TENANT_ID);
         }
         if (userType == null) {
-            userType = request.getParameter("userType");
+            userType = request.getParameter(USER_TYPE);
         }
         if (scope == null) {
-            scope = request.getParameter("scope");
+            scope = request.getParameter(SCOPE);
         }
 
         log.info("Handling password grant for user: {} in tenant: {} with userType: {}", username, tenantId, userType);
@@ -135,12 +158,12 @@ public class CustomAuthenticationController {
             
             // Set additional details for custom authentication provider
             Map<String, Object> details = new HashMap<>();
-            details.put("tenantId", tenantId);
-            details.put("userType", userType);
+            details.put(TENANT_ID, tenantId);
+            details.put(USER_TYPE, userType);
             // Only set isInternal if it was explicitly passed as a parameter
             // Never hardcode it to "true" for regular user login
-            if (request.getParameter("isInternal") != null) {
-                details.put("isInternal", request.getParameter("isInternal"));
+            if (request.getParameter(IS_INTERNAL) != null) {
+                details.put(IS_INTERNAL, request.getParameter(IS_INTERNAL));
             }
             authToken.setDetails(details);
             
@@ -167,7 +190,7 @@ public class CustomAuthenticationController {
                 Map<String, Object> response = createSuccessResponse(accessToken, refreshToken, scope, secureUser);
                 
                 log.info("Successfully generated tokens for user: {}", username);
-                return ResponseEntity.ok(response);
+                return ResponseEntity.status(HttpStatus.OK).body(response);
             } else {
                 throw new BadCredentialsException("Authentication failed - invalid user type");
             }
@@ -203,20 +226,20 @@ public class CustomAuthenticationController {
             String accessToken = generateClientCredentialsToken(scope);
             
             Map<String, Object> response = new HashMap<>();
-            response.put("access_token", accessToken);
-            response.put("token_type", "Bearer");
+            response.put(ACCESS_TOKEN, accessToken);
+            response.put(TOKEN_TYPE, "Bearer");
             response.put("expires_in", accessTokenValidityInMinutes * 60);
-            response.put("scope", scope != null ? scope : "read write");
+            response.put(SCOPE, scope != null ? scope : READ_WRITE);
             
             Map<String, Object> responseInfo = createResponseInfo("Client Access Token generated successfully");
-            response.put("ResponseInfo", responseInfo);
-            response.put("grant_type", "client_credentials");
+            response.put(RESPONSE_INFO, responseInfo);
+            response.put(GRANT_TYPE, CLIENT_CREDENTIALS);
             
-            return ResponseEntity.ok(response);
+            return ResponseEntity.status(HttpStatus.OK).body(response);
         } catch (Exception e) {
             log.error("Error generating client credentials token", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(createErrorResponse("server_error", "Failed to generate client credentials token"));
+                .body(createErrorResponse(SERVER_ERROR, "Failed to generate client credentials token"));
         }
     }
 
@@ -225,7 +248,7 @@ public class CustomAuthenticationController {
      */
 
     private String generateAccessToken(SecureUser secureUser, String scope) {
-        if ("opaque".equals(tokenFormat)) {
+        if (OPAQUE.equals(tokenFormat)) {
             return generateOpaqueAccessToken(secureUser, scope);
         } else {
             return generateJwtAccessToken(secureUser, scope);
@@ -274,14 +297,14 @@ public class CustomAuthenticationController {
             Map<String, Object> userInfo = new HashMap<>();
             userInfo.put("id", userToStore.getId());
             userInfo.put("uuid", userToStore.getUuid());
-            userInfo.put("userName", userToStore.getUserName());
+            userInfo.put(USER_NAME, userToStore.getUserName());
             userInfo.put("name", userToStore.getName());
             userInfo.put("mobileNumber", userToStore.getMobileNumber());
             userInfo.put("emailId", userToStore.getEmailId());
             userInfo.put("locale", userToStore.getLocale());
             userInfo.put("type", userToStore.getType());
-            userInfo.put("tenantId", userToStore.getTenantId());
-            userInfo.put("active", userToStore.isActive());
+            userInfo.put(TENANT_ID, userToStore.getTenantId());
+            userInfo.put(ACTIVE, userToStore.isActive());
 
             // CRITICAL FIX: Convert roles to serializable format for Redis
             // Redis cannot properly serialize/deserialize Set<Role> objects
@@ -292,36 +315,36 @@ public class CustomAuthenticationController {
                         Map<String, String> roleMap = new HashMap<>();
                         roleMap.put("code", role.getCode());
                         roleMap.put("name", role.getName());
-                        roleMap.put("tenantId", role.getTenantId());
+                        roleMap.put(TENANT_ID, role.getTenantId());
                         return roleMap;
                     })
-                    .collect(Collectors.toList());
+                    .toList();
                 userInfo.put("roles", rolesList);
                 log.info("REDIS STORE: Converted {} roles to Map format for Redis storage", rolesList.size());
                 rolesList.forEach(roleMap ->
                     log.info("  REDIS STORE: Storing role - code: {}, name: {}, tenantId: {}",
-                        roleMap.get("code"), roleMap.get("name"), roleMap.get("tenantId"))
+                        roleMap.get("code"), roleMap.get("name"), roleMap.get(TENANT_ID))
                 );
             } else {
                 userInfo.put("roles", new java.util.ArrayList<>());
                 log.warn("REDIS STORE: User has null/empty roles, storing empty list");
             }
 
-            tokenMetadata.put("UserRequest", userInfo);
-            tokenMetadata.put("userId", userToStore.getId());
-            tokenMetadata.put("userName", userToStore.getUserName());
-            tokenMetadata.put("userType", userToStore.getType());
-            tokenMetadata.put("tenantId", userToStore.getTenantId());
+            tokenMetadata.put(USER_REQUEST, userInfo);
+            tokenMetadata.put(USER_ID, userToStore.getId());
+            tokenMetadata.put(USER_NAME, userToStore.getUserName());
+            tokenMetadata.put(USER_TYPE, userToStore.getType());
+            tokenMetadata.put(TENANT_ID, userToStore.getTenantId());
         }
         
         // Add ResponseInfo
-        Map<String, Object> responseInfo = createResponseInfo("Access Token generated successfully");
-        tokenMetadata.put("ResponseInfo", responseInfo);
-        tokenMetadata.put("scope", scope != null ? scope : "read write");
-        tokenMetadata.put("token_type", "access_token");
+        Map<String, Object> responseInfo = createResponseInfo(ACCESS_TOKEN_GENERATED_SUCCESSFULLY);
+        tokenMetadata.put(RESPONSE_INFO, responseInfo);
+        tokenMetadata.put(SCOPE, scope != null ? scope : READ_WRITE);
+        tokenMetadata.put(TOKEN_TYPE, ACCESS_TOKEN);
 
         // Store in Redis with expiration
-        String key = "access_token:" + tokenValue;
+        String key = ACCESS_TOKEN_REDIS_PREFIX + tokenValue;
         redisTemplate.opsForValue().set(key, tokenMetadata, accessTokenValidityInMinutes, java.util.concurrent.TimeUnit.MINUTES);
         
         return tokenValue;
@@ -332,35 +355,35 @@ public class CustomAuthenticationController {
         Instant expiry = now.plus(accessTokenValidityInMinutes, ChronoUnit.MINUTES);
         
         JwtClaimsSet.Builder claimsBuilder = JwtClaimsSet.builder()
-            .issuer("http://localhost:8080")
+            .issuer(HTTP_LOCALHOST_8080)
             .subject(secureUser.getUsername())
-            .audience(java.util.List.of("egov-user-client"))
+            .audience(java.util.List.of(EGOV_USER_CLIENT))
             .issuedAt(now)
             .expiresAt(expiry)
-            .claim("scope", scope != null ? scope : "read write")
-            .claim("token_type", "access_token");
+            .claim(SCOPE, scope != null ? scope : READ_WRITE)
+            .claim(TOKEN_TYPE, ACCESS_TOKEN);
 
         // Add user-specific claims - SecureUser.getUser() returns contract User
         org.egov.user.web.contract.auth.User user = secureUser.getUser();
         if (user != null) {
             claimsBuilder
-                .claim("userId", user.getId())
-                .claim("userName", user.getUserName())
-                .claim("userType", user.getType())
-                .claim("tenantId", user.getTenantId())
-                .claim("UserRequest", user);
+                .claim(USER_ID, user.getId())
+                .claim(USER_NAME, user.getUserName())
+                .claim(USER_TYPE, user.getType())
+                .claim(TENANT_ID, user.getTenantId())
+                .claim(USER_REQUEST, user);
         }
 
         // Add ResponseInfo
-        Map<String, Object> responseInfo = createResponseInfo("Access Token generated successfully");
-        claimsBuilder.claim("ResponseInfo", responseInfo);
+        Map<String, Object> responseInfo = createResponseInfo(ACCESS_TOKEN_GENERATED_SUCCESSFULLY);
+        claimsBuilder.claim(RESPONSE_INFO, responseInfo);
 
         JwtClaimsSet claims = claimsBuilder.build();
         return this.jwtEncoder.encode(JwtEncoderParameters.from(claims)).getTokenValue();
     }
 
     private String generateRefreshToken(SecureUser secureUser) {
-        if ("opaque".equals(tokenFormat)) {
+        if (OPAQUE.equals(tokenFormat)) {
             return generateOpaqueRefreshToken(secureUser);
         } else {
             return generateJwtRefreshToken(secureUser);
@@ -373,7 +396,7 @@ public class CustomAuthenticationController {
         
         // Store refresh token metadata in Redis
         Map<String, Object> tokenMetadata = new HashMap<>();
-        tokenMetadata.put("tokenType", "refresh_token");
+        tokenMetadata.put("tokenType", REFRESH_TOKEN);
         tokenMetadata.put("issuedAt", Instant.now().toEpochMilli());
         
         // Store minimal data for refresh tokens
@@ -381,13 +404,13 @@ public class CustomAuthenticationController {
             tokenMetadata.put("subject", secureUser.getUsername());
             org.egov.user.web.contract.auth.User user = secureUser.getUser();
             if (user != null) {
-                tokenMetadata.put("userId", user.getId());
-                tokenMetadata.put("tenantId", user.getTenantId());
+                tokenMetadata.put(USER_ID, user.getId());
+                tokenMetadata.put(TENANT_ID, user.getTenantId());
             }
         }
         
         // Store in Redis with expiration
-        String key = "refresh_token:" + tokenValue;
+        String key = REFRESH_TOKEN_REDIS_PREFIX + tokenValue;
         redisTemplate.opsForValue().set(key, tokenMetadata, refreshTokenValidityInMinutes, java.util.concurrent.TimeUnit.MINUTES);
         
         return tokenValue;
@@ -399,17 +422,17 @@ public class CustomAuthenticationController {
         
         org.egov.user.web.contract.auth.User user = secureUser.getUser();
         JwtClaimsSet.Builder claimsBuilder = JwtClaimsSet.builder()
-            .issuer("http://localhost:8080")
+            .issuer(HTTP_LOCALHOST_8080)
             .subject(secureUser.getUsername())
-            .audience(java.util.List.of("egov-user-client"))
+            .audience(java.util.List.of(EGOV_USER_CLIENT))
             .issuedAt(now)
             .expiresAt(expiry)
-            .claim("token_type", "refresh_token");
+            .claim(TOKEN_TYPE, REFRESH_TOKEN);
         
         if (user != null) {
             claimsBuilder
-                .claim("userId", user.getId())
-                .claim("tenantId", user.getTenantId());
+                .claim(USER_ID, user.getId())
+                .claim(TENANT_ID, user.getTenantId());
         }
         
         JwtClaimsSet claims = claimsBuilder.build();
@@ -417,7 +440,7 @@ public class CustomAuthenticationController {
     }
 
     private String generateClientCredentialsToken(String scope) {
-        if ("opaque".equals(tokenFormat)) {
+        if (OPAQUE.equals(tokenFormat)) {
             return generateOpaqueClientCredentialsToken(scope);
         } else {
             return generateJwtClientCredentialsToken(scope);
@@ -430,17 +453,17 @@ public class CustomAuthenticationController {
         
         // Store token metadata in Redis
         Map<String, Object> tokenMetadata = new HashMap<>();
-        tokenMetadata.put("scope", scope != null ? scope : "read write");
-        tokenMetadata.put("grant_type", "client_credentials");
-        tokenMetadata.put("token_type", "access_token");
-        tokenMetadata.put("subject", "egov-user-client");
+        tokenMetadata.put(SCOPE, scope != null ? scope : READ_WRITE);
+        tokenMetadata.put(GRANT_TYPE, CLIENT_CREDENTIALS);
+        tokenMetadata.put(TOKEN_TYPE, ACCESS_TOKEN);
+        tokenMetadata.put("subject", EGOV_USER_CLIENT);
         
         // Add ResponseInfo
         Map<String, Object> responseInfo = createResponseInfo("Client Access Token generated successfully");
-        tokenMetadata.put("ResponseInfo", responseInfo);
+        tokenMetadata.put(RESPONSE_INFO, responseInfo);
 
         // Store in Redis with expiration
-        String key = "access_token:" + tokenValue;
+        String key = ACCESS_TOKEN_REDIS_PREFIX + tokenValue;
         redisTemplate.opsForValue().set(key, tokenMetadata, accessTokenValidityInMinutes, java.util.concurrent.TimeUnit.MINUTES);
         
         return tokenValue;
@@ -451,14 +474,14 @@ public class CustomAuthenticationController {
         Instant expiry = now.plus(accessTokenValidityInMinutes, ChronoUnit.MINUTES);
         
         JwtClaimsSet claims = JwtClaimsSet.builder()
-            .issuer("http://localhost:8080")
-            .subject("egov-user-client")
-            .audience(java.util.List.of("egov-user-client"))
+            .issuer(HTTP_LOCALHOST_8080)
+            .subject(EGOV_USER_CLIENT)
+            .audience(java.util.List.of(EGOV_USER_CLIENT))
             .issuedAt(now)
             .expiresAt(expiry)
-            .claim("scope", scope != null ? scope : "read write")
-            .claim("grant_type", "client_credentials")
-            .claim("token_type", "access_token")
+            .claim(SCOPE, scope != null ? scope : READ_WRITE)
+            .claim(GRANT_TYPE, CLIENT_CREDENTIALS)
+            .claim(TOKEN_TYPE, ACCESS_TOKEN)
             .build();
 
         return this.jwtEncoder.encode(JwtEncoderParameters.from(claims)).getTokenValue();
@@ -467,14 +490,14 @@ public class CustomAuthenticationController {
     private Map<String, Object> createSuccessResponse(String accessToken, String refreshToken,
                                                     String scope, SecureUser secureUser) {
         Map<String, Object> response = new HashMap<>();
-        response.put("access_token", accessToken);
-        response.put("refresh_token", refreshToken);
-        response.put("token_type", "Bearer");
+        response.put(ACCESS_TOKEN, accessToken);
+        response.put(REFRESH_TOKEN, refreshToken);
+        response.put(TOKEN_TYPE, "Bearer");
         response.put("expires_in", accessTokenValidityInMinutes * 60);
-        response.put("scope", scope != null ? scope : "read write");
+        response.put(SCOPE, scope != null ? scope : READ_WRITE);
 
-        Map<String, Object> responseInfo = createResponseInfo("Access Token generated successfully");
-        response.put("ResponseInfo", responseInfo);
+        Map<String, Object> responseInfo = createResponseInfo(ACCESS_TOKEN_GENERATED_SUCCESSFULLY);
+        response.put(RESPONSE_INFO, responseInfo);
 
         // UPDATED: User data is already decrypted in generateOpaqueAccessToken before storing in Redis
         // So we can use it directly without additional decryption
@@ -496,16 +519,16 @@ public class CustomAuthenticationController {
                     // Convert back to contract user for response
                     org.egov.user.web.contract.auth.User decryptedUser = convertToContractUser(decryptedDomainUser);
                     log.info("Token response: User data decrypted successfully");
-                    response.put("UserRequest", decryptedUser);
+                    response.put(USER_REQUEST, decryptedUser);
                 } catch (Exception e) {
                     log.error("Token response: Failed to decrypt user data: {}", e.getMessage(), e);
                     log.info("Token response: Falling back to as-is user data");
-                    response.put("UserRequest", contractUser);
+                    response.put(USER_REQUEST, contractUser);
                 }
             } else {
                 // Data is already decrypted (new flow after this fix)
                 log.info("Token response: User data already decrypted, using as-is. User: {}", contractUser.getId());
-                response.put("UserRequest", contractUser);
+                response.put(USER_REQUEST, contractUser);
             }
         }
 
@@ -591,7 +614,7 @@ public class CustomAuthenticationController {
 
     private Map<String, Object> createErrorResponse(String error, String description) {
         Map<String, Object> errorResponse = new HashMap<>();
-        errorResponse.put("error", error);
+        errorResponse.put(ERROR, error);
         errorResponse.put("error_description", description);
         return errorResponse;
     }
@@ -617,42 +640,42 @@ public class CustomAuthenticationController {
     public ResponseEntity<?> introspectToken(@RequestParam("token") String token,
                                            @RequestParam(value = "token_type_hint", required = false) String tokenTypeHint) {
         try {
-            if ("opaque".equals(tokenFormat)) {
+            if (OPAQUE.equals(tokenFormat)) {
                 // Handle opaque token introspection
                 Map<String, Object> tokenMetadata;
                 
-                if ("refresh_token".equals(tokenTypeHint)) {
-                    String key = "refresh_token:" + token;
+                if (REFRESH_TOKEN.equals(tokenTypeHint)) {
+                    String key = REFRESH_TOKEN_REDIS_PREFIX + token;
                     tokenMetadata = (Map<String, Object>) redisTemplate.opsForValue().get(key);
                 } else {
                     // Default to access token
-                    String key = "access_token:" + token;
+                    String key = ACCESS_TOKEN_REDIS_PREFIX + token;
                     tokenMetadata = (Map<String, Object>) redisTemplate.opsForValue().get(key);
                 }
                 
                 if (tokenMetadata != null) {
                     Map<String, Object> response = new HashMap<>();
-                    response.put("active", true);
+                    response.put(ACTIVE, true);
                     response.putAll(tokenMetadata);
-                    return ResponseEntity.ok(response);
+                    return ResponseEntity.status(HttpStatus.OK).body(response);
                 } else {
                     Map<String, Object> response = new HashMap<>();
-                    response.put("active", false);
-                    return ResponseEntity.ok(response);
+                    response.put(ACTIVE, false);
+                    return ResponseEntity.status(HttpStatus.OK).body(response);
                 }
             } else {
                 // For JWT tokens, return active=false as they are self-contained
                 Map<String, Object> response = new HashMap<>();
-                response.put("active", false);
-                response.put("error", "JWT tokens do not require introspection");
-                return ResponseEntity.ok(response);
+                response.put(ACTIVE, false);
+                response.put(ERROR, "JWT tokens do not require introspection");
+                return ResponseEntity.status(HttpStatus.OK).body(response);
             }
         } catch (Exception e) {
             log.error("Error during token introspection", e);
             Map<String, Object> response = new HashMap<>();
-            response.put("active", false);
-            response.put("error", "introspection_failed");
-            return ResponseEntity.ok(response);
+            response.put(ACTIVE, false);
+            response.put(ERROR, "introspection_failed");
+            return ResponseEntity.status(HttpStatus.OK).body(response);
         }
     }
 
@@ -663,22 +686,22 @@ public class CustomAuthenticationController {
     public ResponseEntity<?> revokeToken(@RequestParam("token") String token,
                                        @RequestParam(value = "token_type_hint", required = false) String tokenTypeHint) {
         try {
-            if ("opaque".equals(tokenFormat)) {
-                if ("refresh_token".equals(tokenTypeHint)) {
-                    String key = "refresh_token:" + token;
+            if (OPAQUE.equals(tokenFormat)) {
+                if (REFRESH_TOKEN.equals(tokenTypeHint)) {
+                    String key = REFRESH_TOKEN_REDIS_PREFIX + token;
                     redisTemplate.delete(key);
                 } else {
                     // Default to access token
-                    String key = "access_token:" + token;
+                    String key = ACCESS_TOKEN_REDIS_PREFIX + token;
                     redisTemplate.delete(key);
                 }
             }
             
-            return ResponseEntity.ok().build();
+            return ResponseEntity.status(HttpStatus.OK).build();
         } catch (Exception e) {
             log.error("Error during token revocation", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(createErrorResponse("server_error", "Failed to revoke token"));
+                .body(createErrorResponse(SERVER_ERROR, "Failed to revoke token"));
         }
     }
 }
