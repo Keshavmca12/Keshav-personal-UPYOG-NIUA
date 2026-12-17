@@ -1,0 +1,405 @@
+openapi: 3.0.3
+info:
+  title: UPYOG Family Service API
+  description: |
+    REST API for `upyog-family-service` (Spring Boot 3.2, context path `/family`, default port 8092).
+    All business endpoints use POST unless noted; responses include standard UPYOG `ResponseInfo` envelopes
+  where applicable. Authentication is via `RequestInfo.UserInfo` / gateway JWT (employee or citizen).
+  version: 1.0.0-SNAPSHOT
+servers:
+  - url: /family
+    description: Service context path (behind API gateway typically `/family`)
+tags:
+  - name: Family
+  - name: Member
+  - name: Head
+  - name: Profile
+  - name: Dashboard
+  - name: StateSync
+  - name: RuralProperty
+  - name: UrbanProperty
+  - name: Income
+  - name: Vehicle
+paths:
+  /v1/family/_create:
+    post:
+      tags: [Family]
+      summary: Register a new family unit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FamilyRequest'
+      responses:
+        '200':
+          description: Family created (async persist via Kafka)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FamilyResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+  /v1/family/_search:
+    post:
+      tags: [Family]
+      summary: Search family units
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FamilySearchRequest'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FamilySearchResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+  /v1/family/_update:
+    post:
+      tags: [Family]
+      summary: Update family and workflow status
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FamilyRequest'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FamilyResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+  /v1/family/_split:
+    post:
+      tags: [Family]
+      summary: Split members into a new family
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FamilySplitRequest'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FamilyResponse'
+  /v1/family/_merge:
+    post:
+      tags: [Family]
+      summary: Merge two families
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FamilyMergeRequest'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FamilyResponse'
+  /v1/family/_sendOtp:
+    post:
+      tags: [Family]
+      summary: Send HoF OTP for member join authorization
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FamilyOtpRequest'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FamilyOtpResponse'
+  /v1/family/_verifyOtp:
+    post:
+      tags: [Family]
+      summary: Verify HoF OTP and issue consent token
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FamilyOtpVerifyRequest'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FamilyOtpVerifyResponse'
+  /v1/family/_details:
+    post:
+      tags: [Profile]
+      summary: Fetch family profile details
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FamilyProfileSearchRequest'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FamilyProfileResponse'
+  /v1/family/aadhaar/_checkHof:
+    post:
+      tags: [Profile]
+      summary: Check Aadhaar-verified citizen HoF status
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AadhaarHofCheckRequest'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AadhaarHofCheckResponse'
+  /v1/member/_add:
+    post:
+      tags: [Member]
+      summary: Add member to family
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddMemberRequest'
+  /v1/member/_join:
+    post:
+      tags: [Member]
+      summary: Join family with consent token
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JoinFamilyRequest'
+  /v1/member/_leave:
+    post:
+      tags: [Member]
+      summary: Leave / deactivate member
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeaveFamilyRequest'
+  /v1/head/_assign:
+    post:
+      tags: [Head]
+      summary: Reassign Head of Family
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignHofRequest'
+  /v1/head/_isHof:
+    post:
+      tags: [Head]
+      summary: Check HoF status for user
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FamilyHofCheckRequest'
+  /v1/dashboard/_search:
+    post:
+      tags: [Dashboard]
+      summary: Family dashboard metrics
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FamilyDashboardSearchRequest'
+  /v1/state/_sync:
+    post:
+      tags: [StateSync]
+      summary: Synchronize state family registry record
+  /v1/state/_search:
+    post:
+      tags: [StateSync]
+      summary: Search synced state family records
+  /v1/state/_details:
+    get:
+      tags: [StateSync]
+      summary: Fetch state family sync details
+  /v1/state/_jitProvision:
+    post:
+      tags: [StateSync]
+      summary: JIT provision state members into UPYOG
+  /v1/state/_login:
+    post:
+      tags: [StateSync]
+      summary: State family login orchestration
+  /v1/rural-property/_create:
+    post:
+      tags: [RuralProperty]
+      summary: Create rural property declaration
+  /v1/rural-property/_update:
+    post:
+      tags: [RuralProperty]
+  /v1/rural-property/_search:
+    post:
+      tags: [RuralProperty]
+  /v1/rural-property/_delete:
+    post:
+      tags: [RuralProperty]
+  /v1/rural-property/_generateId:
+    post:
+      tags: [RuralProperty]
+      summary: Generate rural property ID via egov-idgen
+  /v1/urban-property/otp/_send:
+    post:
+      tags: [UrbanProperty]
+  /v1/urban-property/otp/_verify:
+    post:
+      tags: [UrbanProperty]
+  /v1/urban-property/consent/_validate:
+    post:
+      tags: [UrbanProperty]
+      summary: Validate urban property ownership consent token
+  /v1/income/_create:
+    post:
+      tags: [Income]
+  /v1/income/_update:
+    post:
+      tags: [Income]
+  /v1/income/_search:
+    post:
+      tags: [Income]
+  /v1/income/_delete:
+    post:
+      tags: [Income]
+  /v1/vehicle/_create:
+    post:
+      tags: [Vehicle]
+  /v1/vehicle/_update:
+    post:
+      tags: [Vehicle]
+  /v1/vehicle/_search:
+    post:
+      tags: [Vehicle]
+  /v1/vehicle/_delete:
+    post:
+      tags: [Vehicle]
+components:
+  responses:
+    ValidationError:
+      description: Business or input validation failure (`CustomException` in tracer)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        Errors:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+                description: Machine-readable error code (see FamilyErrorCodes)
+              message:
+                type: string
+              description:
+                type: string
+    FamilyErrorCodes:
+      type: string
+      enum:
+        - INVALID_REQUEST
+        - FAMILY_NOT_FOUND
+        - HEAD_OF_FAMILY_REQUIRED
+        - DUPLICATE_HEAD_OF_FAMILY
+        - HEAD_UUID_MISMATCH
+        - MEMBER_ALREADY_EXISTS_IN_ACTIVE_FAMILY
+        - CITIZEN_NOT_FOUND
+        - FILESTORE_NOT_FOUND
+        - INVALID_FAMILY_CATEGORY
+        - INVALID_RELATIONSHIP
+        - INVALID_FAMILY_SPLIT
+        - INVALID_FAMILY_MERGE
+        - INVALID_AADHAAR_CONSENT
+        - FAMILY_MEMBER_NOT_FOUND
+        - HEAD_CANNOT_LEAVE_WITHOUT_TRANSFER
+        - INVALID_HOF_ASSIGNMENT
+        - NOT_HEAD_OF_FAMILY
+        - MEMBER_ALREADY_HEAD_OF_FAMILY
+        - FAMILY_MEMBER_ALREADY_INACTIVE
+        - UNAUTHORIZED_ACCESS
+        - USER_NOT_VERIFIED
+        - MEMBER_ASSET_SYNC_FAILED
+        - FAMILY_DB_FETCH_ERROR
+        - WORKFLOW_ERROR
+        - PROPERTY_CONSENT_TOKEN_REQUIRED
+        - INVALID_PROPERTY_CONSENT_TOKEN
+        - INVALID_STATE_FAMILY_REQUEST
+        - STATE_FAMILY_NOT_FOUND
+    FamilyRequest:
+      type: object
+      properties:
+        RequestInfo:
+          type: object
+        Family:
+          type: object
+    FamilyResponse:
+      type: object
+      properties:
+        ResponseInfo:
+          type: object
+        Family:
+          type: object
+    FamilySearchRequest:
+      type: object
+    FamilySearchResponse:
+      type: object
+    FamilySplitRequest:
+      type: object
+    FamilyMergeRequest:
+      type: object
+    FamilyOtpRequest:
+      type: object
+    FamilyOtpResponse:
+      type: object
+    FamilyOtpVerifyRequest:
+      type: object
+    FamilyOtpVerifyVerifyResponse:
+      type: object
+    FamilyProfileSearchRequest:
+      type: object
+    FamilyProfileResponse:
+      type: object
+    AadhaarHofCheckRequest:
+      type: object
+      required: [aadhaarNumber, tenantId]
+      properties:
+        RequestInfo:
+          type: object
+        aadhaarNumber:
+          type: string
+          pattern: '^[2-9][0-9]{11}$'
+        tenantId:
+          type: string
+    AadhaarHofCheckResponse:
+      type: object
+    AddMemberRequest:
+      type: object
+    JoinFamilyRequest:
+      type: object
+    LeaveFamilyRequest:
+      type: object
+    AssignHofRequest:
+      type: object
+    FamilyHofCheckRequest:
+      type: object
+    FamilyDashboardSearchRequest:
+      type: object
