@@ -255,6 +255,89 @@ public class TenantTest {
         tenant.validate();
     }
 
+    @Test
+    public void validate_succeeds_forValidTenant() {
+        Tenant tenant = Tenant.builder()
+            .code("tenantcode")
+            .name("name")
+            .description("description")
+            .logoId("logoid")
+            .imageId("imageid")
+            .domainUrl("domainUrl")
+            .type("CITY")
+            .city(city)
+            .contactNumber("1234567890")
+            .helpLineNumber("0987654321")
+            .emailId("email")
+            .build();
+
+        assertThat(tenant.getType()).isEqualTo(TenantType.CITY);
+        assertThat(tenant.isTypeInvalid()).isFalse();
+        assertThat(tenant.isContactNumberInvalidLength()).isFalse();
+        assertThat(tenant.isHelpLineNumberInvalidLength()).isFalse();
+        tenant.validate();
+    }
+
+    @Test(expected = InvalidTenantDetailsException.class)
+    public void test_should_throw_exception_when_name_is_not_present() {
+        Tenant tenant = Tenant.builder()
+            .code("tenantcode")
+            .name(null)
+            .logoId("logoid")
+            .imageId("imageid")
+            .type("CITY")
+            .city(city)
+            .build();
+        assertThat(tenant.isNameAbsent()).isTrue();
+        tenant.validate();
+    }
+
+    @Test(expected = InvalidTenantDetailsException.class)
+    public void test_should_throw_exception_when_contact_number_too_long() {
+        Tenant tenant = Tenant.builder()
+            .code("tenantcode")
+            .name("name")
+            .logoId("logoid")
+            .imageId("imageid")
+            .type("CITY")
+            .city(city)
+            .contactNumber(RandomStringUtils.randomNumeric(17))
+            .build();
+        assertThat(tenant.isContactNumberInvalidLength()).isTrue();
+        tenant.validate();
+    }
+
+    @Test(expected = InvalidTenantDetailsException.class)
+    public void test_should_throw_exception_when_help_line_number_too_long() {
+        Tenant tenant = Tenant.builder()
+            .code("tenantcode")
+            .name("name")
+            .logoId("logoid")
+            .imageId("imageid")
+            .type("CITY")
+            .city(city)
+            .helpLineNumber(RandomStringUtils.randomNumeric(17))
+            .build();
+        assertThat(tenant.isHelpLineNumberInvalidLength()).isTrue();
+        tenant.validate();
+    }
+
+    @Test
+    public void contactAndHelpLine_nullAreValidLengths() {
+        Tenant tenant = Tenant.builder()
+            .code("c")
+            .name("n")
+            .logoId("l")
+            .imageId("i")
+            .type("CITY")
+            .city(city)
+            .contactNumber(null)
+            .helpLineNumber(null)
+            .build();
+        assertThat(tenant.isContactNumberInvalidLength()).isFalse();
+        assertThat(tenant.isHelpLineNumberInvalidLength()).isFalse();
+    }
+
     @Test(expected = InvalidTenantDetailsException.class)
     public void test_should_throw_exception_when_type_is_invalid() {
         Tenant tenant = Tenant.builder()

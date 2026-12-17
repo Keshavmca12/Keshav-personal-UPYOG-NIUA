@@ -14,6 +14,7 @@ import org.springframework.web.client.RestTemplate;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -78,5 +79,57 @@ public class MdmsRepositoryTest {
         mdmsRepository.getByCriteria("tenant", "mod", "masters", "code", null, requestInfo);
 
         verify(restTemplate).postForObject(eq("http://mdms/v1/_search"), any(), eq(MdmsResponse.class));
+    }
+
+    @Test
+    public void getByCriteria_omitsFilterWhenCodesListEmpty() {
+        RequestInfo requestInfo = RequestInfo.builder().build();
+        when(restTemplate.postForObject(any(String.class), any(), eq(MdmsResponse.class))).thenReturn(null);
+
+        mdmsRepository.getByCriteria("tenant", "mod", "masters", "code", Collections.<String>emptyList(), requestInfo);
+
+        verify(restTemplate).postForObject(eq("http://mdms/v1/_search"), any(), eq(MdmsResponse.class));
+    }
+
+    @Test
+    public void getByCriteria_returnsEmptyWhenModuleMissing() {
+        RequestInfo requestInfo = RequestInfo.builder().apiId("api").ts(new Date()).build();
+        MdmsResponse response = MdmsResponse.builder().mdmsRes(new HashMap<String, Map<String, JSONArray>>()).build();
+        when(restTemplate.postForObject(any(String.class), any(), eq(MdmsResponse.class))).thenReturn(response);
+
+        JSONArray result = mdmsRepository.getByCriteria("tenant", "mod", "masters", "code",
+                Collections.singletonList("x"), requestInfo);
+
+        assertThat(result).isEmpty();
+    }
+
+    @Test
+    public void getByCriteria_returnsEmptyWhenMasterMissing() {
+        RequestInfo requestInfo = RequestInfo.builder().build();
+        Map<String, Map<String, JSONArray>> moduleMap = new HashMap<>();
+        moduleMap.put("mod", new HashMap<String, JSONArray>());
+        MdmsResponse response = MdmsResponse.builder().mdmsRes(moduleMap).build();
+        when(restTemplate.postForObject(any(String.class), any(), eq(MdmsResponse.class))).thenReturn(response);
+
+        JSONArray result = mdmsRepository.getByCriteria("tenant", "mod", "masters", "code",
+                Collections.singletonList("x"), requestInfo);
+
+        assertThat(result).isEmpty();
+    }
+
+    @Test
+    public void getByCriteria_returnsEmptyWhenMasterValueNull() {
+        RequestInfo requestInfo = RequestInfo.builder().build();
+        Map<String, JSONArray> masterMap = new HashMap<>();
+        masterMap.put("masters", null);
+        Map<String, Map<String, JSONArray>> moduleMap = new HashMap<>();
+        moduleMap.put("mod", masterMap);
+        MdmsResponse response = MdmsResponse.builder().mdmsRes(moduleMap).build();
+        when(restTemplate.postForObject(any(String.class), any(), eq(MdmsResponse.class))).thenReturn(response);
+
+        JSONArray result = mdmsRepository.getByCriteria("tenant", "mod", "masters", "code",
+                Collections.singletonList("x"), requestInfo);
+
+        assertThat(result).isEmpty();
     }
 }

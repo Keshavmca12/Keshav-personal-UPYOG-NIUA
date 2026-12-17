@@ -190,17 +190,17 @@
                     <limit>
                       <counter>LINE</counter>
                       <value>COVEREDRATIO</value>
-                      <minimum>0.91</minimum>
+                      <minimum>0.92</minimum>
                     </limit>
                     <limit>
                       <counter>BRANCH</counter>
                       <value>COVEREDRATIO</value>
-                      <minimum>0.41</minimum>
+                      <minimum>0.71</minimum>
                     </limit>
                     <limit>
                       <counter>COMPLEXITY</counter>
                       <value>COVEREDRATIO</value>
-                      <minimum>0.63</minimum>
+                      <minimum>0.75</minimum>
                     </limit>
                   </limits>
                 </rule>
