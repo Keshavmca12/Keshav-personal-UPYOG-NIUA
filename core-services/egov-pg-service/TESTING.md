@@ -29,21 +29,23 @@ The TypeScript declaration generator runs at **`prepare-package`** (after tests)
 
 ## JaCoCo policy
 
-`pom.xml` enforces **bundle-level** minimums (not per-class 100%):
+`pom.xml` enforces **per-class** minimums (`element` **CLASS**) for line and branch coverage:
 
-| Counter | Property | Typical achieved (this suite) |
-|---------|----------|-------------------------------|
-| Line    | `jacoco.line.coverage.ratio` (default **0.92**)   | meets gate (excluding `Main`; latest verify **910** tests) |
-| Branch  | `jacoco.branch.coverage.ratio` (default **0.71**) | meets gate |
+| Counter | Property | Gate |
+|---------|----------|------|
+| Line    | `jacoco.line.coverage.ratio` (default **1.0**)   | 100% per class |
+| Branch  | `jacoco.branch.coverage.ratio` (default **1.0**) | 100% per class |
 
 `org.egov.pg.Main` is excluded from the check rule (Spring Boot bootstrap only).
 
-## Coverage gaps (intentional / hard to test)
+Latest `mvn clean verify -DforkCount=1`: **910** tests, all coverage checks met.
 
-These areas remain partially uncovered but are exercised in integration or provider environments:
+## Coverage gaps (intentional / hard to test in E2E)
+
+JaCoCo gates every production class except `Main`. These areas still need real integrations or merchant sandboxes for full confidence:
 
 - **`org.egov.pg.Main`** — application entrypoint; excluded from JaCoCo gate.
-- **Lombok-generated `equals` / `hashCode` branches** on large collection DTOs — parameterized bean tests cover happy paths; not every null/type branch is hit.
+- **Lombok-generated `equals` / `hashCode` branches** on large collection DTOs — covered by reflective/parameterized tests for JaCoCo; edge cases in production graphs may still differ.
 - **Paytm gateway** — paths that call Paytm checksum libraries and live redirect URLs without a full merchant sandbox.
 - **NTT / Atom crypto** (`AtomEncryption`, `AuthEncryption`, `Hex`, `NttdataUtils`) — provider-specific cipher branches and failure modes; critical paths have unit tests with fixed vectors.
 - **Quartz reconciliation jobs** — scheduling and end-to-end reconciliation against a real DB/Kafka stack.
