@@ -1,7 +1,5 @@
 package org.egov.pg.service.gateways.nttdata;
 
-
-
 import javax.net.ssl.SSLException;
 
 import org.springframework.http.MediaType;
@@ -12,67 +10,63 @@ import org.springframework.web.reactive.function.client.WebClient.Builder;
 import io.netty.handler.ssl.SslContext;
 import io.netty.handler.ssl.SslContextBuilder;
 import io.netty.handler.ssl.util.InsecureTrustManagerFactory;
+import lombok.extern.slf4j.Slf4j;
 import reactor.netty.http.client.HttpClient;
 
-
-
-
-//import com.nttdatapay.aipayclient.utils.Utility;
-
+@Slf4j
 public class AipayService {
-	
-	  public static String getAtomTokenId(String merchantId, String serverResp, String atomUrl)
-	  {
-	    String result = "";
-	    try
-	    {
-	    	System.out.println("in get atomtokenID method Merchant Id ="+merchantId+ "&&&&&& Encypted text ="+ serverResp);
-//	      result = Utility.httpPostCaller("merchId=" + merchantId + "&encData=" + serverResp, "https://caller.atomtech.in/ots/aipay/auth");
-	      WebClient.Builder webClientBuilder=WebClient.builder();
-	      webClientBuilder= getCertificateSkippedRestObject();
-	      result=webClientBuilder.build().post()
-	    		  .uri(atomUrl+"merchId=" + merchantId + "&encData=" + serverResp)
-	    		  .contentType(MediaType.APPLICATION_JSON)
-	    		  .retrieve()
-	    		  .bodyToMono(String.class)
-	    		  .block();
-	    	System.out.println("Server result----------: " + result);
-	    } catch (Exception e) {
-	      e.getStackTrace();
-	    }
 
-	    return result;
-	  }
-	  public static Builder getCertificateSkippedRestObject() throws SSLException {
+	private static final String LOG_ENCRYPTED_TEXT = "&&&&&& Encypted text =";
+	private static final String MERCH_ID_PARAM = "merchId=";
+	private static final String ENC_DATA_PARAM = "&encData=";
+	private static final String SERVER_RESULT = "Server result----------: ";
 
-			SslContext sslContext = SslContextBuilder.forClient().trustManager(InsecureTrustManagerFactory.INSTANCE)
-					.build();
-			HttpClient httpClient = HttpClient.create().secure(t -> t.sslContext(sslContext));
+	private AipayService() {
+	}
 
-			return WebClient.builder().clientConnector(new ReactorClientHttpConnector(httpClient));
+	public static String getAtomTokenId(String merchantId, String serverResp, String atomUrl) {
+		String result = "";
+		try {
+			log.info("in get atomtokenID method Merchant Id ={} {}{}", merchantId, LOG_ENCRYPTED_TEXT, serverResp);
+			result = getCertificateSkippedRestObject().build().post()
+					.uri(atomUrl + MERCH_ID_PARAM + merchantId + ENC_DATA_PARAM + serverResp)
+					.contentType(MediaType.APPLICATION_JSON)
+					.retrieve()
+					.bodyToMono(String.class)
+					.block();
+			log.info("{}{}", SERVER_RESULT, result);
+		} catch (Exception e) {
+			log.error("Error fetching atom token id", e);
 		}
-	  
-	  public static String getTransactionStatus(String merchantId, String serverResp, String statusUrl)
-	  {
-	    String result = "";
-	    try
-	    {
-	    	System.out.println("in fetch Status method Merchant Id ="+merchantId+ "&&&&&& Encypted text ="+ serverResp);
-//	      result = Utility.httpPostCaller("merchId=" + merchantId + "&encData=" + serverResp, "https://caller.atomtech.in/ots/aipay/auth");
-	      WebClient.Builder webClientBuilder=WebClient.builder();
-	      webClientBuilder=getCertificateSkippedRestObject();
-	      result=webClientBuilder.build().post()
-	    		  .uri(statusUrl+"merchId=" + merchantId + "&encData=" + serverResp)
-	    		  .contentType(MediaType.APPLICATION_JSON)
-	    		  .retrieve()
-	    		  .bodyToMono(String.class)
-	    		  .block();
-	    	System.out.println("Server result----------: " + result);
-	    } catch (Exception e) {
-	      e.getStackTrace();
-	    }
 
-	    return result;
-	  }
-	  
+		return result;
+	}
+
+	public static Builder getCertificateSkippedRestObject() throws SSLException {
+
+		SslContext sslContext = SslContextBuilder.forClient().trustManager(InsecureTrustManagerFactory.INSTANCE)
+				.build();
+		HttpClient httpClient = HttpClient.create().secure(t -> t.sslContext(sslContext));
+
+		return WebClient.builder().clientConnector(new ReactorClientHttpConnector(httpClient));
+	}
+
+	public static String getTransactionStatus(String merchantId, String serverResp, String statusUrl) {
+		String result = "";
+		try {
+			log.info("in fetch Status method Merchant Id ={} {}{}", merchantId, LOG_ENCRYPTED_TEXT, serverResp);
+			result = getCertificateSkippedRestObject().build().post()
+					.uri(statusUrl + MERCH_ID_PARAM + merchantId + ENC_DATA_PARAM + serverResp)
+					.contentType(MediaType.APPLICATION_JSON)
+					.retrieve()
+					.bodyToMono(String.class)
+					.block();
+			log.info("{}{}", SERVER_RESULT, result);
+		} catch (Exception e) {
+			log.error("Error fetching transaction status", e);
+		}
+
+		return result;
+	}
+
 }

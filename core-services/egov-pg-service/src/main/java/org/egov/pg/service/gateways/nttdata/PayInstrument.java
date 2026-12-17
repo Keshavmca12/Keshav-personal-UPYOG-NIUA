@@ -1,7 +1,5 @@
 package org.egov.pg.service.gateways.nttdata;
 
-import java.util.List;
-
 public class PayInstrument {
 
 	public SettlementDetails getSettlementDetails() {
@@ -18,16 +16,12 @@ public class PayInstrument {
 	private PayModeSpecificData payModeSpecificData;
 	private Extras extras;
 	private CustDetails custDetails;
-	public ResponseDetails responseDetails;
+	private ResponseDetails responseDetails;
+
 	public ResponseDetails getResponseDetails() {
 		return responseDetails;
 	}
-//	public List<responseDeatails> getResponseDeatil() {
-//		return responseDeatil;
-//	}
-//	public void setResponseDeatil(List<responseDeatails> responseDeatil) {
-//		this.responseDeatil = responseDeatil;
-//	}
+
 	public void setResponseDetails(ResponseDetails responseDetails) {
 		this.responseDetails = responseDetails;
 	}
