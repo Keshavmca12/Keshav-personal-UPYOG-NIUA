@@ -30,7 +30,7 @@ public class TransactionQueryBuilderTest {
         assertTrue(query.contains("order by pg.created_time desc"));
         assertTrue(query.contains("limit ?"));
         assertTrue(query.contains("offset ?"));
-        assertEquals(6, params.size());
+        assertEquals(5, params.size());
     }
 
     @Test

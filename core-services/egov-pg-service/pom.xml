@@ -198,6 +198,7 @@
           <includes>
             <include>**/*Test.java</include>
           </includes>
+          <redirectTestOutputToFile>false</redirectTestOutputToFile>
         </configuration>
         <dependencies>
           <dependency>

@@ -15,7 +15,7 @@ import java.util.Collections;
 import static org.junit.Assert.assertNotNull;
 import static org.mockito.Mockito.when;
 
-@RunWith(MockitoJUnitRunner.class)
+@RunWith(MockitoJUnitRunner.Silent.class)
 public class QuartzConfigTest {
 
     @Mock

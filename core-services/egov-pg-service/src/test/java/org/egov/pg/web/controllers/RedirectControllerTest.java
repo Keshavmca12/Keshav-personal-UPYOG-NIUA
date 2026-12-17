@@ -36,7 +36,6 @@ public class RedirectControllerTest {
         RedirectController controller = new RedirectController(transactionService);
         ReflectionTestUtils.setField(controller, "defaultURL", "https://example.org/citizen");
         ReflectionTestUtils.setField(controller, "returnUrlKey", "originalreturnurl");
-        ReflectionTestUtils.setField(controller, "citizenRedirectDomain", "https://example.org");
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
 
