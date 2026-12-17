@@ -75,12 +75,19 @@ public class EscalationUtil {
             throw new CustomException("BUSINESSSERVICE_NOT_FOUND","No BusinessService found for tenantId: "+tenantId+" and code: "+businessService);
         }
 
-        String uuid = null;
+        BusinessService resolvedService = businessServices.get(0);
+        if (resolvedService == null) {
+            throw new CustomException("STATUS_NOT_FOUND","No uuid found for tenantId: "+tenantId+" and status: "+statusCode);
+        }
 
-        for(State state : businessServices.get(0).getStates()) {
-            if(state.getState()!=null && state.getState().equalsIgnoreCase(statusCode)){
-                uuid = state.getUuid();
-                break;
+        String uuid = null;
+        List<State> states = resolvedService.getStates();
+        if (!CollectionUtils.isEmpty(states)) {
+            for (State state : states) {
+                if (state != null && state.getState() != null && state.getState().equalsIgnoreCase(statusCode)) {
+                    uuid = state.getUuid();
+                    break;
+                }
             }
         }
 
@@ -129,14 +136,14 @@ public class EscalationUtil {
             String module  = (String) map.get("module");
             String topic  = (String) map.get("topic");
             Long  stateSla = daysToMillisecond((Double) map.get("stateSLA"));
-            Long  businessSLa = daysToMillisecond((Double) map.get("businessSLA"));
+            Long  businessSla = daysToMillisecond((Double) map.get("businessSLA"));
 
-            if(stateSla == null && businessSLa == null)
+            if(stateSla == null && businessSla == null)
                 errorMap.put("INVALID_CONFIG","Both stateSLA and businessSLA are null for config with state: "+state+" and action: "+action);
 
             Escalation escalation = Escalation.builder().action(action).status(state)
                                     .businessService(businessService)
-                                    .businessSlaExceededBy(businessSLa)
+                                    .businessSlaExceededBy(businessSla)
                                     .stateSlaExceededBy(stateSla)
                                     .moduleName(module)
                                     .topic(topic)

@@ -14,8 +14,6 @@ import org.egov.common.contract.response.ResponseInfo;
 import org.egov.wf.service.WorkflowService;
 import org.egov.wf.util.ResponseInfoFactory;
 import org.egov.wf.web.models.ProcessInstanceRequest;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -60,7 +58,7 @@ class WorkflowControllerTest {
         MockHttpServletRequestBuilder requestBuilder = MockMvcRequestBuilders.post("/egov-wf/process/_transition")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(content);
-        var response = MockMvcBuilders.standaloneSetup(this.workflowController)
+        MockMvcBuilders.standaloneSetup(this.workflowController)
                 .build()
                 .perform(requestBuilder)
                 .andExpect(MockMvcResultMatchers.status().isOk())
@@ -68,9 +66,6 @@ class WorkflowControllerTest {
                 .andExpect(MockMvcResultMatchers.content()
                         .string(
                                 "{\"ResponseInfo\":{\"apiId\":null,\"ver\":null,\"ts\":null,\"resMsgId\":null,\"msgId\":null,\"status\":null},"
-                                        + "\"ProcessInstances\":[],\"totalCount\":null}"))
-                .andReturn()
-                .getResponse();
-        assertNotNull(response.getContentAsString());
+                                        + "\"ProcessInstances\":[],\"totalCount\":null}"));
     }
 }

@@ -85,7 +85,8 @@ public class BusinessServiceRepository {
             stateLevelCriteria.setBusinessServices(stateLevelBusinessServices);
             List<Object> stateLevelPreparedStmtList = new ArrayList<>();
             query = queryBuilder.getBusinessServices(stateLevelCriteria, stateLevelPreparedStmtList);
-            searchResults.addAll(jdbcTemplate.query(query, stateLevelPreparedStmtList.toArray(), rowMapper));
+            java.util.Optional.ofNullable(jdbcTemplate.query(query, stateLevelPreparedStmtList.toArray(), rowMapper))
+                    .ifPresent(searchResults::addAll);
         }
         if(!CollectionUtils.isEmpty(tenantBusinessServices)){
             BusinessServiceSearchCriteria tenantLevelCriteria = new BusinessServiceSearchCriteria();
@@ -93,7 +94,8 @@ public class BusinessServiceRepository {
             tenantLevelCriteria.setBusinessServices(tenantBusinessServices);
             List<Object> tenantLevelPreparedStmtList = new ArrayList<>();
             query = queryBuilder.getBusinessServices(tenantLevelCriteria, tenantLevelPreparedStmtList);
-            searchResults.addAll(jdbcTemplate.query(query, tenantLevelPreparedStmtList.toArray(), rowMapper));
+            java.util.Optional.ofNullable(jdbcTemplate.query(query, tenantLevelPreparedStmtList.toArray(), rowMapper))
+                    .ifPresent(searchResults::addAll);
         }
 
         return searchResults;
@@ -185,6 +187,13 @@ public class BusinessServiceRepository {
         Map<String, Boolean> stateLevelMapping = mdmsService.getStateLevelMapping();
         List<BusinessService> filteredBusinessService = new LinkedList<>();
 
+        if (CollectionUtils.isEmpty(businessServices)) {
+            return filteredBusinessService;
+        }
+        if (stateLevelMapping == null) {
+            stateLevelMapping = Collections.emptyMap();
+        }
+
         for(BusinessService businessService : businessServices){
 
             String code = businessService.getBusinessService();
@@ -193,7 +202,6 @@ public class BusinessServiceRepository {
 
             if(isStatelevel == null){
                 isStatelevel = true;
-               // throw new CustomException("INVALID_MDMS_CONFIG","The master data is missing for businessService: "+code);
             }
 
             if(isStatelevel){

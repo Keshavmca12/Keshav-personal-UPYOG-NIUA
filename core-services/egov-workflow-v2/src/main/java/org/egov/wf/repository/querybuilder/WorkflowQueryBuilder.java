@@ -71,10 +71,10 @@ public class WorkflowQueryBuilder {
 
         StringBuilder builder = new StringBuilder(QUERY);
 
-        if (!criteria.getHistory())
+        if (!Boolean.TRUE.equals(criteria.getHistory()))
             builder.append(LATEST_RECORD);
 
-        if (criteria.getHistory())
+        if (Boolean.TRUE.equals(criteria.getHistory()))
             builder.append(" pi.tenantid=? ");
         else
             builder.append(" AND pi.tenantid=? ");
@@ -111,7 +111,7 @@ public class WorkflowQueryBuilder {
             addToPreparedStatement(preparedStmtList, statuses);
         }
         
-        if(!ObjectUtils.isEmpty(criteria.getIsNearingSlaCount()) && criteria.getIsNearingSlaCount()){
+        if (Boolean.TRUE.equals(criteria.getIsNearingSlaCount())) {
             builder.append(" AND ((select extract(epoch from current_timestamp)) * 1000 - pi.lastmodifiedTime) BETWEEN ? AND ? ");
              preparedStmtList.add(0l);
              preparedStmtList.add(criteria.getSlotPercentageSlaLimit());
@@ -134,14 +134,14 @@ public class WorkflowQueryBuilder {
         StringBuilder with_query_builder = new StringBuilder(WITH_CLAUSE);
 
 
-        if (!criteria.getHistory()) {
+        if (!Boolean.TRUE.equals(criteria.getHistory())) {
             with_query_builder.append(" pi_outer.lastmodifiedTime = (" +
                     "SELECT max(lastmodifiedTime) from eg_wf_processinstance_v2 as pi_inner where pi_inner.businessid = pi_outer.businessid and tenantid = ? " +
                     ") ");
             preparedStmtList.add(criteria.getTenantId());
         }
 
-        if (criteria.getHistory())
+        if (Boolean.TRUE.equals(criteria.getHistory()))
             with_query_builder.append(" pi_outer.tenantid=? ");
         else
             with_query_builder.append(" AND pi_outer.tenantid=? ");
@@ -298,7 +298,7 @@ public class WorkflowQueryBuilder {
         List<String> tenantSpecificStatus = criteria.getTenantSpecifiStatus();
         StringBuilder with_query_builder = new StringBuilder(with_query);
 
-        if(criteria.getIsAssignedToMeCount()!=null && criteria.getIsAssignedToMeCount())
+        if (Boolean.TRUE.equals(criteria.getIsAssignedToMeCount()))
         {
             with_query_builder.append(" AND id in (select processinstanceid from eg_wf_assignee_v2 asg_inner where asg_inner.assignee = ?) AND pi_outer.tenantid = ? ");
             preparedStmtList.add(criteria.getAssignee());
@@ -342,7 +342,7 @@ public class WorkflowQueryBuilder {
             preparedStmtList.add(criteria.getBusinessService());
         }
         
-        if(!ObjectUtils.isEmpty(criteria.getIsNearingSlaCount()) && criteria.getIsNearingSlaCount()){
+        if (Boolean.TRUE.equals(criteria.getIsNearingSlaCount())) {
             with_query_builder.append(" AND ((select extract(epoch from current_timestamp)) * 1000 - pi_outer.lastmodifiedTime) BETWEEN ? AND ? ");
             preparedStmtList.add(0l);
             preparedStmtList.add(criteria.getSlotPercentageSlaLimit());

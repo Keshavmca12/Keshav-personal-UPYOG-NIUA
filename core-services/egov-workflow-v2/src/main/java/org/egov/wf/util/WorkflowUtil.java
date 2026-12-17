@@ -328,28 +328,6 @@ public class WorkflowUtil {
     
      
      
-//    public List<String> getActionableStatusesForRole(RequestInfo requestInfo, List<BusinessService> businessServices){
-//
-//        String tenantId;
-//        List<String> userRoleCodes;
-//        Map<String,String> stateUuidToTenantIdMap = getStateUuidToTenantIdMap(businessServices);
-//        Map<String,List<String>> tenantIdToUserRolesMap = getTenantIdToUserRolesMap(requestInfo);
-//        Map<String,Set<String>> stateToRoleMap = getStateToRoleMap(businessServices);
-//        List<String> actionableStatuses = new LinkedList<>();
-//
-//        for(Map.Entry<String,Set<String>> entry : stateToRoleMap.entrySet()){
-//            tenantId = stateUuidToTenantIdMap.get(entry.getKey());
-//            userRoleCodes = tenantIdToUserRolesMap.get(tenantId);
-//            if(CollectionUtils.isEmpty(userRoleCodes)){
-//                userRoleCodes = tenantIdToUserRolesMap.get(tenantId.split("\\.")[0]);
-//            }
-//            if(!CollectionUtils.isEmpty(userRoleCodes) && !Collections.disjoint(userRoleCodes,entry.getValue())){
-//                actionableStatuses.add(entry.getKey());
-//            }
-//        }
-//        return actionableStatuses;
-//    }
-
 
     /**
      * Extracts all the roles from the state
