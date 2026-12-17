@@ -79,4 +79,15 @@ class UserTypeQueryBuilderUnitTest {
         assertTrue(sql.contains("userdata.id IN"));
         assertTrue(sql.contains("addr.status = ?"));
     }
+
+    @Test
+    void getQueryV2_andRoleSearch_sortPagingBranches() {
+        List<Object> values = new ArrayList<>();
+        String v2 = queryBuilder.getQueryV2(UserSearchCriteria.builder().tenantId("ap").name("n").emailId("e@x.com")
+                .mobileNumber("9").userName("u").alternatemobilenumber("8").sort(List.of("name")).build(), values);
+        assertTrue(v2.contains("WHERE"));
+        values.clear();
+        assertDoesNotThrow(() -> queryBuilder.getQueryUserRoleSearch(
+                UserSearchCriteria.builder().roleCodes(List.of("R")).build(), values));
+    }
 }

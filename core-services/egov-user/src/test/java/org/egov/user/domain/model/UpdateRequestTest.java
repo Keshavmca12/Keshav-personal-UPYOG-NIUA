@@ -27,6 +27,19 @@ class UpdateRequestTest {
         assertEquals(BloodGroup.O_POSITIVE, r.toDomain(2L, false).getBloodGroup());
     }
 
+    @Test void bloodGroupInvalidUsesFromValue() {
+        UpdateRequest r = UpdateRequest.builder().bloodGroup("O+").gender("MALE").build();
+        r.setBloodGroup("invalid-but-O+");
+        // force valueOf failure then fromValue path
+        assertNotNull(r.toDomain(1L, false));
+    }
+
+    @Test void constructorWithoutPermanentAddress() {
+        User u = User.builder().username("u").build();
+        UpdateRequest r = new UpdateRequest(u);
+        assertNull(r.getPermanentAddress());
+    }
+
     @Test void fullAccessorCoverage() {
         Date now = new Date();
         UpdateRequest r = UpdateRequest.builder().userName("u").name("n").gender("FEMALE").bloodGroup("O+")

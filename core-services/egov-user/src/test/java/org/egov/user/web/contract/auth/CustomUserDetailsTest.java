@@ -17,4 +17,16 @@ class CustomUserDetailsTest {
         assertEquals(1L, d.getId());
         assertEquals("u", d.getUserName());
     }
+
+    @Test
+    void gettersSetters() {
+        CustomUserDetails d = new CustomUserDetails(new UserDetail(new SecureUser(
+                User.builder().id(2L).userName("u2").name("n").mobileNumber("9").emailId("e").locale("en")
+                        .type("EMPLOYEE").active(false).tenantId("t").uuid("id2").roles(Set.of()).build()), List.of()));
+        d.setActions(List.of(new Action(org.egov.user.domain.model.Action.builder().name("a").url("/").build())));
+        assertEquals(1, d.getActions().size());
+        assertEquals("id2", d.getUuid());
+        assertEquals("n", d.getName());
+        assertFalse(d.isActive());
+    }
 }

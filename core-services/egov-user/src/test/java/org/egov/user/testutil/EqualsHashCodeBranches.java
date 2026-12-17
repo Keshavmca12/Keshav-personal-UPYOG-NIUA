@@ -31,4 +31,13 @@ public final class EqualsHashCodeBranches {
             assertNotEquals(left, other);
         }
     }
+
+    /** Covers Lombok equals null/non-null branches in both directions for one field. */
+    public static <T> void mutualNullFieldInequality(Supplier<T> factory, Consumer<T> clearField) {
+        T full = factory.get();
+        T cleared = factory.get();
+        clearField.accept(cleared);
+        assertNotEquals(full, cleared);
+        assertNotEquals(cleared, full);
+    }
 }

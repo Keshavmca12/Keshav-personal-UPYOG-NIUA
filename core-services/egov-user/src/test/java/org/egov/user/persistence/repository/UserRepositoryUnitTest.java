@@ -276,4 +276,49 @@ class UserRepositoryUnitTest {
                 User.builder().roles(null).build()));
     }
 
+    @Test
+    void reflectionHelpers_genderEnumPopulateAndRoleFilter() {
+        assertEquals(Integer.valueOf(0), ReflectionTestUtils.invokeMethod(UserRepository.class, "genderToDbValue",
+                new Object[]{null}));
+        assertEquals(Integer.valueOf(1), ReflectionTestUtils.invokeMethod(UserRepository.class, "genderToDbValue", Gender.FEMALE));
+        assertEquals(Integer.valueOf(2), ReflectionTestUtils.invokeMethod(UserRepository.class, "genderToDbValue", Gender.MALE));
+        assertEquals(Integer.valueOf(3), ReflectionTestUtils.invokeMethod(UserRepository.class, "genderToDbValue", Gender.OTHERS));
+        assertEquals(Integer.valueOf(4), ReflectionTestUtils.invokeMethod(UserRepository.class, "genderToDbValue", Gender.TRANSGENDER));
+
+        java.util.Map<String, Object> enums = new java.util.HashMap<>();
+        ReflectionTestUtils.invokeMethod(UserRepository.class, "putEnumAsString", enums, "k",
+                null, UserType.values());
+        assertEquals("", enums.get("k"));
+        ReflectionTestUtils.invokeMethod(UserRepository.class, "putEnumAsString", enums, "k",
+                UserType.CITIZEN, UserType.values());
+        assertEquals(UserType.CITIZEN.toString(), enums.get("k"));
+
+        java.util.Map<String, Object> update = new java.util.HashMap<>();
+        User oldUser = User.builder().password("old").mobileNumber("9").dob(new Date()).type(UserType.CITIZEN)
+                .photo("stored").passwordExpiryDate(new Date()).bloodGroup(BloodGroup.A_POSITIVE)
+                .accountLocked(false).accountLockedDate(1L).build();
+        User sparse = User.builder().active(true).photo("http://cdn/x").password("").accountLocked(null)
+                .accountLockedDate(null).bloodGroup(null).dob(null).mobileNumber(null).type(null).build();
+        ReflectionTestUtils.invokeMethod(userRepository, "populateStandardUserUpdateFields", update, sparse, oldUser, 9L);
+        assertEquals("old", update.get("Password"));
+        assertEquals("stored", update.get("Photo"));
+
+        when(jdbcTemplate.query(anyString(), any(Object[].class), eq(userResultSetExtractor))).thenReturn(Collections.emptyList());
+        UserSearchCriteria criteria = UserSearchCriteria.builder().tenantId("pb").roleCodes(List.of("R")).id(List.of(1L, 2L)).build();
+        when(jdbcTemplate.queryForList(anyString(), any(Object[].class), eq(Long.class))).thenReturn(List.of(2L));
+        assertTrue(userRepository.findAll(criteria).isEmpty());
+
+        UserSearchCriteria noOverlap = UserSearchCriteria.builder().tenantId("pb").roleCodes(List.of("R")).id(List.of(99L)).build();
+        when(jdbcTemplate.queryForList(anyString(), any(Object[].class), eq(Long.class))).thenReturn(List.of(1L));
+        assertTrue(userRepository.findAll(noOverlap).isEmpty());
+
+        ReflectionTestUtils.setField(userRepository, "addressMandatoryFieldsEnabled", true);
+        when(roleRepository.findRolesByCode(any(), any())).thenReturn(Set.of(
+                Role.builder().code("CITIZEN").name("C").description("d").tenantId("pb").build()));
+        Address emptyAddr = Address.builder().id(1L).build();
+        userRepository.create(User.builder().tenantId("pb").username("addr").type(UserType.CITIZEN)
+                .roles(new HashSet<>(Set.of(Role.builder().code("CITIZEN").tenantId("pb").build())))
+                .loggedInUserId(1L).correspondenceAddress(emptyAddr).build());
+    }
+
 }

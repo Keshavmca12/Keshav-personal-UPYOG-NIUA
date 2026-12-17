@@ -92,6 +92,21 @@ class UserServiceBranchGapTest {
     }
 
     @Test
+    void partialUpdate_emailBranches() {
+        User existing = User.builder().id(1L).uuid("u").emailId("old@e.com").loggedInUserId(1L).loggedInUserUuid("u")
+                .username("user").tenantId("t").type(UserType.CITIZEN).password(VALID_PASSWORD)
+                .roles(Set.of(Role.builder().code("C").build())).build();
+        when(userRepository.findAll(any())).thenReturn(List.of(existing), List.of(existing));
+        User sameEmail = existing.toBuilder().emailId("OLD@e.com").build();
+        userService.partialUpdate(sameEmail, ri());
+        verify(notificationUtil, never()).sendEmail(any(), any(), any());
+
+        when(userRepository.findAll(any())).thenReturn(List.of(existing), List.of(existing.toBuilder().emailId(null).build()));
+        userService.partialUpdate(existing.toBuilder().name("new").build(), ri());
+        verify(notificationUtil, never()).sendEmail(any(), any(), any());
+    }
+
+    @Test
     void partialUpdate_sendsEmailOnChange() {
         User existing = User.builder().id(1L).uuid("u").emailId("old@e.com").loggedInUserId(1L).loggedInUserUuid("u")
                 .username("user").tenantId("t").type(UserType.CITIZEN).password(VALID_PASSWORD)

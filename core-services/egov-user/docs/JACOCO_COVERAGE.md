@@ -13,7 +13,14 @@ mvn clean verify # BUNDLE gate (see pom.xml minimums)
 
 `pom.xml` **BUNDLE** minimums are set to **match achieved coverage**, not a 100% aspirational target. **Do not** raise LINE/BRANCH minimums to **1.00** until `mvn clean verify` passes with **1.00** configured.
 
+<<<<<<< HEAD
 From `target/site/jacoco/jacoco.xml` (latest measured):
+=======
+| Metric | Covered | Missed | Total | Ratio |
+|--------|---------|--------|-------|-------|
+| **LINE** | 4870 | 255 | 5125 | **0.950244** |
+| **BRANCH** | 1789 | 385 | 2174 | **0.822907** |
+>>>>>>> 96609eefe4 (test(egov-user): expand unit coverage toward JaCoCo 1.00 gate)
 
 | Counter | Minimum (pom) | Covered | Missed | Total | Measured |
 |---------|---------------|---------|--------|-------|----------|

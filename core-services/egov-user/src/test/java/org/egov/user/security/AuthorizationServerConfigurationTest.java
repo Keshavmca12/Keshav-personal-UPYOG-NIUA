@@ -20,9 +20,24 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Answers.RETURNS_DEEP_STUBS;
+import org.mockito.MockedStatic;
+import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.web.configurers.AuthorizeHttpRequestsConfigurer;
+import org.springframework.security.config.annotation.web.configurers.ExceptionHandlingConfigurer;
+import org.springframework.security.oauth2.server.authorization.config.annotation.web.configurers.OAuth2AuthorizationServerConfigurer;
+import org.springframework.security.oauth2.server.authorization.config.annotation.web.configuration.OAuth2AuthorizationServerConfiguration;
+
+import java.security.KeyPairGenerator;
+import java.security.NoSuchAlgorithmException;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.mockito.ArgumentCaptor;
 
 class AuthorizationServerConfigurationTest {
 
@@ -43,9 +58,53 @@ class AuthorizationServerConfigurationTest {
 
     @Test
     void authServerLoginSecurityFilterChain() throws Exception {
-        HttpSecurity http = mock(HttpSecurity.class, RETURNS_DEEP_STUBS);
+        HttpSecurity http = mock(HttpSecurity.class);
+        when(http.authorizeHttpRequests(any())).thenReturn(http);
+        when(http.formLogin(any())).thenReturn(http);
         when(http.build()).thenReturn(mock(DefaultSecurityFilterChain.class));
         assertNotNull(configuration.authServerSecurityFilterChain(http));
+        ArgumentCaptor<Customizer<AuthorizeHttpRequestsConfigurer<HttpSecurity>.AuthorizationManagerRequestMatcherRegistry>> authCaptor =
+                ArgumentCaptor.forClass(Customizer.class);
+        verify(http).authorizeHttpRequests(authCaptor.capture());
+        authCaptor.getValue().customize(
+                mock(AuthorizeHttpRequestsConfigurer.AuthorizationManagerRequestMatcherRegistry.class, RETURNS_DEEP_STUBS));
+        ArgumentCaptor<Customizer<org.springframework.security.config.annotation.web.configurers.FormLoginConfigurer<HttpSecurity>>> formCaptor =
+                ArgumentCaptor.forClass(Customizer.class);
+        verify(http).formLogin(formCaptor.capture());
+        formCaptor.getValue().customize(
+                mock(org.springframework.security.config.annotation.web.configurers.FormLoginConfigurer.class, RETURNS_DEEP_STUBS));
+    }
+
+    @Test
+    void authorizationServerSecurityFilterChain_invokesOidcAndExceptionHandling() throws Exception {
+        HttpSecurity http = mock(HttpSecurity.class);
+        when(http.securityMatcher(any(org.springframework.security.web.util.matcher.RequestMatcher.class))).thenReturn(http);
+        OAuth2AuthorizationServerConfigurer serverConfigurer =
+                mock(OAuth2AuthorizationServerConfigurer.class, RETURNS_DEEP_STUBS);
+        when(http.getConfigurer(OAuth2AuthorizationServerConfigurer.class)).thenReturn(serverConfigurer);
+        when(http.exceptionHandling(any())).thenReturn(http);
+        when(http.build()).thenReturn(mock(DefaultSecurityFilterChain.class));
+
+        try (MockedStatic<OAuth2AuthorizationServerConfiguration> staticMock =
+                     mockStatic(OAuth2AuthorizationServerConfiguration.class)) {
+            staticMock.when(() -> OAuth2AuthorizationServerConfiguration.applyDefaultSecurity(http))
+                    .thenAnswer(inv -> null);
+            assertNotNull(configuration.authorizationServerSecurityFilterChain(http));
+        }
+        verify(serverConfigurer).oidc(any());
+        ArgumentCaptor<Customizer<ExceptionHandlingConfigurer<HttpSecurity>>> exCaptor =
+                ArgumentCaptor.forClass(Customizer.class);
+        verify(http).exceptionHandling(exCaptor.capture());
+        exCaptor.getValue().customize(mock(ExceptionHandlingConfigurer.class, RETURNS_DEEP_STUBS));
+    }
+
+    @Test
+    void generateRsaKey_wrapsAlgorithmFailure() {
+        try (MockedStatic<KeyPairGenerator> kpg = mockStatic(KeyPairGenerator.class)) {
+            kpg.when(() -> KeyPairGenerator.getInstance("RSA")).thenThrow(new NoSuchAlgorithmException("no"));
+            assertThrows(IllegalStateException.class,
+                    () -> ReflectionTestUtils.invokeMethod(configuration, "generateRsaKey"));
+        }
     }
 
     @Test

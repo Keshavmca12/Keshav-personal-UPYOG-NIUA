@@ -8,6 +8,7 @@ import org.egov.user.domain.model.enums.UserType;
 import org.junit.jupiter.api.Test;
 
 import java.util.Date;
+import java.util.HashSet;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -61,6 +62,50 @@ class UserModelBranchCoverageTest {
     }
 
     @Test
+    void validateNewUserV2_eachOrBranch() {
+        assertThrows(InvalidUserCreateException.class, () -> validBase().toBuilder().username("").build().validateNewUserV2(true));
+        assertThrows(InvalidUserCreateException.class, () -> validBase().toBuilder().name(null).build().validateNewUserV2(true));
+        assertDoesNotThrow(() -> validBase().toBuilder().name(null).build().validateNewUserV2(false));
+        User noMobile = validBase();
+        noMobile.setMobileNumber(null);
+        assertThrows(InvalidUserCreateException.class, () -> noMobile.validateNewUserV2(true));
+        assertThrows(InvalidUserCreateException.class, () -> validBase().toBuilder().active(null).build().validateNewUserV2(true));
+        assertThrows(InvalidUserCreateException.class, () -> validBase().toBuilder().type(null).build().validateNewUserV2(true));
+        assertThrows(InvalidUserCreateException.class, () -> validBase().toBuilder().roles(Set.of()).build().validateNewUserV2(true));
+        User otpMissing = validBase();
+        otpMissing.setOtpValidationMandatory(true);
+        otpMissing.setOtpReference(null);
+        assertThrows(InvalidUserCreateException.class, () -> otpMissing.validateNewUserV2(true));
+        assertThrows(InvalidUserCreateException.class, () -> validBase().toBuilder().tenantId(null).build().validateNewUserV2(true));
+        assertDoesNotThrow(() -> validBase().toBuilder().addresses(null).build().validateNewUserV2(true));
+        assertDoesNotThrow(() -> validBase().toBuilder().addresses(Set.of()).build().validateNewUserV2(true));
+        Set<Address> badAddrSet = new HashSet<>();
+        badAddrSet.add(null);
+        badAddrSet.add(Address.builder().city("x".repeat(301)).build());
+        assertThrows(InvalidUserCreateException.class, () -> validBase().toBuilder()
+                .addresses(badAddrSet).build().validateNewUserV2(true));
+    }
+
+    @Test
+    void validateNewUserV2Simple_eachOrBranch() {
+        assertThrows(InvalidUserCreateException.class, () -> validBase().toBuilder().username("").build().validateNewUserV2Simple(true));
+        assertThrows(InvalidUserCreateException.class, () -> validBase().toBuilder().name(null).build().validateNewUserV2Simple(true));
+        assertDoesNotThrow(() -> validBase().toBuilder().name(null).build().validateNewUserV2Simple(false));
+        User noMobile = validBase();
+        noMobile.setMobileNumber(null);
+        assertThrows(InvalidUserCreateException.class, () -> noMobile.validateNewUserV2Simple(true));
+        assertThrows(InvalidUserCreateException.class, () -> validBase().toBuilder().active(null).build().validateNewUserV2Simple(true));
+        assertThrows(InvalidUserCreateException.class, () -> validBase().toBuilder().type(null).build().validateNewUserV2Simple(true));
+        assertThrows(InvalidUserCreateException.class, () -> validBase().toBuilder().roles(Set.of()).build().validateNewUserV2Simple(true));
+        User otpMissing = validBase();
+        otpMissing.setOtpValidationMandatory(true);
+        otpMissing.setOtpReference(null);
+        assertThrows(InvalidUserCreateException.class, () -> otpMissing.validateNewUserV2Simple(true));
+        assertThrows(InvalidUserCreateException.class, () -> validBase().toBuilder().tenantId(null).build().validateNewUserV2Simple(true));
+        assertDoesNotThrow(() -> validBase().validateNewUserV2Simple(true));
+    }
+
+    @Test
     void userHelpers_andToUser() {
         User u = validBase();
         u.setMobileValidationMandatory(false);
@@ -100,8 +145,16 @@ class UserModelBranchCoverageTest {
                 .correspondenceAddress(validAddress())
                 .permanentAddress(Address.builder().type(AddressType.PERMANENT).address("a").city("c").pinCode("1").build()).build();
         assertEquals(2, bothAddr.getPermanentAndCorrespondenceAddresses().size());
-        assertTrue(validBase().toBuilder().addresses(null).build().isAddressesInvalid() == false);
+        assertFalse(validBase().toBuilder().addresses(null).build().isAddressesInvalid());
         assertTrue(validBase().toBuilder().addresses(Set.of(Address.builder().city("x".repeat(301)).build())).build()
                 .isAddressesInvalid());
+        assertFalse(validBase().toBuilder().permanentAddress(null).build().isPermanentAddressInvalid());
+        assertTrue(validBase().toBuilder()
+                .permanentAddress(Address.builder().city("x".repeat(301)).build()).build().isPermanentAddressInvalid());
+        assertTrue(validBase().toBuilder().roles(Set.of(Role.builder().code(null).build())).build().isRolesAbsent());
+
+        User noRoles = validBase().toBuilder().roles(null).build();
+        noRoles.addRolesItem(Role.builder().code("C").build());
+        assertEquals(1, noRoles.getRoles().size());
     }
 }
