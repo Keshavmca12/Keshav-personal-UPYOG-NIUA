@@ -22,6 +22,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.when;
 
 /**
  * Unit test suite for {@link DelimitedStreamingBatchReader}.
@@ -161,5 +162,40 @@ class DelimitedStreamingBatchReaderTest {
         assertNotNull(rowData.getRequestInfo().getUserInfo());
         assertEquals("b3177c56-a9f2-4b59-a00c-9e9c38b5f28f", rowData.getRequestInfo().getUserInfo().getUuid());
         assertEquals("pg.citya", rowData.getRequestInfo().getUserInfo().getTenantId());
+    }
+
+    @Test
+    void testProcessDelimitedFileInBatches_emptyFileReturnsZero() throws IOException {
+        File tempFile = File.createTempFile("empty_", ".csv");
+        tempFile.deleteOnExit();
+        assertEquals(0, delimitedStreamingBatchReader.processDelimitedFileInBatches(tempFile, null, list -> {}));
+    }
+
+    @Test
+    void testProcessDelimitedFileInBatches_tabDelimiter() throws IOException {
+        File tempFile = File.createTempFile("tab_", ".txt");
+        tempFile.deleteOnExit();
+        try (FileWriter writer = new FileWriter(tempFile)) {
+            writer.write("date\tmodule\tstate\tulb\tward\tregion\tassessments\n");
+            writer.write("15-09-2024\tPGR\tpb\tpb.city\tW1\tR\t5\n");
+        }
+        List<IngestRowData> rows = new ArrayList<>();
+        assertEquals(1, delimitedStreamingBatchReader.processDelimitedFileInBatches(tempFile, null, rows::addAll));
+        assertEquals("PGR", rows.get(0).getData().getModule());
+    }
+
+    @Test
+    void testProcessDelimitedFileInBatches_batchFlush() throws IOException {
+        when(applicationProperties.getBatchSize()).thenReturn(1);
+        File tempFile = File.createTempFile("batch_", ".csv");
+        tempFile.deleteOnExit();
+        try (FileWriter writer = new FileWriter(tempFile)) {
+            writer.write("date,module,state,ulb,ward,region,assessments\n");
+            writer.write("15-09-2024,PGR,pb,pb.a,W1,R,1\n");
+            writer.write("16-09-2024,PGR,pb,pb.b,W2,R,2\n");
+        }
+        List<List<IngestRowData>> batches = new ArrayList<>();
+        delimitedStreamingBatchReader.processDelimitedFileInBatches(tempFile, null, batch -> batches.add(new ArrayList<>(batch)));
+        assertEquals(2, batches.size());
     }
 }
