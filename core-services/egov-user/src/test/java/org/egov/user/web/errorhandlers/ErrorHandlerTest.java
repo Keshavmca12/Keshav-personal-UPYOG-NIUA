@@ -48,4 +48,19 @@ class ErrorHandlerTest {
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
         assertEquals(500, response.getBody().getError().getCode());
     }
+
+    @Test
+    void getErrorResponseEntity_includesBindingFieldErrors() {
+        RequestInfo requestInfo = RequestInfo.builder().build();
+        BindingResult bindingResult = mock(BindingResult.class);
+        when(bindingResult.hasFieldErrors()).thenReturn(true);
+        when(bindingResult.getFieldErrors()).thenReturn(java.util.List.of(new org.springframework.validation.FieldError(
+                "obj", "name", "required")));
+        when(responseInfoFactory.createResponseInfoFromRequestInfo(requestInfo, false))
+                .thenReturn(ResponseInfo.builder().status("failed").build());
+        assertEquals(1, errorHandler.getErrorResponseEntityForMissingRequestInfo(bindingResult, requestInfo)
+                .getBody().getError().getFields().size());
+        assertEquals(1, errorHandler.getErrorResponseEntityForMissingParameters(bindingResult, requestInfo)
+                .getBody().getError().getFields().size());
+    }
 }

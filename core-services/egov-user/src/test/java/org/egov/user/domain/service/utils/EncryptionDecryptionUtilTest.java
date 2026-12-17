@@ -127,4 +127,93 @@ class EncryptionDecryptionUtilTest {
         var plain = org.egov.user.domain.model.User.builder().uuid("p").mobileNumber("plain").roles(new HashSet<>()).build();
         assertSame(plain, util.decryptObject(plain, "User", org.egov.user.domain.model.User.class, null));
     }
+
+    @Test void encryptedFormatAndObjectDetectionBranches() throws Exception {
+        assertFalse((Boolean) ReflectionTestUtils.invokeMethod(util, "isEncryptedFormat", (Object) null));
+        assertFalse((Boolean) ReflectionTestUtils.invokeMethod(util, "isEncryptedFormat", "   "));
+        assertFalse((Boolean) ReflectionTestUtils.invokeMethod(util, "isEncryptedFormat", "bad"));
+        assertFalse((Boolean) ReflectionTestUtils.invokeMethod(util, "isEncryptedFormat", "a|b|c"));
+        assertFalse((Boolean) ReflectionTestUtils.invokeMethod(util, "isEncryptedFormat", "x|"));
+        assertTrue((Boolean) ReflectionTestUtils.invokeMethod(util, "isEncryptedFormat", "12|cipher"));
+
+        assertFalse((Boolean) ReflectionTestUtils.invokeMethod(util, "isObjectEncrypted", (Object) null));
+        assertFalse((Boolean) ReflectionTestUtils.invokeMethod(util, "isObjectEncrypted", List.of()));
+        var encUser = org.egov.user.domain.model.User.builder().aadhaarNumber("1|enc").build();
+        assertTrue((Boolean) ReflectionTestUtils.invokeMethod(util, "isObjectEncrypted", encUser));
+        assertTrue((Boolean) ReflectionTestUtils.invokeMethod(util, "isObjectEncrypted", List.of(encUser)));
+        assertFalse((Boolean) ReflectionTestUtils.invokeMethod(util, "isObjectEncrypted", "not-user"));
+    }
+
+    @Test void decryptRequestInfoPartialAndEnrichment() throws Exception {
+        var enc = org.egov.user.domain.model.User.builder().uuid("u").emailId("2|c").roles(
+                new HashSet<>(List.of(org.egov.user.domain.model.Role.builder().code("ADMIN").name("Admin").build()))).build();
+        doReturn(List.of(enc)).when(encryptionService).decryptJson(any(), any(), anyString(), anyString(), any());
+        RequestInfo partial = RequestInfo.builder().apiId("api").ver("1").ts(1L).build();
+        util.decryptObject(enc, "User", org.egov.user.domain.model.User.class, partial);
+
+        RequestInfo riRoles = RequestInfo.builder().userInfo(User.builder().uuid("op").type("EMPLOYEE")
+                .roles(new ArrayList<>(List.of(Role.builder().code("EMPLOYEE").name("E").id(1L).build()))).build()).build();
+        util.decryptObject(enc, null, org.egov.user.domain.model.User.class, riRoles);
+
+        assertFalse(util.isUserDecryptingForSelf(List.of(enc, enc), User.builder().uuid("u").build()));
+        assertFalse(util.isUserDecryptingForSelf(List.of(), User.builder().uuid("u").build()));
+        assertFalse(util.isUserDecryptingForSelf(enc, null));
+        assertEquals("SingleSearchResult", util.getKeyToDecrypt(enc, User.builder().uuid("other").build()).get("purpose"));
+    }
+
+    @Test void rolePreserveRestoreEdgeCases() throws Exception {
+        var userNoUuid = org.egov.user.domain.model.User.builder().mobileNumber("3|c").roles(null).build();
+        doReturn(List.of(userNoUuid)).when(encryptionService).decryptJson(any(), any(), anyString(), anyString(), any());
+        util.decryptObject(userNoUuid, "User", org.egov.user.domain.model.User.class, null);
+
+        var withUuid = org.egov.user.domain.model.User.builder().uuid("r1").mobileNumber("4|c").roles(new HashSet<>()).build();
+        doReturn(List.of(withUuid)).when(encryptionService).decryptJson(any(), any(), anyString(), anyString(), any());
+        util.decryptObject(withUuid, "User", org.egov.user.domain.model.User.class, null);
+
+        var listTwo = List.of(
+                org.egov.user.domain.model.User.builder().uuid("a").mobileNumber("5|c").roles(Set.of()).build(),
+                org.egov.user.domain.model.User.builder().uuid("b").mobileNumber("6|c").build());
+        doReturn(listTwo).when(encryptionService).decryptJson(any(), any(), anyString(), anyString(), any());
+        util.decryptObject(listTwo, "User", org.egov.user.domain.model.User.class, null);
+
+        ReflectionTestUtils.invokeMethod(util, "restoreRolesAfterDecryption", (Object) null, Map.of());
+        ReflectionTestUtils.invokeMethod(util, "preserveRolesBeforeDecryption", "bad");
+    }
+
+    @Test void decryptEmptyListAfterEncryption() throws Exception {
+        var enc = org.egov.user.domain.model.User.builder().mobileNumber("7|c").uuid("e").build();
+        doReturn(Collections.emptyList()).when(encryptionService).decryptJson(any(), any(), anyString(), anyString(), any());
+        assertNotNull(util.decryptObject(enc, "User", org.egov.user.domain.model.User.class, null));
+    }
+
+    @Test void selfDecrypt_listSizeAndEnrichmentBranches() throws Exception {
+        var u1 = org.egov.user.domain.model.User.builder().uuid("a").build();
+        var u2 = org.egov.user.domain.model.User.builder().uuid("b").build();
+        assertFalse(util.isUserDecryptingForSelf(List.of(u1, u2), User.builder().uuid("a").build()));
+        assertFalse(util.isUserDecryptingForSelf(
+                org.egov.user.domain.model.User.builder().uuid(null).build(), User.builder().uuid("a").build()));
+        assertTrue(util.isUserDecryptingForSelf(u1, User.builder().uuid("a").build()));
+        ReflectionTestUtils.setField(util, "abacEnabled", true);
+        assertEquals("SingleSearchResult",
+                util.getKeyToDecrypt(u1, User.builder().uuid("other").build()).get("purpose"));
+        assertEquals("BulkSearchResult",
+                util.getKeyToDecrypt(List.of(u1, u2), User.builder().build()).get("purpose"));
+
+        var enc = org.egov.user.domain.model.User.builder().uuid("e").mobileNumber("8|c").build();
+        doReturn(List.of(enc)).when(encryptionService).decryptJson(any(), any(), anyString(), anyString(), any());
+        RequestInfo riMatch = RequestInfo.builder().userInfo(User.builder().uuid("caller").type("EMPLOYEE")
+                .roles(List.of(Role.builder().code("EMPLOYEE").name("E").id(2L).build())).build()).build();
+        util.decryptObject(enc, "User", org.egov.user.domain.model.User.class, riMatch);
+
+        var listMixed = List.of(
+                org.egov.user.domain.model.User.builder().uuid("keep").mobileNumber("9|c").roles(Set.of()).build(),
+                "not-user");
+        doReturn(listMixed).when(encryptionService).decryptJson(any(), any(), anyString(), anyString(), any());
+        util.decryptObject(listMixed, "User", org.egov.user.domain.model.User.class, null);
+
+        var restored = org.egov.user.domain.model.User.builder().uuid("mapped").roles(null).build();
+        ReflectionTestUtils.invokeMethod(util, "restoreRolesAfterDecryption", restored,
+                Map.of("mapped", Set.of(org.egov.user.domain.model.Role.builder().code("R").build())));
+        assertEquals(1, restored.getRoles().size());
+    }
 }

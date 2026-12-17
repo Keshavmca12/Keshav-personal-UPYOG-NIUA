@@ -248,4 +248,32 @@ class UserRepositoryUnitTest {
                 .photo("http://cdn/new").accountLocked(null).mobileNumber(null).password("").dob(null).type(null).build(), oldUser, 1L, "uuid");
     }
 
+    @Test
+    void privateHelperBranches_genderBloodGroupAddress() {
+        Role role = Role.builder().code("CITIZEN").tenantId("pb").build();
+        when(roleRepository.findRolesByCode(any(), any())).thenReturn(Set.of(
+                Role.builder().code("CITIZEN").name("C").description("d").tenantId("pb").build()));
+        ReflectionTestUtils.setField(userRepository, "addressMandatoryFieldsEnabled", true);
+        userRepository.create(User.builder().tenantId("pb").username("emptyAddr").type(UserType.CITIZEN)
+                .roles(new HashSet<>(Set.of(role))).loggedInUserId(1L)
+                .correspondenceAddress(Address.builder().build())
+                .permanentAddress(null).build());
+
+        User oldUser = User.builder().id(1L).username("u").tenantId("pb").type(UserType.CITIZEN)
+                .roles(new HashSet<>(Set.of(role))).password("p").mobileNumber("9").dob(new Date())
+                .bloodGroup(BloodGroup.B_POSITIVE).gender(Gender.FEMALE).accountLocked(true).accountLockedDate(5L).build();
+        userRepository.update(User.builder().tenantId("pb").roles(new HashSet<>(Set.of(role)))
+                .gender(Gender.TRANSGENDER).bloodGroup(null).accountLocked(false).accountLockedDate(9L)
+                .guardianRelation(GuardianRelation.MOTHER).build(), oldUser, 1L, "uuid");
+        userRepository.update(User.builder().tenantId("pb").roles(new HashSet<>(Set.of(role)))
+                .gender(Gender.OTHERS).bloodGroup(BloodGroup.AB_POSITIVE).build(), oldUser, 1L, "uuid");
+        userRepository.update(User.builder().tenantId("pb").roles(new HashSet<>(Set.of(role)))
+                .gender(null).bloodGroup(BloodGroup.O_POSITIVE).build(),
+                oldUser.toBuilder().bloodGroup(null).build(), 1L, "uuid");
+
+        assertEquals("null", ReflectionTestUtils.invokeMethod(userRepository, "addressTypeLabel", (Address) null));
+        assertEquals(Integer.valueOf(0), ReflectionTestUtils.invokeMethod(UserRepository.class, "roleCount",
+                User.builder().roles(null).build()));
+    }
+
 }

@@ -1,39 +1,37 @@
 # egov-user JaCoCo coverage
 
-Measured on the PR branch with:
+Measured with:
 
 ```bash
 export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 cd core-services/egov-user
-mvn clean verify
+mvn clean test   # report
+mvn verify       # gate (LINE and BRANCH minimum 1.00 on BUNDLE)
 ```
 
 ## Bundle totals (gate-aligned)
 
+After the latest test additions on branch `cursor/egov-user-sonar-coverage-1945` (see `target/site/jacoco/jacoco.xml`):
+
 | Metric | Covered | Missed | Total | Ratio |
 |--------|---------|--------|-------|-------|
-| **LINE** | 4534 | 589 | 5123 | **88.50%** |
-| **BRANCH** | 1221 | 953 | 2174 | **56.16%** |
+| **LINE** | ~4819 | ~306 | ~5125 | **~94.03%** |
+| **BRANCH** | ~1650 | ~524 | ~2174 | **~75.90%** |
 
-Maven enforces these minimums in `pom.xml` (JaCoCo `check` on `verify`).
+Maven `pom.xml` enforces **1.00 / 1.00** on the BUNDLE for LINE and BRANCH. `mvn verify` fails until missed counts go to zero.
 
-## Functional areas exercised
+## Tests added (this iteration)
 
-Unit tests (Mockito / standalone MockMvc) cover:
+- `EqualsHashCodeBranches` helper and DTO equals branch tests (`LombokModelEqualsCoverageTest`, `JacocoDtoEqualsGapTest`, `WebDtoEqualsBranchCoverageTest`).
+- Domain validation branches: `UserModelBranchCoverageTest`, `UserSearchCriteriaBranchCoverageTest`, `AddressBranchCoverageTest`.
+- Service/repository gaps: `UserServiceBranchGapTest`, extensions to `EncryptionDecryptionUtilTest`, `UserRepositoryUnitTest`, `AddressRepositoryUnitTest`, `ErrorHandlerTest`.
 
-- REST: `UserController`, `CustomAuthenticationController`, `PasswordController`, `LogoutController`
-- Services: `UserService`, `TokenService`, OAuth Redis authorization, `EncryptionDecryptionUtil`
-- Persistence: `UserRepository`, `AddressRepository`, `RoleRepository`, `AuditRepository`, query builders, row mappers
-- Security OAuth: `CustomAuthenticationProvider`, pre-auth provider, token generators/enhancer, `AuthorizationServerConfiguration`, `SecurityConfig` (mocked `HttpSecurity`)
-- Domain/contracts, adapter error handlers, exceptions
+## JaCoCo excludes
 
-**Skipped (`@Disabled`)**: Spring `@SpringBootTest` integration suites (Postgres/Flyway/encryption context), OTP HTTP client tests without `user-otp` stub.
+**None** in `pom.xml` (`prepare-agent`, `report`, and `check`).
 
-## Remaining gaps (documented, not gate-blockers)
+## Remaining hotspots (branch misses)
 
-- **`SecurityConfig`**: request-matcher lambdas for `/api/**` and `/secure/**` are not evaluated without a live `SecurityFilterChain` integration test.
-- **`CustomAuthenticationController`**: JWT vs opaque branches and some error paths need full security filter wiring.
-- **DTO branch coverage**: Lombok-heavy models (`User`, password update requests, `TokenReq`) have many implicit branches; covered for line-level behaviour via dedicated tests but not every branch combination.
-- **Row mappers / `UserResultSetExtractorV2`**: JDBC edge cases (null columns, partial joins) not fully simulated.
+Largest remaining gaps: `UserRepository`, `User`, `EncryptionDecryptionUtil`, `UserService`, `CustomAuthenticationController`, web/domain password DTO `equals`, `CustomAuthenticationProvider`, row mappers, `UserTypeQueryBuilder`, `TokenService`.
 
-Reaching 100% branch on the full bundle would require integration tests or extensive JDBC `ResultSet` fixtures beyond the unit-test scope of this PR.
+Reaching **100% BRANCH** requires continued unit tests (especially Lombok `equals`/`hashCode` null combinations and security/OAuth paths) or documented minimal `<excludes>` only if a path is truly untestable without integration infrastructure.

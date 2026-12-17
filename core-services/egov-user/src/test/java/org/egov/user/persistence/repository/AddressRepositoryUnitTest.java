@@ -46,4 +46,28 @@ class AddressRepositoryUnitTest {
   when(np.update(eq(AddressQueryBuilder.INSERT_ADDRESS_BYUSERID_V2),anyMap())).thenReturn(1);
   repo.updateExistingAddressesV2(List.of(Address.builder().type(AddressType.PERMANENT).address("new").city("c").pinCode("1").build()),1L,"pb");
   repo.updateExistingAddressesV2(List.of(Address.builder().type(AddressType.CORRESPONDENCE).address("c").city("c").pinCode("2").build()),1L,"pb");}
+
+  @Test
+  void isAddressSame_allFieldBranches() {
+    Address db = Address.builder().id(5L).type(AddressType.PERMANENT).addressType("PERMANENT").tenantId("pb")
+            .address("old").address2("a2").houseNumber("h").houseName("hn").streetName("st")
+            .landmark("lm").locality("loc").city("c").pinCode("1").build();
+    when(np.query(anyString(), anyMap(), any(AddressRowMapper.class))).thenReturn(List.of(db));
+  when(np.update(eq(AddressQueryBuilder.INSERT_ADDRESS_BYUSERID_V2), anyMap())).thenReturn(1);
+  when(np.update(anyString(), anyMap())).thenReturn(1);
+
+  Address unchanged = Address.builder().type(AddressType.PERMANENT).address("old").address2("a2").houseNumber("h")
+            .houseName("hn").streetName("st").landmark("lm").locality("loc").city("c").pinCode("1").tenantId("pb").build();
+  repo.updateExistingAddressesV2(List.of(unchanged), 1L, "pb");
+
+  Address changed = Address.builder().type(AddressType.PERMANENT).address("new").address2("a2").houseNumber("h")
+            .houseName("hn").streetName("st").landmark("lm").locality("loc").city("c").pinCode("1").tenantId("pb").build();
+  repo.updateExistingAddressesV2(List.of(changed), 1L, "pb");
+
+  repo.updateExistingAddressesV2(List.of(Address.builder().type(null).address("x").build()), 1L, "pb");
+  repo.updateExistingAddressesV2(List.of(Address.builder().type(AddressType.OTHER).address("b").city("c").pinCode("3").build()), 1L, "pb");
+
+  assertFalse((Boolean) org.springframework.test.util.ReflectionTestUtils.invokeMethod(repo, "isAddressSame", (Address) null, db));
+  assertFalse((Boolean) org.springframework.test.util.ReflectionTestUtils.invokeMethod(repo, "isAddressSame", changed, (Address) null));
+  }
 }
