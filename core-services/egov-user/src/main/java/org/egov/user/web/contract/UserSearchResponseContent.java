@@ -165,11 +165,11 @@ public class UserSearchResponseContent {
  
         // BloodGroup conversion
         if (this.bloodGroup != null) {
-            try {
-                user.setBloodGroup(BloodGroup.valueOf(this.bloodGroup.toUpperCase()));
-            } catch (IllegalArgumentException e) {
+            BloodGroup parsed = BloodGroup.fromValue(this.bloodGroup);
+            if (parsed == null) {
                 throw new RuntimeException("Invalid blood group value: " + this.bloodGroup);
             }
+            user.setBloodGroup(parsed);
         }
  
         user.setLocale(this.locale);
@@ -187,7 +187,9 @@ public class UserSearchResponseContent {
         user.setLastModifiedDate(this.lastModifiedDate);
         user.setGuardian(this.fatherOrHusbandName);
         user.setGuardianRelation(this.relationship);
-        user.setActive(this.active);
+        if (this.active != null) {
+            user.setActive(this.active);
+        }
         user.setAlternateMobileNumber(this.alternatemobilenumber);
  
         // Address mappings
