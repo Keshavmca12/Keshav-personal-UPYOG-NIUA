@@ -6,23 +6,29 @@ permissions:
 
 on:
   pull_request:
-  pull_request_review_comment:
-    types: [created]
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.repository }}-${{ github.event.number || github.head_ref || github.sha }}-${{ github.workflow }}-${{ github.event_name == 'pull_request_review_comment' && 'pr_comment' || 'pr' }}
-  cancel-in-progress: ${{ github.event_name != 'pull_request_review_comment' }}
+  group: ${{ github.repository }}-${{ github.event.number || github.head_ref || github.sha }}-${{ github.workflow }}
+  cancel-in-progress: true
 
 jobs:
   review:
     runs-on: ubuntu-latest
     steps:
-      - uses: coderabbitai/ai-pr-reviewer@latest
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-        with:
-          debug: false
-          review_simple_changes: false
-          review_comment_lgtm: false
+      - uses: actions/checkout@v4
+
+      - name: Offline core-smoke contract checks
+        if: github.event_name == 'pull_request'
+        run: |
+          if [ -d core-services/core-smoke-tests ]; then
+            cd core-services/core-smoke-tests
+            mvn -B -Poffline test
+          else
+            echo "core-smoke-tests module not present; skipping offline contract checks."
+          fi
+
+      - name: AI PR reviewer note
+        run: |
+          echo "The coderabbitai/ai-pr-reviewer GitHub Action is no longer available on GitHub."
+          echo "For AI reviews, install the CodeRabbit app: https://github.com/marketplace/coderabbitai"
