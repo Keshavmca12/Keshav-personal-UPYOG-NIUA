@@ -50,6 +50,14 @@ class CustomMessageListenerCoverageTest {
 	}
 
 	@Test
+	void pgrListener_invalidServiceResponse_isSwallowed() {
+		PGRCustomIndexMessageListener listener = new PGRCustomIndexMessageListener(indexerService, transformationService,
+				indexerUtils, pgrCustomDecorator);
+		when(indexerUtils.getObjectMapper()).thenReturn(new ObjectMapper());
+		listener.onMessage(new ConsumerRecord<>("pgr-create", 0, 0L, "k", "{not-json"));
+	}
+
+	@Test
 	void pgrListener_serviceResponseTopic_transformsAndIndexes() throws Exception {
 		PGRCustomIndexMessageListener listener = new PGRCustomIndexMessageListener(indexerService, transformationService,
 				indexerUtils, pgrCustomDecorator);
@@ -59,6 +67,19 @@ class CustomMessageListenerCoverageTest {
 		String payload = "{\"services\":[],\"actionHistory\":[]}";
 		listener.onMessage(new ConsumerRecord<>("pgr-create", 0, 0L, "k", payload));
 		verify(indexerService).esIndexer(eq("pgr-create"), anyString());
+	}
+
+	@Test
+	void ptListener_createTopic_skipsPtUpdateTransform() throws Exception {
+		PTCustomIndexMessageListener listener = new PTCustomIndexMessageListener(indexerService, indexerUtils,
+				ptCustomDecorator);
+		ReflectionTestUtils.setField(listener, "ptUpdateTopic", "pt-update");
+		when(indexerUtils.getObjectMapper()).thenReturn(new ObjectMapper());
+		when(ptCustomDecorator.transformData(any())).thenAnswer(inv -> inv.getArgument(0));
+
+		String payload = "{\"RequestInfo\":{},\"Properties\":[{\"propertyId\":\"PT-1\",\"propertyDetails\":[]}]}";
+		listener.onMessage(new ConsumerRecord<>("pt-create", 0, 0L, "k", payload));
+		verify(ptCustomDecorator, org.mockito.Mockito.never()).dataTransformForPTUpdate(any());
 	}
 
 	@Test

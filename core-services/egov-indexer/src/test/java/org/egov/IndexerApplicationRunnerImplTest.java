@@ -15,6 +15,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 
 class IndexerApplicationRunnerImplTest {
 
@@ -42,6 +43,17 @@ class IndexerApplicationRunnerImplTest {
 		IndexerApplicationRunnerImpl runner = new IndexerApplicationRunnerImpl(new DefaultResourceLoader(), mock(ApplicationContext.class));
 		assertThatThrownBy(() -> runner.getFilesInFolder("/path/does-not-exist", List.of("yml")))
 				.isInstanceOf(RuntimeException.class);
+	}
+
+	@Test
+	void run_swallowsReadFilesExceptions() {
+		IndexerApplicationRunnerImpl runner = new IndexerApplicationRunnerImpl(new DefaultResourceLoader(), mock(ApplicationContext.class)) {
+			@Override
+			public void readFiles() {
+				throw new RuntimeException("boom");
+			}
+		};
+		runner.run(new DefaultApplicationArguments(new String[0]));
 	}
 
 	@Test
@@ -127,6 +139,54 @@ class IndexerApplicationRunnerImplTest {
 			}
 		};
 		ReflectionTestUtils.setField(runner, "yamllist", emptyDir.toString());
+		runner.readFiles();
+		assertThat(runner.getMappingMaps()).isEmpty();
+	}
+
+	@Test
+	void readFiles_onlyBlankCsvEntries_addsYamlListValue() throws Exception {
+		Path yaml = tempDir.resolve("after-blanks.yml");
+		Files.writeString(yaml, """
+				ServiceMaps:
+				  serviceName: test
+				  version: 1.0.0
+				  mappings:
+				    - topic: topic-blanks
+				      configKey: INDEX
+				      indexes:
+				        - name: idx
+				          type: legacy
+				""");
+		IndexerApplicationRunnerImpl runner = new IndexerApplicationRunnerImpl(new DefaultResourceLoader(), mock(ApplicationContext.class)) {
+			@Override
+			protected void abortStartupOnConfigurationFailure() {
+			}
+		};
+		ReflectionTestUtils.setField(runner, "yamllist", ",," + yaml.toUri());
+		runner.readFiles();
+		assertThat(runner.getMappingMaps()).containsKey("topic-blanks");
+	}
+
+	@Test
+	void abortStartupOnConfigurationFailure_invokesSpringExitAndThrows() {
+		ApplicationContext ctx = mock(ApplicationContext.class);
+		IndexerApplicationRunnerImpl runner = new IndexerApplicationRunnerImpl(new DefaultResourceLoader(), ctx);
+		try (var spring = mockStatic(org.springframework.boot.SpringApplication.class)) {
+			spring.when(() -> org.springframework.boot.SpringApplication.exit(ctx)).thenReturn(0);
+			assertThatThrownBy(runner::abortStartupOnConfigurationFailure)
+					.isInstanceOf(IllegalStateException.class);
+			spring.verify(() -> org.springframework.boot.SpringApplication.exit(ctx));
+		}
+	}
+
+	@Test
+	void readFiles_whitespaceOnlyYamlList_addsRawYamlList() {
+		IndexerApplicationRunnerImpl runner = new IndexerApplicationRunnerImpl(new DefaultResourceLoader(), mock(ApplicationContext.class)) {
+			@Override
+			protected void abortStartupOnConfigurationFailure() {
+			}
+		};
+		ReflectionTestUtils.setField(runner, "yamllist", "   ");
 		runner.readFiles();
 		assertThat(runner.getMappingMaps()).isEmpty();
 	}

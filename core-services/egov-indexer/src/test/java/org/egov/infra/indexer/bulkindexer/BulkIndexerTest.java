@@ -63,6 +63,16 @@ class BulkIndexerTest {
     }
 
     @Test
+    void indexJsonOntoES_bulkResponseWithoutErrorsKey_handlesGracefully() throws Exception {
+        when(restTemplate.postForObject(anyString(), any(HttpEntity.class), eq(Map.class)))
+                .thenReturn(Map.of("took", 1));
+
+        bulkIndexer.indexJsonOntoES("http://es/index/_bulk", "{\"index\":{}}", new Index());
+
+        verify(restTemplate).postForObject(anyString(), any(HttpEntity.class), eq(Map.class));
+    }
+
+    @Test
     void indexJsonOntoES_bulkWithoutErrors_succeeds() throws Exception {
         when(restTemplate.postForObject(anyString(), any(HttpEntity.class), eq(Map.class)))
                 .thenReturn(Map.of("errors", false));

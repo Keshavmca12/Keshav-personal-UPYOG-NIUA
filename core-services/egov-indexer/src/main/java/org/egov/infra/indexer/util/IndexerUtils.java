@@ -302,8 +302,8 @@ public class IndexerUtils {
 		String[] idFormat = index.getId().split("[,]");
 		StringBuilder id = new StringBuilder();
 		try {
-			if (0 == idFormat.length) {
-				id.append(JsonPath.read(stringifiedObject, index.getId()).toString());
+			if (1 == idFormat.length) {
+				id.append(JsonPath.read(stringifiedObject, idFormat[0]).toString());
 			} else {
 				for (int j = 0; j < idFormat.length; j++) {
 					String fieldVaue = JsonPath.read(stringifiedObject, idFormat[j]);
@@ -532,7 +532,7 @@ public class IndexerUtils {
 		try {
 			String epochValue = mapper
 					.writeValueAsString(JsonPath.read(context.jsonString(), index.getTimeStampField()));
-			if(null == epochValue) {
+			if (null == epochValue || "null".equals(epochValue)) {
 				log.info("NULL found in place of timestamp field.");
 				return context;
 			}

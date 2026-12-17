@@ -104,6 +104,7 @@ public class IndexerApplicationRunnerImpl implements ApplicationRunner {
 
 		try {
 			List<String> fileUrls = new ArrayList<>(Arrays.asList(yamllist.split(",")));
+			fileUrls.removeIf(String::isBlank);
 			if (fileUrls.isEmpty()) {
 				fileUrls.add(yamllist);
 			}
@@ -161,7 +162,7 @@ public class IndexerApplicationRunnerImpl implements ApplicationRunner {
 	protected void abortStartupOnConfigurationFailure() {
 		log.error("Some of the config's file failed to Load. The service cannot be started");
 		SpringApplication.exit(applicationContext);
-		System.exit(1);
+		throw new IllegalStateException("Indexer configuration failed to load");
 	}
 
 	public ConcurrentMap<String, Mapping> getMappingMaps() {

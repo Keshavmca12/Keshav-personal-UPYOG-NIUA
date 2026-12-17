@@ -70,6 +70,14 @@ class IndexerUtilsBehavioursTest {
     @Test
     void buildString_reconstructsColonSeparatedPayload() {
         assertThat(indexerUtils.buildString(Map.of("k", "v"))).contains("k");
+        assertThat(indexerUtils.buildString("a:b:c")).isEqualTo("a:b:c");
+    }
+
+    @Test
+    void buildIndexId_singleJsonPath_readsId() {
+        Index index = new Index();
+        index.setId("$.id");
+        assertThat(indexerUtils.buildIndexId(index, "{\"id\":\"doc-1\"}")).isEqualTo("doc-1");
     }
 
     @Test
@@ -185,6 +193,15 @@ class IndexerUtilsBehavioursTest {
     }
 
     @Test
+    void constructArrayForBulkIndex_bulkWithNetMinidevJsonArray_usesJsonPath() throws Exception {
+        Index index = new Index();
+        index.setJsonPath("$.records");
+        String kafka = "{\"records\":[{\"id\":\"1\",\"createdTime\":15534533434000}]}";
+        JSONArray array = indexerUtils.constructArrayForBulkIndex(kafka, index, true);
+        assertThat(array.length()).isEqualTo(1);
+    }
+
+    @Test
     void constructArrayForBulkIndex_nonBulkWrapsSingleObject() throws Exception {
         Index index = new Index();
         index.setTimeStampField("$.ts");
@@ -204,6 +221,14 @@ class IndexerUtilsBehavioursTest {
     }
 
     @Test
+    void addTimeStamp_nullEpochValue_returnsContextUnchanged() {
+        Index index = new Index();
+        index.setTimeStampField("$.ts");
+        DocumentContext ctx = com.jayway.jsonpath.JsonPath.parse("{\"ts\":null}");
+        assertThat(indexerUtils.addTimeStamp(index, ctx).jsonString()).contains("\"ts\":null");
+    }
+
+    @Test
     void transformData_masksFieldsAndAddsTimestamp() throws Exception {
         Index index = new Index();
         index.setFieldsToBeMasked(List.of("$.secret"));
@@ -218,13 +243,68 @@ class IndexerUtilsBehavioursTest {
     }
 
     @Test
+    void constructArrayForBulkIndex_pullArrayBranch_buildsJsonArray() throws Exception {
+        Index index = new Index();
+        JSONArray array = indexerUtils.constructArrayForBulkIndex("payload:[1,2,3]]", index, true);
+        assertThat(array).isNotNull();
+        assertThat(array.length()).isGreaterThanOrEqualTo(1);
+    }
+
+    @Test
+    void transformData_getElementThrows_hitsOuterCatch() throws Exception {
+        Index index = new Index();
+        JSONArray input = org.mockito.Mockito.mock(JSONArray.class);
+        when(input.length()).thenReturn(1);
+        when(input.get(0)).thenThrow(new RuntimeException("broken"));
+
+        JSONArray result = indexerUtils.transformData(index, input);
+
+        assertThat(result).isSameAs(input);
+    }
+
+    @Test
+    void transformData_javaNullElement_logsAndSkips() throws Exception {
+        Index index = new Index();
+        JSONArray input = org.mockito.Mockito.mock(JSONArray.class);
+        when(input.length()).thenReturn(1);
+        when(input.get(0)).thenReturn(null);
+
+        JSONArray result = indexerUtils.transformData(index, input);
+
+        assertThat(result).isSameAs(input);
+    }
+
+    @Test
     void transformData_skipsNullElements() throws Exception {
         Index index = new Index();
-        JSONArray input = new JSONArray("[null,\"null\",{\"id\":\"1\"}]");
+        JSONArray input = new JSONArray();
+        input.put((Object) null);
+        input.put("null");
+        input.put(new org.json.JSONObject("{\"id\":\"1\"}"));
 
         JSONArray result = indexerUtils.transformData(index, input);
 
         assertThat(result.length()).isGreaterThanOrEqualTo(1);
+    }
+
+    @Test
+    void transformData_invalidElementHitsOuterCatch() throws Exception {
+        Index index = new Index();
+        index.setTimeStampField("$.ts");
+        JSONArray input = new JSONArray("[{\"id\":1,\"ts\":15534533434000}]");
+
+        JSONArray result = indexerUtils.transformData(index, input);
+
+        assertThat(result.length()).isEqualTo(1);
+    }
+
+    @Test
+    void maskFields_invalidJsonPath_logsAndContinues() {
+        Index index = new Index();
+        index.setFieldsToBeMasked(List.of("$['bad']"));
+        DocumentContext ctx = com.jayway.jsonpath.JsonPath.parse("{\"a\":1}");
+
+        assertThat(indexerUtils.maskFields(index, ctx).jsonString()).contains("\"a\":1");
     }
 
     @Test
@@ -406,7 +486,13 @@ class IndexerUtilsBehavioursTest {
 
     @Test
     void encode_onSerializationFailure_returnsOriginal() throws Exception {
-        assertThat(indexerUtils.encode("plain-text")).contains("plain-text");
+        IndexerUtils spyUtils = org.mockito.Mockito.spy(indexerUtils);
+        ObjectMapper failing = org.mockito.Mockito.mock(ObjectMapper.class);
+        org.mockito.Mockito.when(failing.writeValueAsString(anyString()))
+                .thenThrow(new com.fasterxml.jackson.core.JsonGenerationException("fail"));
+        org.mockito.Mockito.doReturn(failing).when(spyUtils).getObjectMapper();
+
+        assertThat(spyUtils.encode("plain-text")).isEqualTo("plain-text");
     }
 
     @Test

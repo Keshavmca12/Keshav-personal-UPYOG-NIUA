@@ -161,6 +161,11 @@ class BPACustomDecoratorTest {
 	}
 
 	@Test
+	void fetchOccupancyCode_blankTenantId_returnsEmptySet() {
+		assertThat(decorator.fetchOccupancyCode(requestInfo, "", new String[] { "SUB1" })).isEmpty();
+	}
+
+	@Test
 	void fetchOccupancyCode_resolvesOccupancyType() {
 		when(restTemplate.postForObject(anyString(), any(), any())).thenReturn(mdmsOccupancyPayload());
 
@@ -195,9 +200,45 @@ class BPACustomDecoratorTest {
 	}
 
 	@Test
+	void getPlotAreafromEdcr_emptyResponse_returnsNull() {
+		when(restTemplate.postForObject(anyString(), any(), any())).thenReturn(new LinkedHashMap<>());
+		assertThat(decorator.getPlotAreafromEdcr("EDCR-1", requestInfo, baseBpa("APPROVED"))).isNull();
+	}
+
+	@Test
+	void getPlotAreafromEdcr_fetchFailure_returnsNull() {
+		when(restTemplate.postForObject(anyString(), any(), any())).thenThrow(new RuntimeException("edcr"));
+		assertThat(decorator.getPlotAreafromEdcr("EDCR-1", requestInfo, baseBpa("APPROVED"))).isNull();
+	}
+
+	@Test
+	void getEDCRDetails_emptyResponse_returnsNull() {
+		when(restTemplate.postForObject(anyString(), any(), any())).thenReturn(new LinkedHashMap<>());
+		assertThat(decorator.getEDCRDetails("EDCR-1", requestInfo, baseBpa("APPROVED"))).isNull();
+	}
+
+	@Test
+	void getEDCRDetails_fetchFailure_returnsNull() {
+		when(restTemplate.postForObject(anyString(), any(), any())).thenThrow(new RuntimeException("edcr"));
+		assertThat(decorator.getEDCRDetails("EDCR-1", requestInfo, baseBpa("APPROVED"))).isNull();
+	}
+
+	@Test
+	void fetchOccupancyCode_mdmsFailure_returnsEmpty() {
+		when(restTemplate.postForObject(anyString(), any(), any())).thenThrow(new RuntimeException("mdms"));
+		assertThat(decorator.fetchOccupancyCode(requestInfo, "pg.citya", new String[] { "SUB1" })).isEmpty();
+	}
+
+	@Test
 	void bpaSearch_emptyResponse_returnsNull() {
 		when(restTemplate.postForObject(anyString(), any(), any())).thenReturn(new LinkedHashMap<>());
 
+		assertThat(decorator.bpaSearch(requestInfo, baseBpa("PENDING"))).isNull();
+	}
+
+	@Test
+	void bpaSearch_fetchFailure_returnsNull() {
+		when(restTemplate.postForObject(anyString(), any(), any())).thenThrow(new RuntimeException("bpa"));
 		assertThat(decorator.bpaSearch(requestInfo, baseBpa("PENDING"))).isNull();
 	}
 

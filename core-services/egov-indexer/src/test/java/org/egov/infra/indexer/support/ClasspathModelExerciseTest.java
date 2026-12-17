@@ -24,6 +24,18 @@ import static org.assertj.core.api.Assertions.assertThatCode;
  */
 class ClasspathModelExerciseTest {
 
+	static void exerciseClass(String className) throws Exception {
+		Class<?> type = Class.forName(className);
+		if (type.isEnum()) {
+			exerciseEnum(type);
+			return;
+		}
+		if (isSpringBean(type)) {
+			return;
+		}
+		exercisePojo(type);
+	}
+
 	@Test
 	void exerciseConcreteTypesUnderOrgEgov() throws Exception {
 		PathMatchingResourcePatternResolver resolver = new PathMatchingResourcePatternResolver();

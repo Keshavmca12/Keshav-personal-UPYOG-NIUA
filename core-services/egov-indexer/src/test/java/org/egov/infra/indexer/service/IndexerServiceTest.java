@@ -112,6 +112,19 @@ class IndexerServiceTest {
 	}
 
 	@Test
+	void indexWithESId_legacyElasticsearch_postsLegacyIndexUrl() throws Exception {
+		setField(indexerService, "isLegacyVersionES", Boolean.TRUE);
+		Index index = mock(Index.class);
+		when(index.getName()).thenReturn("citizen-index");
+
+		indexerService.indexWithESId(index, "{\"id\":1}");
+
+		ArgumentCaptor<String> urlCaptor = ArgumentCaptor.forClass(String.class);
+		verify(bulkIndexer).indexJsonOntoES(urlCaptor.capture(), eq("{\"id\":1}"), eq(index));
+		assertThat(urlCaptor.getValue()).isEqualTo(ES_HOST + "citizen-index/_index");
+	}
+
+	@Test
 	void indexWithESId_nonLegacyHost_postsTypedIndexUrl() throws Exception {
 		Index index = mock(Index.class);
 		when(index.getName()).thenReturn("citizen-index");
@@ -178,6 +191,15 @@ class IndexerServiceTest {
 		indexerService.indexProccessor(index, nonLegacyConfigKey(), KAFKA_JSON, false);
 
 		verify(bulkIndexer, never()).indexJsonOntoES(anyString(), anyString(), any());
+	}
+
+	@Test
+	void validateAndIndex_bulkNdjson_usesBulkUrl() throws Exception {
+		Index index = mock(Index.class);
+
+		indexerService.validateAndIndex("{ \"index\":{} }\n{}", ES_HOST + "citizen-index/_bulk", index);
+
+		verify(bulkIndexer).indexJsonOntoES(eq(ES_HOST + "citizen-index/_bulk"), anyString(), eq(index));
 	}
 
 	@Test

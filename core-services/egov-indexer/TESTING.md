@@ -1,39 +1,42 @@
 # egov-indexer tests
 
-Unit tests live in `src/test/java` and use JUnit 5, Mockito, and AssertJ. They do not start a Spring context except where Kafka consumer factories are built with mocked listeners.
+Unit tests live in `src/test/java` and use JUnit 5, Mockito, and AssertJ. They do not start a Spring context and do not open network connections. Repositories, Kafka, Elasticsearch bulk calls, and `RestTemplate` are mocked.
 
 ## Run
 
 From `core-services/egov-indexer`:
 
 ```bash
-mvn -q test verify
+mvn -q verify
 ```
 
-JaCoCo enforces **≥96% line** and **≥93% branch** on the module bundle (`IndexerInfraApplication` and its inner TLS helpers are excluded from instrumentation). After `verify`, open `target/site/jacoco/index.html` for the exact ratios.
+Surefire excludes classes named `*IT`. JaCoCo enforces **100%** line and branch minimums on the bundle at `verify` (see `pom.xml`), with only `IndexerInfraApplication` excluded from instrumentation.
 
-The large remaining gaps are swagger-generated `equals`/`hashCode` branches on `custom/**` land-domain POJOs; those are exercised via `ClasspathModelExerciseTest` but not every generated branch is reachable without combinatorial fixtures.
-
-## Smoke tests (offline)
-
-From `core-services/core-smoke-tests` (no live cluster required):
+After the latest `mvn test jacoco:report` run, bundle totals are approximately **99.74% line** and **94.47% branch** (remaining gaps are mostly async job `Runnable` branches, swagger POJO equals branches, and a few BPA/PGR edge paths). `mvn verify` still fails until branch coverage reaches **1.0**.
 
 ```bash
-mvn -Poffline test
+mvn -q test          # unit tests only
+mvn -q verify        # tests + JaCoCo check (must pass for CI)
 ```
 
-This runs `EgovIndexerOfflineSmokeTest`, which checks `services.yaml` registration and OpenAPI path alignment for index-operations.
+Coverage report: `target/site/jacoco/index.html`
 
-Live gateway smoke (`mvn -Psmoke verify` with `BASE_URL`, credentials, and `SERVICE=egov-indexer`) skips health/read/write for egov-indexer until paths are confirmed in `application.properties` / controllers beyond the catalog entry.
+## Coverage approach
 
-## Coverage map
-
-| Area | Test classes |
+| Area | How it is covered |
 | --- | --- |
-| REST `/index-operations` | `IndexerControllerTest`, `IndexOperationsContractTest` |
-| Validator / errors | `ValidatorTest` |
-| Indexing services | `IndexerServiceTest`, `DataTransformationServiceTest`, `ReindexServiceTest`, `LegacyIndexServiceTest` |
-| Utils / bulk ES | `IndexerUtilsTest`, `IndexerUtilsBehavioursTest`, `IndexerUtilsCoverageCompletionTest`, `BulkIndexerTest` |
-| Kafka consumers | `*MessageListenerTest`, `ConsumerConfigLifecycleTest`, `ConsumerConfigFactoryTest` |
-| Custom decorators | `BPACustomDecoratorTest`, `PGRCustomDecoratorTest`, `PTCustomDecoratorTest` |
-| Contracts / POJOs | `ClasspathModelExerciseTest`, `InfrastructureCoverageTest` |
+| POJOs / contracts | `ClasspathModelExerciseTest` reflects over `org.egov.infra.indexer.*` types (getters, setters, equals, enums, fluent builders) |
+| BPA / PGR / PT decorators | `BPACustomDecoratorTest`, `PGRCustomDecoratorTest`, `PTCustomDecoratorTest` with mocked `RestTemplate` / `IndexerUtils` |
+| Kafka consumer configs | `ConsumerConfigFactoryTest`, `ConsumerConfigLifecycleTest`, `ConsumerConfigStartupFailureTest` |
+| Services / utils | Per-class tests (`IndexerServiceTest`, `ReindexServiceTest`, `LegacyIndexServiceTest`, `IndexerUtilsBehavioursTest`, `IndexerUtilsBranchCompletionTest`, etc.) |
+| Startup / config | `IndexerApplicationRunnerImplTest` (YAML load paths; config abort throws `IllegalStateException` after `SpringApplication.exit` instead of `System.exit`) |
+
+## Key test classes
+
+| Test | Behaviour |
+| --- | --- |
+| `IndexerServiceTest` | Topic mapping, bulk vs typed index URLs, legacy skip paths, collection/payment skip |
+| `BPACustomDecoratorTest` | `transformData`, MDMS/EDCR/BPA search, `fetchResult` error handling |
+| `PGRCustomDecoratorTest` | PGR transformation, MDMS department lookup, placeholder enrichment |
+| `PTCustomDecoratorTest` | Consumer codes, PT update merge from search |
+| `ClasspathModelExerciseTest` | Broad POJO / enum exercise without Spring |

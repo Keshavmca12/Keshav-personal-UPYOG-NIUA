@@ -298,11 +298,35 @@ class DataTransformationServiceTest {
     @Test
     void buildJsonForIndex_nullArrayElement_skipsEntry() throws Exception {
         Index index = new Index();
-        index.setId("$.id");
-        JSONArray array = new JSONArray("[null]");
-        when(indexerUtils.constructArrayForBulkIndex(anyString(), any(), anyBoolean())).thenReturn(array);
+        JSONArray array = org.mockito.Mockito.mock(JSONArray.class);
+        when(array.length()).thenReturn(1);
+        when(array.get(0)).thenReturn(null);
+        when(indexerUtils.constructArrayForBulkIndex(anyString(), eq(index), eq(false))).thenReturn(array);
 
         assertThat(service.buildJsonForIndex(index, "{}", false, false)).isEmpty();
+    }
+
+    @Test
+    void denormalizeDataFromMDMS_missingSourceField_putsNullAndContinues() {
+        CustomJsonMapping mapping = new CustomJsonMapping();
+        UriMapping mdms = UriMapping.builder()
+                .path("http://mdms/search")
+                .tenantId("t1")
+                .moduleName("m")
+                .masterName("master")
+                .uriResponseMapping(List.of(
+                        FieldMapping.builder().injsonpath("$.missing.path").outJsonPath("mdms.x").build()))
+                .build();
+        mapping.setMdmsMapping(List.of(mdms));
+        DocumentContext ctx = JsonPath.parse(mutableMap("mdms", mutableMap("x", "keep")));
+        when(indexerUtils.buildFilter(any(), anyString())).thenReturn("f");
+        when(indexerUtils.getProcessedJsonPath("mdms.x")).thenReturn("mdms");
+        when(indexerUtils.fetchMdmsData(anyString(), anyString(), anyString(), anyString(), anyString()))
+                .thenReturn(Map.of("MdmsRes", Map.of("m", Map.of("master", List.of("A")))));
+
+        DocumentContext enriched = service.denormalizeDataFromMDMS(ctx, mapping, "{}");
+
+        assertThat((Object) enriched.read("$.mdms.x", Object.class)).isNull();
     }
 
     @Test

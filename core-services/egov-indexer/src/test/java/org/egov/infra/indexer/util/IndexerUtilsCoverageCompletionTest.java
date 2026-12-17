@@ -149,6 +149,21 @@ class IndexerUtilsCoverageCompletionTest {
 	}
 
 	@Test
+	void pushCollectionToDSSTopic_paymentIndex_publishesToDss() throws Exception {
+		ReflectionTestUtils.setField(indexerUtils, "dssTopicPushEnabled", Boolean.TRUE);
+		ReflectionTestUtils.setField(indexerUtils, "dssTopicForCollection", "dss-collection");
+		Index index = new Index();
+		index.setName("payment-index");
+		indexerUtils.pushCollectionToDSSTopic("pay-1", "{\"amount\":1}", index);
+		org.mockito.Mockito.verify(producer, org.mockito.Mockito.atLeastOnce()).producer(eq("dss-collection"), any());
+	}
+
+	@Test
+	void getSemVer_unexpectedCharacter_returnsDefault() {
+		assertThat(indexerUtils.getSemVer("not a semver !")).isNotNull();
+	}
+
+	@Test
 	void buildFilter_replacesVariables() {
 		UriMapping mapping = UriMapping.builder()
 				.filter("code=$code AND active=$active")

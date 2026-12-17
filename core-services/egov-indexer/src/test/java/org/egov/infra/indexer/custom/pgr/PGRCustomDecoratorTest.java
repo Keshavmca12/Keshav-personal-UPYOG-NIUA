@@ -149,6 +149,14 @@ class PGRCustomDecoratorTest {
 	}
 
 	@Test
+	void getDepartmentCodeForPgrRequest_emptyServiceDefs_returnsNull() {
+		when(restTemplate.postForObject(anyString(), any(), any()))
+				.thenReturn(Map.of("MdmsRes", Map.of("RAINMAKER-PGR", Map.of("ServiceDefs", List.of()))));
+
+		assertThat(decorator.getDepartmentCodeForPgrRequest("{\"service\":{\"serviceCode\":\"X\"}}")).isNull();
+	}
+
+	@Test
 	void getDepartmentCodeForPgrRequest_onFailure_returnsNull() {
 		when(restTemplate.postForObject(anyString(), any(), any())).thenThrow(new RuntimeException("down"));
 		assertThat(decorator.getDepartmentCodeForPgrRequest("{\"service\":{\"serviceCode\":\"X\"}}")).isNull();
