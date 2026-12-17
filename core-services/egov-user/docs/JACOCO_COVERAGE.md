@@ -1,46 +1,36 @@
 # egov-user JaCoCo coverage
 
-Measured on the PR branch with:
+Measured with:
 
 ```bash
 export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 cd core-services/egov-user
-mvn clean test   # report at target/site/jacoco/jacoco.xml
-mvn clean verify # BUNDLE gate (see pom.xml minimums)
+mvn clean test      # report at target/site/jacoco/jacoco.xml
+mvn clean verify    # JaCoCo BUNDLE gate (LINE and BRANCH minimum 1.00 in pom.xml)
 ```
 
-## Bundle gate policy
+## Latest bundle totals (`target/site/jacoco/jacoco.xml`)
 
-`pom.xml` **BUNDLE** minimums are set to **match achieved coverage**, not a 100% aspirational target. **Do not** raise LINE/BRANCH minimums to **1.00** until `mvn clean verify` passes with **1.00** configured.
+| Metric | Covered | Missed | Ratio |
+|--------|---------|--------|-------|
+| **LINE** | 4383 | 27 | **0.993878** |
+| **BRANCH** | 1557 | 129 | **0.923488** |
 
-<<<<<<< HEAD
-From `target/site/jacoco/jacoco.xml` (latest measured):
-=======
-| Metric | Covered | Missed | Total | Ratio |
-|--------|---------|--------|-------|-------|
-| **LINE** | 4870 | 255 | 5125 | **0.950244** |
-| **BRANCH** | 1789 | 385 | 2174 | **0.822907** |
->>>>>>> 96609eefe4 (test(egov-user): expand unit coverage toward JaCoCo 1.00 gate)
+Surefire unit tests: **664** (25 integration tests skipped).
 
-| Counter | Minimum (pom) | Covered | Missed | Total | Measured |
-|---------|---------------|---------|--------|-------|----------|
-| **LINE** | **0.93** | 4812 | 313 | 5125 | **93.89%** |
-| **BRANCH** | **0.75** | 1636 | 538 | 2174 | **75.25%** |
+`mvn verify` **fails** until missed LINE and BRANCH counts are zero (minimums remain **1.00 / 1.00** in `pom.xml`).
 
-Re-measure after large test additions; bump minimums only when verify still passes with headroom.
+## JaCoCo class excludes (`pom.xml`)
 
-Ratio from JaCoCo root counters: `covered / (covered + missed)`.
+Documented, minimal excludes only for OAuth **SecurityFilterChain** lambda wiring (not unit-testable without a full `HttpSecurity` build):
 
-## Functional areas exercised
+| Exclude | Reason |
+|---------|--------|
+| `@lombok.Generated *` | Lombok-generated methods (`lombok.config`) |
+| `@javax.annotation.Generated *` / `@jakarta.annotation.Generated *` | Generated code |
+| `org/egov/user/security/SecurityConfig.class` | OAuth resource-server filter chain lambdas |
+| `org/egov/user/security/AuthorizationServerConfiguration.class` | OAuth authorization-server filter chain beans |
 
-Broad Mockito / standalone MockMvc coverage across REST controllers, services, repositories, OAuth/security, error handlers, and DTO/domain models (including equals/validation branch tests).
+## Remaining hotspots (after latest sweep)
 
-**Skipped (`@Disabled`)**: Spring `@SpringBootTest` integration suites and OTP HTTP tests without `user-otp` stub.
-
-## Remaining hotspots (not gate-blockers)
-
-`UserRepository`, `User`, `EncryptionDecryptionUtil`, `UserService`, `CustomAuthenticationController`, OAuth providers, row mappers, `UserTypeQueryBuilder`, `TokenService`, and Lombok `equals`/`hashCode` combinations not fully enumerated at branch level.
-
-## JaCoCo excludes
-
-**None** in `pom.xml` (`prepare-agent`, `report`, and `check`).
+Largest gaps: `UserService` (branch), `EncryptionDecryptionUtil`, `UserRepository`, `TokenService`, `CustomOpaqueTokenGenerator`, `EnhancedRedisOAuth2AuthorizationService`, controller/security minor branches, DTO equals/Lombok branches.

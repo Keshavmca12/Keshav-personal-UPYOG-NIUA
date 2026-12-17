@@ -19,6 +19,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.OAuth2AccessToken;
 import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
 import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenContext;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -100,6 +101,25 @@ class CustomOpaqueTokenGeneratorTest {
         when(context.getTokenType()).thenReturn(OAuth2TokenType.ACCESS_TOKEN);
         when(context.getPrincipal()).thenReturn(new UsernamePasswordAuthenticationToken("other", null));
         assertNotNull(generator.generate(context));
+    }
+
+    @Test
+    void generate_decryptSuccessStillPipeInMobile_andEmptyRoles() {
+        when(context.getTokenType()).thenReturn(OAuth2TokenType.ACCESS_TOKEN);
+        User authUser = User.builder().id(4L).uuid("u4").userName("pipe").mobileNumber("enc|x")
+                .type("CITIZEN").tenantId("t").active(true).roles(null).build();
+        when(context.getPrincipal()).thenReturn(
+                new UsernamePasswordAuthenticationToken(new SecureUser(authUser), null));
+        when(userService.decryptUserWithContext(any(), any())).thenReturn(
+                org.egov.user.domain.model.User.builder().id(4L).uuid("u4").username("pipe")
+                        .mobileNumber("still|pipe").tenantId("t").type(UserType.CITIZEN).roles(Set.of()).build());
+        assertNotNull(generator.generate(context));
+    }
+
+    @Test
+    void convertHelpers_nullDomainAndContract() {
+        assertNull(ReflectionTestUtils.invokeMethod(generator, "convertContractToDomainUser", (Object) null));
+        assertNull(ReflectionTestUtils.invokeMethod(generator, "convertToContractUser", (Object) null));
     }
 
     @Test

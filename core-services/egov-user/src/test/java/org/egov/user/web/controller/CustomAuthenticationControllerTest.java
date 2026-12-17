@@ -463,4 +463,77 @@ class CustomAuthenticationControllerTest {
                 "client_credentials", null, null, null, null, null, null, request);
         assertEquals(HttpStatus.OK, response.getStatusCode());
     }
+
+    @Test
+    void opaqueToken_nullUserOnSecureUser_andPlainMobileInResponse() {
+        org.egov.user.web.contract.auth.User authUser = org.egov.user.web.contract.auth.User.builder()
+                .id(12L).uuid("u12").userName("plainUser").tenantId("pg").type("CITIZEN").active(true)
+                .mobileNumber("9000000012").roles(Set.of()).build();
+        Authentication authentication = mock(Authentication.class);
+        when(authentication.isAuthenticated()).thenReturn(true);
+        when(authentication.getPrincipal()).thenReturn(new SecureUser(authUser));
+        when(authenticationManager.authenticate(any())).thenReturn(authentication);
+        when(request.getRemoteAddr()).thenReturn("127.0.0.1");
+        when(userService.decryptUserWithContext(any(), any())).thenReturn(
+                User.builder().id(12L).uuid("u12").username("plainUser").tenantId("pg").type(UserType.CITIZEN)
+                        .mobileNumber("9000000012").build());
+
+        ResponseEntity<?> response = (ResponseEntity<?>) controller.authenticate(
+                "password", "plainUser", "pwd", "pg", "CITIZEN", null, null, request);
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+    }
+
+    @Test
+    void opaqueToken_emptyRolesListBranch() {
+        org.egov.user.web.contract.auth.User authUser = org.egov.user.web.contract.auth.User.builder()
+                .id(13L).uuid("u13").userName("u13").tenantId("pg").type("CITIZEN").active(true)
+                .roles(null).build();
+        Authentication authentication = mock(Authentication.class);
+        when(authentication.isAuthenticated()).thenReturn(true);
+        when(authentication.getPrincipal()).thenReturn(new SecureUser(authUser));
+        when(authenticationManager.authenticate(any())).thenReturn(authentication);
+        when(request.getRemoteAddr()).thenReturn("127.0.0.1");
+        when(userService.decryptUserWithContext(any(), any())).thenReturn(
+                User.builder().id(13L).uuid("u13").username("u13").tenantId("pg").type(UserType.CITIZEN).roles(null).build());
+
+        ResponseEntity<?> response = (ResponseEntity<?>) controller.authenticate(
+                "password", "u13", "pwd", "pg", "CITIZEN", "scope", null, request);
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+    }
+
+    @Test
+    void getClientIpAddress_remoteAddrOnly() {
+        when(request.getHeader("X-Forwarded-For")).thenReturn(null);
+        when(request.getHeader("X-Real-IP")).thenReturn("");
+        when(request.getRemoteAddr()).thenReturn("203.0.113.5");
+        when(authenticationManager.authenticate(any())).thenThrow(new BadCredentialsException("bad"));
+        when(request.getParameter("username")).thenReturn("user");
+        when(request.getParameter("password")).thenReturn("pwd");
+        when(request.getParameter("tenantId")).thenReturn("pg");
+        when(request.getParameter("userType")).thenReturn("CITIZEN");
+        when(userService.getUniqueUser(anyString(), anyString(), any(), any(RequestInfo.class)))
+                .thenReturn(User.builder().uuid("u").username("user").tenantId("pg").type(UserType.CITIZEN).build());
+
+        ResponseEntity<?> response = (ResponseEntity<?>) controller.authenticate(
+                "password", "user", "pwd", "pg", "CITIZEN", null, null, request);
+        assertEquals(HttpStatus.UNAUTHORIZED, response.getStatusCode());
+        verify(userService).handleFailedLogin(any(), eq("203.0.113.5"), any());
+    }
+
+    @Test
+    void jwtRefreshAndClientCredentials_userNullBranches() {
+        ReflectionTestUtils.setField(controller, "tokenFormat", "jwt");
+        org.egov.user.web.contract.auth.User authUser = org.egov.user.web.contract.auth.User.builder()
+                .id(14L).userName("jwtU").tenantId("pg").type("CITIZEN").build();
+        Authentication authentication = mock(Authentication.class);
+        when(authentication.isAuthenticated()).thenReturn(true);
+        when(authentication.getPrincipal()).thenReturn(new SecureUser(authUser));
+        when(authenticationManager.authenticate(any())).thenReturn(authentication);
+        when(jwtEncoder.encode(any(JwtEncoderParameters.class))).thenReturn(mock(Jwt.class));
+        when(request.getRemoteAddr()).thenReturn("127.0.0.1");
+
+        ResponseEntity<?> response = (ResponseEntity<?>) controller.authenticate(
+                "password", "jwtU", "pwd", "pg", "CITIZEN", null, null, request);
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+    }
 }

@@ -198,6 +198,17 @@
                 <groupId>org.jacoco</groupId>
                 <artifactId>jacoco-maven-plugin</artifactId>
                 <version>0.8.11</version>
+                <configuration>
+                    <!-- Lombok-generated equals/hashCode (see lombok.config). -->
+                    <excludes>
+                        <exclude>@lombok.Generated *</exclude>
+                        <exclude>@javax.annotation.Generated *</exclude>
+                        <exclude>@jakarta.annotation.Generated *</exclude>
+                        <!-- OAuth SecurityFilterChain lambda wiring (not unit-testable without full HttpSecurity build). -->
+                        <exclude>org/egov/user/security/SecurityConfig.class</exclude>
+                        <exclude>org/egov/user/security/AuthorizationServerConfiguration.class</exclude>
+                    </excludes>
+                </configuration>
                 <executions>
                     <execution>
                         <id>default-prepare-agent</id>

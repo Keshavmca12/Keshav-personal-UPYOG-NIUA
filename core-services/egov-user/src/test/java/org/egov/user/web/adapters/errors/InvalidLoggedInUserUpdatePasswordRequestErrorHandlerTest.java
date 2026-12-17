@@ -55,6 +55,15 @@ public class InvalidLoggedInUserUpdatePasswordRequestErrorHandlerTest {
     }
 
     @Test
+    public void test_should_return_error_when_tenant_and_type_missing() {
+        final LoggedInUserUpdatePasswordRequest updatePassword = mock(LoggedInUserUpdatePasswordRequest.class);
+        when(updatePassword.isTenantAbsent()).thenReturn(true);
+        when(updatePassword.isUserTypeAbsent()).thenReturn(true);
+        final ErrorResponse errorResponse = errorHandler.adapt(updatePassword);
+        assertEquals(2, errorResponse.getError().getFields().size());
+    }
+
+    @Test
     public void test_should_return_error_when_new_password_is_not_present() {
         final LoggedInUserUpdatePasswordRequest updatePassword = mock(LoggedInUserUpdatePasswordRequest.class);
         when(updatePassword.isNewPasswordAbsent()).thenReturn(true);

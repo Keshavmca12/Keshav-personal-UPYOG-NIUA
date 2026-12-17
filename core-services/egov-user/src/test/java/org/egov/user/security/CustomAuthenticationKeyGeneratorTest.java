@@ -20,8 +20,21 @@ class CustomAuthenticationKeyGeneratorTest {
         when(a.getAttributes()).thenReturn(Map.of("tenantId", "pb"));
         assertEquals(32, generator.extractKey(a).length());
     }
+
+    @Test void extractKey_nullOptionalFields() {
+        OAuth2Authorization sparse = mock(OAuth2Authorization.class);
+        when(sparse.getRegisteredClientId()).thenReturn("c");
+        when(sparse.getPrincipalName()).thenReturn(null);
+        when(sparse.getAuthorizedScopes()).thenReturn(Set.of());
+        when(sparse.getAttributes()).thenReturn(Map.of("tenantId", ""));
+        assertEquals(32, generator.extractKey(sparse).length());
+        when(sparse.getAttributes()).thenReturn(null);
+        assertEquals(32, generator.extractKey(sparse).length());
+    }
+
     @Test void legacy() {
         assertEquals(32, generator.extractKeyFromAuthentication(new UsernamePasswordAuthenticationToken("u","p"),"c",Set.of("read")).length());
+        assertEquals(32, generator.extractKeyFromAuthentication(null, null, null).length());
     }
 
     @Test void invalidHashAlgorithmThrows() {

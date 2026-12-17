@@ -162,6 +162,27 @@ class TokenServiceTest {
         assertNull(ReflectionTestUtils.invokeMethod(tokenService, "convertToContractUser", new Object[]{null}));
     }
 
+    @Test void jwtPrincipalNotSecureUser_fallsThroughToOpaque() {
+        String token = "jwt";
+        Authentication authentication = mock(Authentication.class);
+        when(authentication.getPrincipal()).thenReturn("not-secure");
+        OAuth2Authorization authorization = mock(OAuth2Authorization.class);
+        when(authorization.getAttribute(Authentication.class.getName())).thenReturn(authentication);
+        when(authorizationService.findByToken(token, OAuth2TokenType.ACCESS_TOKEN)).thenReturn(authorization);
+        when(valueOperations.get("access_token:jwt")).thenReturn(null);
+        assertThrows(InvalidAccessTokenException.class, () -> tokenService.getUser(token));
+    }
+
+    @Test void opaqueUserIdIntegerBranch() {
+        when(authorizationService.findByToken("op", OAuth2TokenType.ACCESS_TOKEN)).thenReturn(null);
+        Map<String, Object> userReq = opaqueUser();
+        userReq.put("id", Integer.valueOf(18));
+        when(valueOperations.get("access_token:op")).thenReturn(Map.of("UserRequest", userReq));
+        when(userService.decryptUserWithContext(any(), any())).thenReturn(
+                org.egov.user.domain.model.User.builder().id(18L).username("u").roles(Set.of()).build());
+        assertEquals(18L, tokenService.getUser("op").getSecureUser().getUser().getId());
+    }
+
     @Test void getUser_returnsOpaqueDetailWithoutSecureUser() {
         TokenService spy = spy(tokenService);
         doReturn(new UserDetail(null, null)).when(spy).getUserFromOpaqueToken("opaque-null");

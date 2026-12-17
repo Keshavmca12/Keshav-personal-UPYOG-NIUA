@@ -216,4 +216,26 @@ class EncryptionDecryptionUtilTest {
                 Map.of("mapped", Set.of(org.egov.user.domain.model.Role.builder().code("R").build())));
         assertEquals(1, restored.getRoles().size());
     }
+
+    @Test
+    void restoreRoles_singleUserNoPreservedRolesAndPreserveException() {
+        var user = org.egov.user.domain.model.User.builder().uuid("solo").roles(null).build();
+        ReflectionTestUtils.invokeMethod(util, "restoreRolesAfterDecryption", user, Map.of());
+        assertNotNull(user.getRoles());
+
+        var userRestored = org.egov.user.domain.model.User.builder().uuid("solo2").roles(null).build();
+        ReflectionTestUtils.invokeMethod(util, "restoreRolesAfterDecryption", userRestored,
+                Map.of("solo2", Set.of(org.egov.user.domain.model.Role.builder().code("R").build())));
+
+        Map<String, Set<org.egov.user.domain.model.Role>> preserved =
+                ReflectionTestUtils.invokeMethod(util, "preserveRolesBeforeDecryption",
+                        List.of(org.egov.user.domain.model.User.builder().uuid("p").roles(null).build()));
+        assertTrue(preserved.containsKey("p"));
+
+        User enrichUser = User.builder().uuid("caller").type("EMPLOYEE")
+                .roles(List.of(Role.builder().code("OTHER").name("O").id(3L).build())).build();
+        RequestInfo ri = RequestInfo.builder().userInfo(enrichUser).build();
+        ReflectionTestUtils.invokeMethod(util, "getEncrichedandCopiedUserInfo", enrichUser);
+        assertEquals("Address", util.getKeyToDecrypt(new Address(), enrichUser).get("key"));
+    }
 }

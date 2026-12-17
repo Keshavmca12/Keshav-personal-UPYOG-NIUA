@@ -1,0 +1,102 @@
+package org.egov.user.repository.rowmapper;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.egov.user.domain.model.enums.Gender;
+import org.egov.user.domain.model.enums.UserType;
+import org.junit.jupiter.api.Test;
+
+import java.sql.ResultSet;
+import java.sql.ResultSetMetaData;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+class UserResultSetExtractorBranchTest {
+
+    @Test
+    void extractData_coversMergedUsersRolesAddressesAndEnums() throws Exception {
+        UserResultSetExtractor extractor = new UserResultSetExtractor(new ObjectMapper());
+        ResultSetMetaData md = mock(ResultSetMetaData.class);
+        when(md.getColumnCount()).thenReturn(3);
+        when(md.getColumnLabel(1)).thenReturn("id");
+        when(md.getColumnLabel(2)).thenReturn("addr_id");
+        when(md.getColumnLabel(3)).thenReturn("tenantid");
+
+        ResultSet rs = mock(ResultSet.class);
+        when(rs.getMetaData()).thenReturn(md);
+        when(rs.next()).thenReturn(true, true, true, false);
+        when(rs.getLong("id")).thenReturn(1L);
+        stubUser(rs);
+        when(rs.getString("type")).thenReturn("EMPLOYEE");
+        when(rs.getString("bloodgroup")).thenReturn("A_POSITIVE");
+        when(rs.getString("guardianrelation")).thenReturn("FATHER");
+        when(rs.getInt("gender")).thenReturn(0);
+        when(rs.getString("role_code")).thenReturn(null, "ADMIN", "ADMIN");
+        when(rs.getString("role_tenantid")).thenReturn("pb");
+        when(rs.getLong("addr_id")).thenReturn(0L, 9L, 0L);
+        when(rs.getString("addr_type")).thenReturn("PERMANENT");
+        when(rs.getString("addr_address")).thenReturn("a");
+        when(rs.getString("addr_city")).thenReturn("c");
+        when(rs.getString("addr_pincode")).thenReturn("1");
+        when(rs.getLong("addr_userid")).thenReturn(1L);
+        when(rs.getString("addr_tenantid")).thenReturn("pb");
+
+        List<?> users = extractor.extractData(rs);
+        assertEquals(1, users.size());
+    }
+
+    @Test
+    void extractData_genderBranchesAndUnknownEnums() throws Exception {
+        UserResultSetExtractor extractor = new UserResultSetExtractor(new ObjectMapper());
+        ResultSetMetaData md = mock(ResultSetMetaData.class);
+        when(md.getColumnCount()).thenReturn(2);
+        ResultSet rs = mock(ResultSet.class);
+        when(rs.getMetaData()).thenReturn(md);
+        when(rs.next()).thenReturn(true, false);
+        when(rs.getLong("id")).thenReturn(2L);
+        stubUser(rs);
+        when(rs.getString("type")).thenReturn("UNKNOWN");
+        when(rs.getString("bloodgroup")).thenReturn("UNKNOWN");
+        when(rs.getString("guardianrelation")).thenReturn("UNKNOWN");
+        when(rs.getInt("gender")).thenReturn(4);
+        when(rs.getString("role_code")).thenReturn("CITIZEN");
+        when(rs.getString("role_tenantid")).thenReturn("pb");
+        when(rs.getLong("addr_id")).thenReturn(0L);
+
+        var user = extractor.extractData(rs).get(0);
+        assertEquals(Gender.TRANSGENDER, ((org.egov.user.domain.model.User) user).getGender());
+        assertNull(((org.egov.user.domain.model.User) user).getType());
+    }
+
+    private static void stubUser(ResultSet rs) throws Exception {
+        when(rs.getString("tenantid")).thenReturn("pb");
+        when(rs.getString("title")).thenReturn(null);
+        when(rs.getString("salutation")).thenReturn(null);
+        when(rs.getDate("dob")).thenReturn(null);
+        when(rs.getString("locale")).thenReturn(null);
+        when(rs.getString("username")).thenReturn("u");
+        when(rs.getString("password")).thenReturn(null);
+        when(rs.getTimestamp("pwdexpirydate")).thenReturn(null);
+        when(rs.getString("mobilenumber")).thenReturn(null);
+        when(rs.getString("altcontactnumber")).thenReturn(null);
+        when(rs.getString("emailid")).thenReturn(null);
+        when(rs.getBoolean("active")).thenReturn(true);
+        when(rs.getString("name")).thenReturn("n");
+        when(rs.getLong("lastmodifiedby")).thenReturn(1L);
+        when(rs.getTimestamp("lastmodifieddate")).thenReturn(null);
+        when(rs.getString("pan")).thenReturn(null);
+        when(rs.getString("aadhaarnumber")).thenReturn(null);
+        when(rs.getLong("createdby")).thenReturn(1L);
+        when(rs.getTimestamp("createddate")).thenReturn(null);
+        when(rs.getString("guardian")).thenReturn(null);
+        when(rs.getString("signature")).thenReturn(null);
+        when(rs.getBoolean("accountlocked")).thenReturn(false);
+        when(rs.getString("photo")).thenReturn(null);
+        when(rs.getString("identificationmark")).thenReturn(null);
+        when(rs.getString("uuid")).thenReturn("uuid");
+        when(rs.getString("digilockerid")).thenReturn(null);
+        when(rs.getLong("accountlockeddate")).thenReturn(0L);
+        when(rs.getString("alternatemobilenumber")).thenReturn(null);
+    }
+}
