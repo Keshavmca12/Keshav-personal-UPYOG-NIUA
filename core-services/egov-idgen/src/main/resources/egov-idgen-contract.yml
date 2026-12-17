@@ -1,0 +1,95 @@
+openapi: 3.0.1
+info:
+  title: ID Generation service
+  description: Generates identifiers from configured or supplied formats.
+  version: 2.9.0
+servers:
+  - url: /egov-idgen
+    description: Spring servlet context-path
+paths:
+  /id/_generate:
+    post:
+      summary: Generate new identifiers
+      operationId: generateIdResponse
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IdGenerationRequest'
+      responses:
+        '200':
+          description: Identifiers generated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdGenerationResponse'
+        '400':
+          description: Validation failure, CustomException, or unknown error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorRes'
+components:
+  schemas:
+    IdRequest:
+      type: object
+      required:
+        - idName
+        - tenantId
+      properties:
+        idName:
+          type: string
+        tenantId:
+          type: string
+        format:
+          type: string
+        count:
+          type: integer
+          format: int32
+    IdResponse:
+      type: object
+      properties:
+        id:
+          type: string
+    IdGenerationRequest:
+      type: object
+      required:
+        - RequestInfo
+        - idRequests
+      properties:
+        RequestInfo:
+          type: object
+        idRequests:
+          type: array
+          items:
+            $ref: '#/components/schemas/IdRequest'
+    IdGenerationResponse:
+      type: object
+      properties:
+        responseInfo:
+          type: object
+        idResponses:
+          type: array
+          items:
+            $ref: '#/components/schemas/IdResponse'
+    ErrorRes:
+      type: object
+      properties:
+        ResponseInfo:
+          type: object
+        Errors:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+              message:
+                type: string
+              description:
+                type: string
+              params:
+                type: object
+                additionalProperties:
+                  type: string

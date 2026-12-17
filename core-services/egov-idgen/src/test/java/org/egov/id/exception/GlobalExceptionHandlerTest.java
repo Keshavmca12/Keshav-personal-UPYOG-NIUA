@@ -1,92 +1,102 @@
 package org.egov.id.exception;
 
-import lombok.extern.slf4j.Slf4j;
 import org.egov.id.config.PropertiesManager;
 import org.egov.id.model.Error;
 import org.egov.id.model.ErrorRes;
+import org.egov.id.model.IDSeqNotFoundException;
+import org.egov.id.model.IDSeqOverflowException;
+import org.egov.id.model.InvalidIDFormatException;
+import org.egov.id.model.RequestInfo;
 import org.egov.id.model.ResponseInfo;
 import org.egov.id.model.ResponseStatusEnum;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.validation.BeanPropertyBindingResult;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.context.request.ServletWebRequest;
 
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
 
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
-
-@Slf4j
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
 class GlobalExceptionHandlerTest {
 
-    @Mock
-    private PropertiesManager propertiesManager;
+	@Mock
+	private PropertiesManager propertiesManager;
 
-    void testUnknownException() {
-        GlobalExceptionHandler globalExceptionHandler = new GlobalExceptionHandler();
-        Exception ex = new Exception("An error occurred");
-        ErrorRes actualUnknownExceptionResult = globalExceptionHandler.unknownException(ex,
-                new ServletWebRequest(new MockHttpServletRequest()));
-        List<Error> errors = actualUnknownExceptionResult.getErrors();
-        assertEquals(1, errors.size());
-        ResponseInfo responseInfo = actualUnknownExceptionResult.getResponseInfo();
-        assertNull(responseInfo.getVer());
-        assertNull(responseInfo.getApiId());
-        assertNull(responseInfo.getResMsgId());
-        assertEquals(ResponseStatusEnum.FAILED, responseInfo.getStatus());
-        assertNull(responseInfo.getMsgId());
-        assertNull(responseInfo.getTs());
-        Error getResult = errors.get(0);
-        assertTrue(getResult.getFileds().isEmpty());
-        assertEquals("An error occurred", getResult.getMessage());
-        assertEquals("400 BAD_REQUEST", getResult.getCode());
-        assertNull(getResult.getDescription());
-    }
+	private GlobalExceptionHandler globalExceptionHandler;
 
-    @Test
-    void testUnknownExceptionNull() {
-        GlobalExceptionHandler globalExceptionHandler = new GlobalExceptionHandler();
-        Exception ex = new Exception("nullValue");
-        ErrorRes actualUnknownExceptionResult = globalExceptionHandler.unknownException(ex,
-                new ServletWebRequest(new MockHttpServletRequest()));
-        List<Error> errors = actualUnknownExceptionResult.getErrors();
-        assertEquals(1, errors.size());
-        ResponseInfo responseInfo = actualUnknownExceptionResult.getResponseInfo();
-        assertNull(responseInfo.getVer());
-        assertNull(responseInfo.getApiId());
-        assertNull(responseInfo.getResMsgId());
-        assertEquals(ResponseStatusEnum.FAILED, responseInfo.getStatus());
-        assertNull(responseInfo.getMsgId());
-        assertNull(responseInfo.getTs());
-        Error getResult = errors.get(0);
-        assertTrue(getResult.getFileds().isEmpty());
-        assertEquals("nullValue", getResult.getMessage());
-        assertEquals("400 BAD_REQUEST", getResult.getCode());
-        assertNull(getResult.getDescription());
-    }
+	@BeforeEach
+	void setUp() {
+		when(propertiesManager.getInvalidInput()).thenReturn("Invalid input");
+		globalExceptionHandler = new GlobalExceptionHandler(propertiesManager);
+	}
 
-    @Test
-    void testUnknownExceptionIDSeqNotFoundException() {
-        GlobalExceptionHandler globalExceptionHandler = new GlobalExceptionHandler();
-        Exception ex = new Exception("IDSeqNotFoundException");
-        ErrorRes actualUnknownExceptionResult = globalExceptionHandler.unknownException(ex,
-                new ServletWebRequest(new MockHttpServletRequest()));
-        List<Error> errors = actualUnknownExceptionResult.getErrors();
-        assertEquals(1, errors.size());
-        ResponseInfo responseInfo = actualUnknownExceptionResult.getResponseInfo();
-        assertNull(responseInfo.getVer());
-        assertNull(responseInfo.getApiId());
-        assertNull(responseInfo.getResMsgId());
-        assertEquals(ResponseStatusEnum.FAILED, responseInfo.getStatus());
-        assertNull(responseInfo.getMsgId());
-        assertNull(responseInfo.getTs());
-        Error getResult = errors.get(0);
-        assertTrue(getResult.getFileds().isEmpty());
-        assertEquals("IDSeqNotFoundException", getResult.getMessage());
-        assertEquals("400 BAD_REQUEST", getResult.getCode());
-        assertNull(getResult.getDescription());
-    }
+	@Test
+	void processValidationError_returnsFieldErrors() {
+		Object target = new Object();
+		BeanPropertyBindingResult bindingResult = new BeanPropertyBindingResult(target, "target");
+		bindingResult.addError(new FieldError("target", "tenantId", "must not be null"));
+		MethodArgumentNotValidException ex = new MethodArgumentNotValidException(null, bindingResult);
+
+		ErrorRes errorRes = globalExceptionHandler.processValidationError(ex);
+
+		assertThat(errorRes.getErrors()).hasSize(1);
+		assertThat(errorRes.getErrors().get(0).getFileds()).containsEntry("tenantId", "must not be null");
+		assertThat(errorRes.getResponseInfo().getStatus()).isEqualTo(ResponseStatusEnum.FAILED);
+	}
+
+	@Test
+	void unknownException_handlesGenericException() {
+		ErrorRes errorRes = globalExceptionHandler.unknownException(new Exception("boom"),
+				new ServletWebRequest(new MockHttpServletRequest()));
+
+		assertThat(errorRes.getErrors().get(0).getMessage()).isEqualTo("boom");
+		assertThat(errorRes.getResponseInfo().getStatus()).isEqualTo(ResponseStatusEnum.FAILED);
+	}
+
+	@Test
+	void unknownException_handlesTypedIdExceptions() {
+		RequestInfo requestInfo = new RequestInfo();
+		requestInfo.setApiId("api");
+		requestInfo.setVer("1.0");
+		requestInfo.setMsgId("msg");
+
+		ErrorRes invalidFormat = globalExceptionHandler.unknownException(
+				new InvalidIDFormatException("bad format", requestInfo),
+				new ServletWebRequest(new MockHttpServletRequest()));
+		assertResponseFromRequestInfo(invalidFormat, "bad format");
+
+		ErrorRes overflow = globalExceptionHandler.unknownException(
+				new IDSeqOverflowException("overflow", requestInfo),
+				new ServletWebRequest(new MockHttpServletRequest()));
+		assertResponseFromRequestInfo(overflow, "overflow");
+
+		ErrorRes notFound = globalExceptionHandler.unknownException(
+				new IDSeqNotFoundException("missing seq", requestInfo),
+				new ServletWebRequest(new MockHttpServletRequest()));
+		assertResponseFromRequestInfo(notFound, "missing seq");
+	}
+
+	private static void assertResponseFromRequestInfo(ErrorRes errorRes, String expectedMessage) {
+		List<Error> errors = errorRes.getErrors();
+		ResponseInfo responseInfo = errorRes.getResponseInfo();
+		assertThat(errors).hasSize(1);
+		assertThat(errors.get(0).getMessage()).isEqualTo(expectedMessage);
+		assertThat(responseInfo.getApiId()).isEqualTo("api");
+		assertThat(responseInfo.getVer()).isEqualTo("1.0");
+		assertThat(responseInfo.getMsgId()).isEqualTo("msg");
+		assertThat(responseInfo.getTs()).isNotNull();
+		assertThat(responseInfo.getStatus()).isEqualTo(ResponseStatusEnum.FAILED);
+	}
 }
-
