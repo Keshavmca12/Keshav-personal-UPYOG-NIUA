@@ -1,0 +1,88 @@
+package org.egov.user.domain.service.utils;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.egov.common.contract.request.RequestInfo;
+import org.egov.common.contract.request.Role;
+import org.egov.common.contract.request.User;
+import org.egov.encryption.EncryptionService;
+import org.egov.encryption.audit.AuditService;
+import org.egov.tracer.model.CustomException;
+import org.egov.user.domain.model.Address;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.util.*;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class EncryptionDecryptionUtilTest {
+
+    @Mock private EncryptionService encryptionService;
+    @Mock private AuditService auditService;
+    private ObjectMapper objectMapper;
+    private EncryptionDecryptionUtil util;
+
+    @BeforeEach
+    void setUp() {
+        objectMapper = new ObjectMapper();
+        util = new EncryptionDecryptionUtil(encryptionService);
+        ReflectionTestUtils.setField(util, "auditService", auditService);
+        ReflectionTestUtils.setField(util, "objectMapper", objectMapper);
+        ReflectionTestUtils.setField(util, "stateLevelTenantId", "pb");
+        ReflectionTestUtils.setField(util, "abacEnabled", true);
+    }
+
+    @Test void encryptNull() { assertNull(util.encryptObject(null, "User", Map.class)); }
+
+    @Test void encryptSuccess() throws Exception {
+        var encrypted = objectMapper.createObjectNode().put("name", "enc");
+        doReturn(encrypted).when(encryptionService).encryptJson(any(), eq("User"), eq("pb"));
+        var result = util.encryptObject(Map.of("name", "n"), "User", Map.class);
+        assertEquals("enc", result.get("name"));
+    }
+
+    @Test void encryptFailure() throws Exception {
+        doThrow(new RuntimeException("x")).when(encryptionService).encryptJson(any(), anyString(), anyString());
+        assertEquals("ENCRYPTION_ERROR", assertThrows(CustomException.class,
+                () -> util.encryptObject("x", "User", String.class)).getCode());
+    }
+
+    @Test void decryptPlainUser() {
+        var user = org.egov.user.domain.model.User.builder().uuid("u").mobileNumber("plain").build();
+        assertSame(user, util.decryptObject(user, "User", org.egov.user.domain.model.User.class, null));
+    }
+
+    @Test void decryptEncryptedUser() throws Exception {
+        var enc = org.egov.user.domain.model.User.builder().uuid("u").mobileNumber("1|c").roles(
+                new HashSet<>(List.of(org.egov.user.domain.model.Role.builder().code("ADMIN").build()))).build();
+        var dec = org.egov.user.domain.model.User.builder().uuid("u").mobileNumber("plain").build();
+        doReturn(List.of(dec)).when(encryptionService).decryptJson(any(), any(), anyString(), anyString(), any());
+        org.egov.user.domain.model.User out = util.decryptObject(enc, "User", org.egov.user.domain.model.User.class,
+                RequestInfo.builder().userInfo(User.builder().uuid("o").type("EMPLOYEE").roles(new ArrayList<>()).build()).build());
+        assertEquals("plain", out.getMobileNumber());
+        assertEquals(1, out.getRoles().size());
+    }
+
+    @Test void decryptFailure() throws Exception {
+        var enc = org.egov.user.domain.model.User.builder().mobileNumber("2|c").build();
+        doThrow(new RuntimeException()).when(encryptionService).decryptJson(any(), any(), anyString(), anyString(), any());
+        assertEquals("DECRYPTION_ERROR", assertThrows(CustomException.class,
+                () -> util.decryptObject(enc, "User", org.egov.user.domain.model.User.class, null)).getCode());
+    }
+
+    @Test void selfAndKeyHelpers() {
+        var du = org.egov.user.domain.model.User.builder().uuid("same").build();
+        assertTrue(util.isUserDecryptingForSelf(du, User.builder().uuid("same").build()));
+        ReflectionTestUtils.setField(util, "abacEnabled", false);
+        assertEquals("AbacDisabled", util.getKeyToDecrypt(du, User.builder().build()).get("purpose"));
+        ReflectionTestUtils.setField(util, "abacEnabled", true);
+        assertEquals("Address", util.getKeyToDecrypt(new Address(), User.builder().build()).get("key"));
+    }
+}

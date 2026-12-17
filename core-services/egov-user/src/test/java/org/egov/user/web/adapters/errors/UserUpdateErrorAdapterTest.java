@@ -1,54 +1,28 @@
 package org.egov.user.web.adapters.errors;
 
-import org.egov.common.contract.response.ErrorField;
-import org.egov.common.contract.response.ErrorResponse;
 import org.egov.user.domain.model.User;
-import org.mockito.Mock;
-import org.springframework.boot.test.context.SpringBootTest;
-
-import java.util.List;
-
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.when;
 
-@SpringBootTest
-public class UserUpdateErrorAdapterTest {
+@ExtendWith(MockitoExtension.class)
+class UserUpdateErrorAdapterTest {
+    @Mock User user;
+    UserUpdateErrorAdapter adapter;
 
-    @Mock
-    private User user;
+    @BeforeEach void init() { adapter = new UserUpdateErrorAdapter(); }
 
-    private UserUpdateErrorAdapter errorAdapter;
-
-    @BeforeEach
-    public void before() {
-        errorAdapter = new UserUpdateErrorAdapter();
-    }
-
-//    @Test
-    public void test_should_set_error_when_roles_missing() {
+    @Test void errors() {
         when(user.isTenantIdAbsent()).thenReturn(true);
-
-        final ErrorResponse errorResponse = errorAdapter.adapt(user);
-
-        assertNotNull(errorResponse);
-        final List<ErrorField> errorFields = errorResponse.getError().getFields();
-        assertEquals(1, errorFields.size());
-        assertEquals("core-user.TENANT_MANDATORY", errorFields.get(0).getCode());
-        assertEquals("tenantId", errorFields.get(0).getField());
-        assertEquals("Tenant is required", errorFields.get(0).getMessage());
+        when(user.isPermanentAddressInvalid()).thenReturn(true);
+        when(user.isCorrespondenceAddressInvalid()).thenReturn(true);
+        assertEquals(3, adapter.adapt(user).getError().getFields().size());
     }
 
-//    @Test
-    public void test_should_not_set_errors_when_model_is_valid() {
-        final ErrorResponse errorResponse = errorAdapter.adapt(user);
-
-        assertNotNull(errorResponse);
-        final List<ErrorField> errorFields = errorResponse.getError().getFields();
-        assertEquals(0, errorFields.size());
-    }
-
+    @Test void none() { assertEquals(0, adapter.adapt(user).getError().getFields().size()); }
 }
