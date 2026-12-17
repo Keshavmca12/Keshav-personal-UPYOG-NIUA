@@ -64,6 +64,24 @@ class WebModelsTest {
     }
 
     @Test
+    void bulkIngestJobRequestAndProducerPojo() {
+        BulkIngestJob job = BulkIngestJob.builder()
+                .id("id-1").fileName("f.psv").stateCode("pb").status("COMPLETED")
+                .totalRowsProcessed(10).failedRowsCount(1).createdTime(1L).lastModifiedTime(2L)
+                .build();
+        BulkIngestJobRequest jobRequest = BulkIngestJobRequest.builder().bulkIngestJob(job).build();
+        BulkIngestInitResponse response = BulkIngestInitResponse.builder()
+                .status("SUCCESS").statusCode(1).message("ok").build();
+        ProducerPOJO pojo = ProducerPOJO.builder()
+                .requestInfo(RequestInfo.builder().apiId("api").build())
+                .records(List.of())
+                .build();
+        assertEquals(job, jobRequest.getBulkIngestJob());
+        assertEquals("ok", response.getMessage());
+        assertEquals("api", pojo.getRequestInfo().getApiId());
+    }
+
+    @Test
     void miscModels() {
         AckEntity ack = AckEntity.builder().uuid("u").datakey("k").build();
         IngestAckData ackData = IngestAckData.builder().ackEntities(List.of(ack)).build();

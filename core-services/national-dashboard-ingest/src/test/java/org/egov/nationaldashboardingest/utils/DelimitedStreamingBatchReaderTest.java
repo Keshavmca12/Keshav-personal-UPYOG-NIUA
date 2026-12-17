@@ -198,4 +198,61 @@ class DelimitedStreamingBatchReaderTest {
         delimitedStreamingBatchReader.processDelimitedFileInBatches(tempFile, null, batch -> batches.add(new ArrayList<>(batch)));
         assertEquals(2, batches.size());
     }
+
+    @Test
+    void testProcessDelimitedFileInBatches_semicolonDelimiter() throws IOException {
+        File tempFile = File.createTempFile("semi_", ".csv");
+        tempFile.deleteOnExit();
+        try (FileWriter writer = new FileWriter(tempFile)) {
+            writer.write("date;module;state;ulb;ward;region;assessments\n");
+            writer.write("15-09-2024;PT;pg;pg.citya;W1;R;3\n");
+        }
+        List<IngestRowData> rows = new ArrayList<>();
+        assertEquals(1, delimitedStreamingBatchReader.processDelimitedFileInBatches(tempFile, null, rows::addAll));
+        assertEquals("PT", rows.get(0).getData().getModule());
+    }
+
+    @Test
+    void testProcessDelimitedFileInBatches_metricsJsonColumn() throws IOException {
+        File tempFile = File.createTempFile("metrics_json_", ".csv");
+        tempFile.deleteOnExit();
+        try (FileWriter writer = new FileWriter(tempFile)) {
+            writer.write("date|module|state|ulb|ward|region|metrics_json\n");
+            writer.write("15-09-2024|PGR|pb|pb.city|W1|R|{\"assessments\":7}\n");
+        }
+        List<IngestRowData> rows = new ArrayList<>();
+        int count = delimitedStreamingBatchReader.processDelimitedFileInBatches(tempFile, "|", rows::addAll);
+        assertEquals(1, count);
+        assertFalse(rows.isEmpty());
+        Object assessments = rows.get(0).getData().getMetrics().get("assessments");
+        assertNotNull(assessments);
+        assertEquals(7, ((Number) assessments).intValue());
+    }
+
+    @Test
+    void testProcessDelimitedFileInBatches_twoPartBucketHeader() throws IOException {
+        File tempFile = File.createTempFile("two_part_", ".csv");
+        tempFile.deleteOnExit();
+        try (FileWriter writer = new FileWriter(tempFile)) {
+            writer.write("date,module,state,ulb,ward,region,cess.RESIDENTIAL\n");
+            writer.write("15-09-2024,PT,pg,pg.citya,W1,R,5.5\n");
+        }
+        List<IngestRowData> rows = new ArrayList<>();
+        delimitedStreamingBatchReader.processDelimitedFileInBatches(tempFile, null, rows::addAll);
+        List<Map<String, Object>> cess = (List<Map<String, Object>>) rows.get(0).getData().getMetrics().get("cess");
+        assertEquals("usageCategory", cess.get(0).get("groupBy"));
+    }
+
+    @Test
+    void testProcessDelimitedFileInBatches_longNumericValue() throws IOException {
+        File tempFile = File.createTempFile("long_val_", ".csv");
+        tempFile.deleteOnExit();
+        try (FileWriter writer = new FileWriter(tempFile)) {
+            writer.write("date,module,state,ulb,ward,region,assessments\n");
+            writer.write("15-09-2024,PGR,pb,pb.city,W1,R,9223372036854775807\n");
+        }
+        List<IngestRowData> rows = new ArrayList<>();
+        delimitedStreamingBatchReader.processDelimitedFileInBatches(tempFile, null, rows::addAll);
+        assertEquals(9223372036854775807L, rows.get(0).getData().getMetrics().get("assessments"));
+    }
 }

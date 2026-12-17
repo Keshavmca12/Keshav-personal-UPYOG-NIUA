@@ -50,4 +50,24 @@ class IngestUtilTest {
         ingestUtil.enrichMetaDataInBaseDocumentStructureForMasterDataIngest(node, md);
         assertEquals("2020-21", node.get("financialYear").asText());
     }
+
+    @Test
+    void enrichMetaDataForMasterDataIngest_withAuditDetails() {
+        ObjectNode node = mapper.createObjectNode();
+        var audit = org.egov.nationaldashboardingest.web.models.AuditDetails.builder()
+                .createdBy("u").lastModifiedBy("u").createdTime(1L).lastModifiedTime(2L).build();
+        MasterData md = MasterData.builder().module("PT").region("r").state("s").ulb("u")
+                .financialYear("2020-21").metrics(new java.util.HashMap<>()).auditDetails(audit).build();
+        ingestUtil.enrichMetaDataInBaseDocumentStructureForMasterDataIngest(node, md);
+        assertEquals("u", node.get("createdBy").asText());
+    }
+
+    @Test
+    void enrichMetaDataForDataIngest_withoutAuditDetails() {
+        ObjectNode node = mapper.createObjectNode();
+        Data data = Data.builder().date("01-01-2020").module("COMMON").region("r").state("s")
+                .ulb("u").ward("w").metrics(new java.util.HashMap<>()).build();
+        ingestUtil.enrichMetaDataInBaseDocumentStructureForDataIngest(node, data);
+        assertFalse(node.has("createdBy"));
+    }
 }

@@ -78,8 +78,45 @@ class CustomIndexRequestDecoratorImplTest {
     }
 
     @Test
+    void createFlattenedMasterDataRequest_withArrayMetrics() {
+        MasterData md = IngestTestFixtures.validMasterData();
+        HashMap<String, Object> metrics = new HashMap<>(md.getMetrics());
+        HashMap<String, Object> group = new HashMap<>();
+        group.put("groupBy", "usageCategory");
+        group.put("buckets", List.of(Map.of("name", "A", "value", 5)));
+        metrics.put("noOfProperties", List.of(group));
+        md.setMetrics(metrics);
+        List<String> docs = decorator.createFlattenedMasterDataRequest(md);
+        assertTrue(docs.size() >= 1);
+    }
+
+    @Test
     void toCamelCaseStatic() {
         assertEquals("Hello World", CustomIndexRequestDecoratorImpl.toCamelCase("hello world"));
         assertNull(CustomIndexRequestDecoratorImpl.toCamelCase(null));
+        assertEquals("", CustomIndexRequestDecoratorImpl.toCamelCase(""));
+    }
+
+    @Test
+    void createFlattenedIndexRequest_usageCategoryCamelCasesBucketName() {
+        HashMap<String, Object> metrics = new HashMap<>();
+        metrics.put("todaysCollection", List.of(Map.of(
+                "groupBy", "usageCategory",
+                "buckets", List.of(Map.of("name", "residential mixed", "value", 10))
+        )));
+        Data ptData = Data.builder()
+                .date("01-01-2020").module("PT").ward("w").ulb("pg").region("r").state("Punjab")
+                .metrics(metrics).build();
+        List<JsonNode> docs = decorator.createFlattenedIndexRequest(ptData);
+        assertFalse(docs.isEmpty());
+    }
+
+    @Test
+    void createFlattenedIndexRequestForCommon_onlyScalars() {
+        Data scalarOnly = Data.builder()
+                .date("01-01-2020").module("COMMON").ward("w").ulb("pg").region("r").state("Punjab")
+                .metrics(new HashMap<>(Map.of("onboardedUlbsCount", 3))).build();
+        List<JsonNode> docs = decorator.createFlattenedIndexRequestForCommon(scalarOnly);
+        assertEquals(1, docs.size());
     }
 }

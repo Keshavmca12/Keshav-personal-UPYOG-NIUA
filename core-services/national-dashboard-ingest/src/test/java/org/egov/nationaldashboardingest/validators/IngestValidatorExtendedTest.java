@@ -25,7 +25,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.lenient;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class IngestValidatorExtendedTest {
@@ -144,5 +145,97 @@ class IngestValidatorExtendedTest {
         User user = User.builder().tenantId("pb.amritsar").roles(Collections.emptyList()).build();
         var req = IngestTestFixtures.masterDataRequest(md, RequestInfo.builder().userInfo(user).build());
         assertDoesNotThrow(() -> validator.verifyCrossStateMasterDataRequest(req));
+    }
+
+    @Test
+    void verifyCrossStateRequest_unauthorizedUuidThrows() {
+        Data data = IngestTestFixtures.validCommonData();
+        data.setState("Punjab");
+        RequestInfo ri = IngestTestFixtures.requestInfoWithUuid("unknown-uuid", "pg");
+        assertThrows(CustomException.class, () -> validator.verifyCrossStateRequest(data, ri));
+    }
+
+    @Test
+    void verifyCrossStateMasterDataRequest_adaptorRoleSkipsValidation() {
+        MasterData md = IngestTestFixtures.validMasterData();
+        md.setUlb("other.ulb");
+        User user = User.builder().tenantId("pb.citya")
+                .roles(List.of(Role.builder().code("NDA_SYSTEM").build())).build();
+        var req = IngestTestFixtures.masterDataRequest(md, RequestInfo.builder().userInfo(user).build());
+        assertDoesNotThrow(() -> validator.verifyCrossStateMasterDataRequest(req));
+    }
+
+    @Test
+    void verifyIfDataAlreadyIngested_duplicateInPayload() {
+        Data d1 = IngestTestFixtures.validCommonData();
+        Data d2 = IngestTestFixtures.validCommonData();
+        assertThrows(CustomException.class, () -> validator.verifyIfDataAlreadyIngested(List.of(d1, d2)));
+    }
+
+    @Test
+    void verifyIfDataAlreadyIngested_replacesColonInWard() {
+        Data data = IngestTestFixtures.validCommonData();
+        data.setWard("Ward:A");
+        when(dataRepository.findIfRecordExists(anyList())).thenReturn(false);
+        assertDoesNotThrow(() -> validator.verifyIfDataAlreadyIngested(List.of(data)));
+        assertFalse(data.getWard().contains(":"));
+    }
+
+    @Test
+    void verifyFinancialYear_invalidFormat() {
+        MasterData md = IngestTestFixtures.validMasterData();
+        md.setFinancialYear("2020");
+        assertThrows(CustomException.class, () -> validator.verifyMasterDataStructure(md));
+    }
+
+    @Test
+    void verifyPropertyType_fetchesFromMdms() {
+        Map<String, Object> response = Map.of("MdmsRes", Map.of("tenant", Map.of("propertyType",
+                List.of(Map.of("code", "RESIDENTIAL")))));
+        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(response);
+        Set<String> codes = validator.verifyPropertyType(IngestTestFixtures.requestInfoWithUuid(IngestTestFixtures.SUPER_UUID, "pg"),
+                List.of(IngestTestFixtures.validCommonData()));
+        assertTrue(codes.contains("RESIDENTIAL"));
+    }
+
+    @Test
+    void verifyPaymentChannel_fetchesFromMdms() {
+        Map<String, Object> response = Map.of("MdmsRes", Map.of("common-masters", Map.of("PaymentChannel",
+                List.of(Map.of("code", "COUNTER")))));
+        when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(response);
+        Set<String> codes = validator.verifyPaymentChannel(IngestTestFixtures.requestInfoWithUuid(IngestTestFixtures.SUPER_UUID, "pg"),
+                List.of(IngestTestFixtures.validCommonData()));
+        assertTrue(codes.contains("COUNTER"));
+    }
+
+    @Test
+    void stateListMDMS_buildsUlbListPerState() {
+        Map<String, Object> userResponse = Map.of("MdmsRes", Map.of("tenant", Map.of("nationalInfoUser", List.of(
+                Map.of("stateCode", "PB", "emailId", "a@b.com", "NodalOfficerName", "Officer")
+        ))));
+        Map<String, Object> infoResponse = Map.of("MdmsRes", Map.of("tenant", Map.of("nationalInfo", List.of(
+                Map.of("stateCode", "PB", "code", "pb.citya")
+        ))));
+        when(restTemplate.postForObject(anyString(), any(), eq(Map.class)))
+                .thenReturn(userResponse)
+                .thenReturn(infoResponse);
+        var map = validator.stateListMDMS(IngestTestFixtures.requestInfoWithUuid(IngestTestFixtures.SUPER_UUID, "pg"));
+        assertEquals("a@b.com", map.get("PB").get("email"));
+        assertEquals(List.of("pb.citya"), map.get("PB").get("ULBs"));
+    }
+
+    @Test
+    void verifyIfMasterDataAlreadyIngested_whenFoundThrows() {
+        when(applicationProperties.getElasticSearchHost()).thenReturn("http://es");
+        when(applicationProperties.getMasterDataIndex()).thenReturn("master");
+        when(repository.findIfRecordAlreadyExists(any())).thenReturn(1);
+        assertThrows(CustomException.class,
+                () -> validator.verifyIfMasterDataAlreadyIngested(IngestTestFixtures.validMasterData()));
+    }
+
+    @Test
+    void toCamelCase_handlesNullAndEmpty() {
+        assertNull(IngestValidator.toCamelCase(null));
+        assertEquals("", IngestValidator.toCamelCase(""));
     }
 }

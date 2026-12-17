@@ -6,8 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.*;
 
 class NationalDashboardIngestApplicationTest {
 
@@ -28,5 +27,16 @@ class NationalDashboardIngestApplicationTest {
     @Test
     void trustSelfSignedSSL_doesNotThrow() {
         assertDoesNotThrow(NationalDashboardIngestApplication::trustSelfSignedSSL);
+        assertDoesNotThrow(NationalDashboardIngestApplication::trustSelfSignedSSL);
+    }
+
+    @Test
+    void objectMapper_multipleCallsConsistent() {
+        NationalDashboardIngestApplication app = new NationalDashboardIngestApplication();
+        ReflectionTestUtils.setField(app, "timeZone", "Asia/Kolkata");
+        var m1 = app.objectMapper();
+        var m2 = app.objectMapper();
+        assertNotEquals(m1, m2);
+        assertEquals("Asia/Kolkata", m1.getSerializationConfig().getTimeZone().getID());
     }
 }

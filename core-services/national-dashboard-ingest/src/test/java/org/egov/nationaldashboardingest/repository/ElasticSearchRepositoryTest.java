@@ -87,4 +87,38 @@ class ElasticSearchRepositoryTest {
         elasticSearchRepository.pushDataToKafkaConnector(Map.of("idx", List.of(node)));
         verify(producer).push(eq("persist-national-records"), any());
     }
+
+    @Test
+    void pushDataToKafkaConnector_chunksLargeBatch() throws Exception {
+        when(applicationProperties.getMaxDataSizeKafka()).thenReturn(2);
+        var n1 = objectMapper.readTree("{\"a\":1}");
+        var n2 = objectMapper.readTree("{\"a\":2}");
+        var n3 = objectMapper.readTree("{\"a\":3}");
+        elasticSearchRepository.pushDataToKafkaConnector(Map.of("idx", List.of(n1, n2, n3)));
+        verify(producer, org.mockito.Mockito.times(2)).push(eq("persist-national-records"), any());
+    }
+
+    @Test
+    void indexFlattenedDataToES_errorsFlagThrows() {
+        Map<String, Object> responseBody = Map.of("body", Map.of("errors", true));
+        when(restTemplate.postForEntity(anyString(), any(), eq(Map.class)))
+                .thenReturn(ResponseEntity.ok(responseBody));
+        assertThrows(CustomException.class,
+                () -> elasticSearchRepository.indexFlattenedDataToES(Map.of("idx", List.of("{\"a\":1}"))));
+    }
+
+    @Test
+    void indexFlattenedDataToES_esDownOnIndex() {
+        when(restTemplate.postForEntity(contains("/_bulk"), any(), eq(Map.class)))
+                .thenThrow(new ResourceAccessException("down"));
+        assertThrows(CustomException.class,
+                () -> elasticSearchRepository.indexFlattenedDataToES(Map.of("idx", List.of("{\"a\":1}"))));
+    }
+
+    @Test
+    void findIfRecordAlreadyExists_genericException() {
+        when(restTemplate.postForEntity(anyString(), any(), eq(Map.class))).thenThrow(new RuntimeException("bad"));
+        assertThrows(CustomException.class,
+                () -> elasticSearchRepository.findIfRecordAlreadyExists(new StringBuilder("http://es")));
+    }
 }

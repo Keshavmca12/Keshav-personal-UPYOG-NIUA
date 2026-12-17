@@ -63,6 +63,28 @@ class MetricIngestControllerTest {
     }
 
     @Test
+    void resolveCorrelationId_blankReturnsNull() throws Exception {
+        IngestRequest request = IngestTestFixtures.ingestRequest(
+                IngestTestFixtures.validCommonData(),
+                RequestInfo.builder().correlationId("   ").build());
+        var m = MetricIngestController.class.getDeclaredMethod("resolveCorrelationId", IngestRequest.class);
+        m.setAccessible(true);
+        assertNull(m.invoke(controller, request));
+    }
+
+    @Test
+    void resolveTenantId_fromRequestInfoUser() throws Exception {
+        IngestRequest request = IngestRequest.builder()
+                .requestInfo(RequestInfo.builder().userInfo(
+                        org.egov.common.contract.request.User.builder().tenantId("tenant-x").build()).build())
+                .ingestData(List.of())
+                .build();
+        var method = MetricIngestController.class.getDeclaredMethod("resolveTenantId", IngestRequest.class);
+        method.setAccessible(true);
+        assertEquals("tenant-x", method.invoke(controller, request));
+    }
+
+    @Test
     void resolveTenantId_fromDataUlb() throws Exception {
         IngestRequest request = IngestTestFixtures.ingestRequest(
                 IngestTestFixtures.validCommonData(),

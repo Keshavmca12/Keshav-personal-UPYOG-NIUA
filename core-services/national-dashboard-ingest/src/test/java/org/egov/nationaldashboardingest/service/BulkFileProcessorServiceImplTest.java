@@ -91,6 +91,28 @@ class BulkFileProcessorServiceImplTest {
     }
 
     @Test
+    void processBulkFile_processesCsvViaDelimitedReader() throws Exception {
+        BulkIngestInitDetail detail = BulkIngestInitDetail.builder().fileName("f.csv").stateCode("pb").build();
+        when(bulkIngestJobRepository.findByFileName("f.csv")).thenReturn(Optional.empty());
+        File temp = File.createTempFile("bulk", ".csv");
+        when(s3FileDownloader.downloadFileFromS3("f.csv")).thenReturn(temp);
+        when(delimitedStreamingBatchReader.processDelimitedFileInBatches(any(), any(), any())).thenReturn(4);
+
+        bulkFileProcessorService.processBulkFile(detail);
+        verify(delimitedStreamingBatchReader).processDelimitedFileInBatches(eq(temp), isNull(), any());
+    }
+
+    @Test
+    void processBulkFile_downloadExceptionMarksFailed() throws Exception {
+        BulkIngestInitDetail detail = new BulkIngestInitDetail("f.xlsx", "pb");
+        when(bulkIngestJobRepository.findByFileName("f.xlsx")).thenReturn(Optional.empty());
+        when(s3FileDownloader.downloadFileFromS3("f.xlsx")).thenThrow(new RuntimeException("s3 down"));
+
+        bulkFileProcessorService.processBulkFile(detail);
+        verify(bulkIngestJobRepository).updateJobStatus(any(), eq(BulkIngestConstants.JOB_STATUS_FAILED), eq(0), eq(0), anyLong());
+    }
+
+    @Test
     void processBulkFile_processesDelimitedFile() throws Exception {
         BulkIngestInitDetail detail = BulkIngestInitDetail.builder().fileName("f.psv").stateCode("pb").delimiter("|").build();
         when(bulkIngestJobRepository.findByFileName("f.psv")).thenReturn(Optional.empty());
