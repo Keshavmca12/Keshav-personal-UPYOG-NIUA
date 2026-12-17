@@ -14,8 +14,8 @@
     <log4j2.version>2.21.1</log4j2.version>
     <java.version>17</java.version>
     <lombok.version>1.18.30</lombok.version>
-    <jacoco.line.coverage.ratio>0.92</jacoco.line.coverage.ratio>
-    <jacoco.branch.coverage.ratio>0.71</jacoco.branch.coverage.ratio>
+    <jacoco.line.coverage.ratio>1.0</jacoco.line.coverage.ratio>
+    <jacoco.branch.coverage.ratio>1.0</jacoco.branch.coverage.ratio>
   </properties>
   <dependencyManagement>
 	    <dependencies>
