@@ -9,8 +9,11 @@ import static org.junit.Assert.*;
 public class ReceiptResTest {
 
     @Test
-    public void testInstantiation() {
-        // minimal coverage
+    public void testNoArgsConstructorAndSetters() {
+        ReceiptRes res = new ReceiptRes();
+        res.setReceipts(java.util.Collections.emptyList());
+        assertNotNull(res.getReceipts());
+        assertTrue(res.toString().contains("ReceiptRes"));
     }
 
 }

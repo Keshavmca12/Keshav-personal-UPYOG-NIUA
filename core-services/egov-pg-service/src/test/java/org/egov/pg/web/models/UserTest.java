@@ -22,4 +22,22 @@ public class UserTest {
         built.setEmailId("test");
     }
 
+    @Test
+    public void testCopyConstructorFromContractUser() {
+        org.egov.common.contract.request.User contractUser = org.egov.common.contract.request.User.builder()
+                .id(1L)
+                .uuid("uuid")
+                .name("Name")
+                .userName("user")
+                .mobileNumber("9999999999")
+                .emailId("a@b.com")
+                .tenantId("pb")
+                .build();
+        User user = new User(contractUser);
+        assertEquals(Long.valueOf(1L), user.getId());
+        assertEquals("uuid", user.getUuid());
+        assertEquals("Name", user.getName());
+        assertEquals("pb", user.getTenantId());
+    }
+
 }

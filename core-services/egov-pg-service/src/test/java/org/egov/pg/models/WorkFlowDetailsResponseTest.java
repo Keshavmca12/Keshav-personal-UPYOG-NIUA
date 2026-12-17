@@ -9,8 +9,16 @@ import static org.junit.Assert.*;
 public class WorkFlowDetailsResponseTest {
 
     @Test
-    public void testInstantiation() {
-        // minimal coverage
+    public void testGettersAndSetters() {
+        WorkFlowDetailsResponse response = new WorkFlowDetailsResponse();
+        response.setTenantId("pb");
+        response.setAction("FORWARD");
+        response.setState("PENDING");
+        response.setReceiptHeaderId(1L);
+        response.setUser(99L);
+        assertEquals("pb", response.getTenantId());
+        assertEquals("FORWARD", response.getAction());
+        assertEquals(1L, response.getReceiptHeaderId());
     }
 
 }

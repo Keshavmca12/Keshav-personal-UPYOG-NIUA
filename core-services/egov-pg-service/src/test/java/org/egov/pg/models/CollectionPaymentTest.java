@@ -36,4 +36,17 @@ public class CollectionPaymentTest {
         assertNotNull(CollectionPayment.builder().build().toString());
     }
 
+    @Test
+    public void testAddpaymentDetailsItem() {
+        CollectionPayment payment = CollectionPayment.builder().build();
+        CollectionPaymentDetail detail = CollectionPaymentDetail.builder()
+                .billId("bill-1")
+                .businessService("BS")
+                .totalDue(BigDecimal.ONE)
+                .totalAmountPaid(BigDecimal.ONE)
+                .build();
+        assertSame(payment, payment.addpaymentDetailsItem(detail));
+        assertEquals(1, payment.getPaymentDetails().size());
+    }
+
 }
