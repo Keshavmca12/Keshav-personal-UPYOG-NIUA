@@ -36,6 +36,8 @@ class AddressRepositoryUnitTest {
   when(np.update(eq(AddressQueryBuilder.INSERT_ADDRESS_BYUSERID_V2),anyMap())).thenThrow(new DuplicateKeyException("d"));assertThrows(DuplicateKeyException.class,()->repo.createAddressV2(a,1L,"pb"));
   when(np.update(eq(AddressQueryBuilder.INSERT_ADDRESS_BYUSERID_V2),anyMap())).thenThrow(new DataIntegrityViolationException("eg_user_address_user_fkey"));assertThrows(IllegalArgumentException.class,()->repo.createAddressV2(a,1L,"pb"));
   when(np.update(eq(AddressQueryBuilder.INSERT_ADDRESS_BYUSERID_V2),anyMap())).thenThrow(new DataIntegrityViolationException("x"));assertThrows(RuntimeException.class,()->repo.createAddressV2(a,1L,"pb"));
+  when(np.update(eq(AddressQueryBuilder.INSERT_ADDRESS_BYUSERID_V2),anyMap())).thenReturn(1);
+  when(np.update(anyString(),anyMap())).thenReturn(1);
   repo.updateAddressV2(1L,1L,UserConstants.ADDRESS_INACTIVE_STATUS);when(qb.getAddressQuery(any(),any())).thenReturn("q");when(jt.query(anyString(),any(Object[].class),any(AddressRowMapperV2.class))).thenReturn(List.of());
   repo.getAddressV2(AddressSearchCriteria.builder().tenantId("pb").build());repo.updateExistingAddressesV2(List.of(Address.builder().type(AddressType.PERMANENT).addressType("PERMANENT").address("n").city("c").pinCode("1").tenantId("pb").build()),1L,"pb");repo.updateExistingAddressesV2(null,1L,"pb");}
 }
