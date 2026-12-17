@@ -18,11 +18,6 @@ jobs:
   review:
     runs-on: ubuntu-latest
     steps:
-      - uses: coderabbitai/ai-pr-reviewer@latest
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-        with:
-          debug: false
-          review_simple_changes: false
-          review_comment_lgtm: false
+      # coderabbitai/ai-pr-reviewer was removed from the GitHub Marketplace; use the CodeRabbit GitHub App instead.
+      - name: Skip archived CodeRabbit GitHub Action
+        run: echo "AI PR review is handled by the CodeRabbit GitHub App (if installed). Workflow kept for branch protection compatibility."
