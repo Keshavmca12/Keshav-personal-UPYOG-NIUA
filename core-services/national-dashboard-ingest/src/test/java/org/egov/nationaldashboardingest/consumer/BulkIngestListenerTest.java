@@ -2,14 +2,13 @@ package org.egov.nationaldashboardingest.consumer;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.egov.nationaldashboardingest.config.ApplicationProperties;
-import org.egov.nationaldashboardingest.producer.Producer;
 import org.upyog.externalaudit.model.ExternalApiAuditDetail;
 import org.upyog.externalaudit.service.ExternalApiAuditLogger;
 import org.egov.nationaldashboardingest.service.IngestService;
 import org.egov.nationaldashboardingest.service.impl.BatchIngestionProcessorImpl;
 import org.egov.nationaldashboardingest.service.impl.BulkFileProcessorServiceImpl;
+import org.egov.nationaldashboardingest.utils.DelimitedStreamingBatchReader;
 import org.egov.nationaldashboardingest.utils.ExcelStreamingBatchReader;
-import org.egov.nationaldashboardingest.utils.ResponseInfoFactory;
 import org.egov.nationaldashboardingest.utils.S3FileDownloader;
 import org.egov.nationaldashboardingest.web.models.BulkIngestInitDetail;
 import org.egov.nationaldashboardingest.web.models.Data;
@@ -17,11 +16,8 @@ import org.egov.nationaldashboardingest.web.models.IngestRowData;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.File;
 import java.io.FileWriter;
@@ -50,6 +46,9 @@ class BulkIngestListenerTest {
     private ExcelStreamingBatchReader excelStreamingBatchReader;
 
     @Mock
+    private DelimitedStreamingBatchReader delimitedStreamingBatchReader;
+
+    @Mock
     private IngestService ingestService;
 
     @Mock
@@ -58,30 +57,17 @@ class BulkIngestListenerTest {
     @Mock
     private org.egov.nationaldashboardingest.repository.BulkIngestJobRepository bulkIngestJobRepository;
 
-    @Spy
-    private ResponseInfoFactory responseInfoFactory = new ResponseInfoFactory();
-
-    @Spy
-    private ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Mock
     private ApplicationProperties applicationProperties;
 
-    @Mock
-    private Producer producer;
-
-    @Spy
-    @InjectMocks
     private BatchIngestionProcessorImpl batchIngestionProcessor;
-
-    @InjectMocks
     private BulkFileProcessorServiceImpl bulkFileProcessorService;
-
-    @InjectMocks
     private BulkIngestListener bulkIngestListener;
 
     private BulkIngestInitDetail initDetail;
-    private HashMap<String, Object> record;
+    private HashMap<String, Object> kafkaPayload;
     private File mockTempFile;
 
     /**
@@ -92,20 +78,20 @@ class BulkIngestListenerTest {
     @BeforeEach
     void setUp() throws IOException {
         initDetail = new BulkIngestInitDetail("niuatt-internaltech/pg/PGR/test.xlsx", "pg");
-        record = new HashMap<>();
-        record.put("fileName", initDetail.getFileName());
-        record.put("stateCode", initDetail.getStateCode());
+        kafkaPayload = new HashMap<>();
+        kafkaPayload.put("fileName", initDetail.getFileName());
+        kafkaPayload.put("stateCode", initDetail.getStateCode());
 
         mockTempFile = File.createTempFile("test_legacy_", ".xlsx");
         try (FileWriter writer = new FileWriter(mockTempFile)) {
             writer.write("dummy-excel-content");
         }
 
-        ReflectionTestUtils.setField(bulkIngestListener, "bulkFileProcessorService", bulkFileProcessorService);
-        ReflectionTestUtils.setField(bulkIngestListener, "objectMapper", objectMapper);
-        ReflectionTestUtils.setField(bulkFileProcessorService, "batchIngestionProcessor", batchIngestionProcessor);
-        ReflectionTestUtils.setField(bulkFileProcessorService, "bulkIngestJobRepository", bulkIngestJobRepository);
-        ReflectionTestUtils.setField(batchIngestionProcessor, "integrationAuditLogger", integrationAuditLogger);
+        batchIngestionProcessor = new BatchIngestionProcessorImpl(ingestService, integrationAuditLogger, applicationProperties);
+        bulkFileProcessorService = new BulkFileProcessorServiceImpl(
+                s3FileDownloader, excelStreamingBatchReader, delimitedStreamingBatchReader,
+                batchIngestionProcessor, bulkIngestJobRepository);
+        bulkIngestListener = new BulkIngestListener(bulkFileProcessorService, objectMapper);
     }
 
     /**
@@ -124,7 +110,7 @@ class BulkIngestListenerTest {
             return 1;
         }).when(excelStreamingBatchReader).processExcelFileInBatches(any(File.class), any());
 
-        bulkIngestListener.listen(record, "key", "bulk-ingest-init");
+        bulkIngestListener.listen(kafkaPayload, "key", "bulk-ingest-init");
 
         verify(s3FileDownloader).downloadFileFromS3(initDetail.getFileName());
         verify(integrationAuditLogger, times(1)).logInboundApi(any(ExternalApiAuditDetail.class), any());
@@ -152,7 +138,7 @@ class BulkIngestListenerTest {
             return 2;
         }).when(excelStreamingBatchReader).processExcelFileInBatches(any(File.class), any());
 
-        bulkIngestListener.listen(record, "key", "bulk-ingest-init");
+        bulkIngestListener.listen(kafkaPayload, "key", "bulk-ingest-init");
 
         // Should call logInboundApi for each of the 2 rows individually
         verify(integrationAuditLogger, times(2)).logInboundApi(any(ExternalApiAuditDetail.class), any());
@@ -174,7 +160,7 @@ class BulkIngestListenerTest {
 
         when(bulkIngestJobRepository.findByFileName(initDetail.getFileName())).thenReturn(java.util.Optional.of(existingCompletedJob));
 
-        bulkIngestListener.listen(record, "key", "bulk-ingest-init");
+        bulkIngestListener.listen(kafkaPayload, "key", "bulk-ingest-init");
 
         // Should skip downloading and processing
         verifyNoInteractions(s3FileDownloader);

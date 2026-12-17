@@ -1,21 +1,16 @@
 package org.egov.nationaldashboardingest.web.models;
 
-import java.util.Objects;
-
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.fasterxml.jackson.annotation.JsonCreator;
-import org.springframework.validation.annotation.Validated;
 import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
-import lombok.Builder;
+import org.springframework.validation.annotation.Validated;
 
 @Validated
-//@javax.annotation.Generated(value = "org.egov.codegen.SpringBootCodegen", date = "2018-12-04T11:26:25.532+05:30")
-
 @Getter
 @Setter
 @AllArgsConstructor
@@ -23,7 +18,7 @@ import lombok.Builder;
 @Builder
 @ToString
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public class AuditDetails   {
+public class AuditDetails {
 
     @JsonProperty("createdBy")
     private String createdBy = null;
@@ -36,5 +31,4 @@ public class AuditDetails   {
 
     @JsonProperty("lastModifiedTime")
     private Long lastModifiedTime = null;
-
 }

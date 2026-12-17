@@ -1,16 +1,16 @@
 package org.egov.nationaldashboardingest.consumer;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.egov.nationaldashboardingest.service.BulkFileProcessorService;
 import org.egov.nationaldashboardingest.web.models.BulkIngestInitDetail;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.support.KafkaHeaders;
 import org.springframework.messaging.handler.annotation.Header;
 import org.springframework.stereotype.Component;
 
-import java.util.HashMap;
+import java.util.Map;
 
 /**
  * Kafka Consumer listener for processing asynchronous bulk data ingestion initialization requests.
@@ -27,13 +27,12 @@ import java.util.HashMap;
  */
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class BulkIngestListener {
 
-    @Autowired
-    private BulkFileProcessorService bulkFileProcessorService;
+    private final BulkFileProcessorService bulkFileProcessorService;
 
-    @Autowired
-    private ObjectMapper objectMapper;
+    private final ObjectMapper objectMapper;
 
     /**
      * Listens for Kafka events on the configured bulk ingest initialization topic.
@@ -42,23 +41,23 @@ public class BulkIngestListener {
      * the file downloading and streaming ingestion workflow via {@link BulkFileProcessorService#processBulkFile}.
      * </p>
      *
-     * @param record deserialized Kafka record payload containing file name (S3 path) and state code
-     * @param key    Kafka message key (typically the S3 object key used for partition routing)
-     * @param topic  name of the Kafka topic from which this record was consumed
+     * @param payload deserialized Kafka message payload containing file name (S3 path) and state code
+     * @param key     Kafka message key (typically the S3 object key used for partition routing)
+     * @param topic   name of the Kafka topic from which this message was consumed
      */
     @KafkaListener(topics = "${bulk.ingest.topic:bulk-ingest-init}", groupId = "${spring.kafka.consumer.group-id:national-dashboard-ingest}")
     public void listen(
-            final HashMap<String, Object> record,
+            final Map<String, Object> payload,
             @Header(value = KafkaHeaders.RECEIVED_KEY, required = false) String key,
             @Header(value = KafkaHeaders.RECEIVED_TOPIC, required = false) String topic) {
 
-        log.info("Received Kafka bulk ingest message on topic: {}, key: {}, payload: {}", topic, key, record);
+        log.info("Received Kafka bulk ingest message on topic: {}, key: {}, payload: {}", topic, key, payload);
 
         try {
-            BulkIngestInitDetail bulkIngestInitDetail = objectMapper.convertValue(record, BulkIngestInitDetail.class);
+            BulkIngestInitDetail bulkIngestInitDetail = objectMapper.convertValue(payload, BulkIngestInitDetail.class);
             bulkFileProcessorService.processBulkFile(bulkIngestInitDetail);
         } catch (Exception e) {
-            log.error("Failed to parse Kafka record into BulkIngestInitDetail: {}", record, e);
+            log.error("Failed to parse Kafka record into BulkIngestInitDetail: {}", payload, e);
         }
     }
 }

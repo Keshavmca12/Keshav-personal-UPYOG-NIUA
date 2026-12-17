@@ -105,4 +105,18 @@ class BulkIngestServiceTest {
 
         assertEquals(BulkIngestConstants.STATUS_CODE_FAILED, response);
     }
+
+    @Test
+    void testInit_NullRequestThrows() {
+        assertThrows(CustomException.class, () -> bulkIngestService.init(null));
+    }
+
+    @Test
+    void testInit_AlreadyExistsCode_Returns2() {
+        when(applicationProperties.getBulkIngestTopic()).thenReturn("bulk-ingest-init");
+        doThrow(new CustomException(BulkIngestConstants.ERR_CODE_ALREADY_EXISTS, "exists"))
+                .when(producer).push("bulk-ingest-init", "test-file.xlsx", validDetail);
+
+        assertEquals(BulkIngestConstants.STATUS_CODE_ALREADY_PRESENT, bulkIngestService.init(validRequest));
+    }
 }

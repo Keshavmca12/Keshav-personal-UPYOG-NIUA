@@ -1,12 +1,12 @@
 package org.egov.nationaldashboardingest.repository;
 
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.egov.nationaldashboardingest.config.ApplicationProperties;
 import org.egov.nationaldashboardingest.producer.Producer;
 import org.egov.nationaldashboardingest.repository.querybuilder.BulkIngestJobQueryBuilder;
 import org.egov.nationaldashboardingest.web.models.BulkIngestJob;
 import org.egov.nationaldashboardingest.web.models.BulkIngestJobRequest;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -28,16 +28,14 @@ import java.util.Optional;
  */
 @Slf4j
 @Repository
+@RequiredArgsConstructor
 public class BulkIngestJobRepository {
 
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
+    private final JdbcTemplate jdbcTemplate;
 
-    @Autowired
-    private Producer producer;
+    private final Producer producer;
 
-    @Autowired
-    private ApplicationProperties applicationProperties;
+    private final ApplicationProperties applicationProperties;
 
     /**
      * Queries the latest bulk ingestion job record by S3 file name using {@link BulkIngestJobQueryBuilder#SELECT_JOB_BY_FILE_NAME}.

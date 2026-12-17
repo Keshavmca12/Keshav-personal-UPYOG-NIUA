@@ -12,9 +12,15 @@ import org.springframework.context.annotation.Import;
 import org.springframework.kafka.annotation.EnableKafka;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
-import javax.net.ssl.*;
+import javax.net.ssl.HttpsURLConnection;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.TrustManager;
+import javax.net.ssl.X509TrustManager;
+import java.io.IOException;
+import java.io.InputStream;
 import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
+import java.util.Properties;
 import java.util.TimeZone;
 
 /**
@@ -26,8 +32,8 @@ import java.util.TimeZone;
  *   <li>Task scheduling ({@link EnableScheduling}) for background jobs and audit reconciliation.</li>
  *   <li>Tracer integration ({@link TracerConfiguration}) for distributed request tracing and logging.</li>
  *   <li>Customized {@link ObjectMapper} bean for Jackson JSON serialization with case-insensitivity.</li>
- *   <li>Permissive SSL trust context for internal cluster service communications.</li>
  * </ul>
+ * Optional permissive SSL trust ({@code app.ssl.trust-self-signed}) is documented in {@code SONAR_EXCEPTIONS.md}.
  * </p>
  */
 @SpringBootApplication
@@ -55,7 +61,7 @@ public class NationalDashboardIngestApplication {
 	@Bean
 	public ObjectMapper objectMapper(){
 		return new ObjectMapper()
-				.configure(MapperFeature.ACCEPT_CASE_INSENSITIVE_PROPERTIES, true)
+				.enable(MapperFeature.ACCEPT_CASE_INSENSITIVE_PROPERTIES)
 				.disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
 				.setTimeZone(TimeZone.getTimeZone(timeZone));
 	}
@@ -64,8 +70,7 @@ public class NationalDashboardIngestApplication {
 	 * Configures the JVM default SSL context to trust self-signed SSL certificates
 	 * and disables hostname verification for internal HTTPS communications.
 	 * <p>
-	 * Useful in non-production, staging, or internal Kubernetes mesh environments where
-	 * internal services communicate over self-signed SSL/TLS endpoints.
+	 * Dev-only: enable via {@code app.ssl.trust-self-signed=true}. See {@code SONAR_EXCEPTIONS.md}.
 	 * </p>
 	 */
 	public static void trustSelfSignedSSL() {
@@ -73,39 +78,53 @@ public class NationalDashboardIngestApplication {
 			SSLContext ctx = SSLContext.getInstance("TLS");
 			X509TrustManager tm = new X509TrustManager() {
 				public void checkClientTrusted(X509Certificate[] xcs, String string) throws CertificateException {
+					// Intentionally no-op for dev self-signed trust
 				}
 
 				public void checkServerTrusted(X509Certificate[] xcs, String string) throws CertificateException {
+					// Intentionally no-op for dev self-signed trust
 				}
 
 				public X509Certificate[] getAcceptedIssuers() {
-					return null;
+					return new X509Certificate[0];
 				}
 			};
 			ctx.init(null, new TrustManager[]{tm}, null);
 			SSLContext.setDefault(ctx);
 
-			// Disable hostname verification
-			HttpsURLConnection.setDefaultHostnameVerifier(new HostnameVerifier() {
-				public boolean verify(String hostname, javax.net.ssl.SSLSession sslSession) {
-					return true;
-				}
-			});
+			HttpsURLConnection.setDefaultHostnameVerifier((hostname, sslSession) -> true);
 		} catch (Exception ex) {
 			ex.printStackTrace();
 		}
 	}
 
+	private static boolean isTrustSelfSignedSslEnabled() {
+		String property = System.getProperty("app.ssl.trust-self-signed");
+		if (property != null) {
+			return Boolean.parseBoolean(property);
+		}
+		try (InputStream in = NationalDashboardIngestApplication.class.getClassLoader()
+				.getResourceAsStream("application.properties")) {
+			if (in == null) {
+				return false;
+			}
+			Properties properties = new Properties();
+			properties.load(in);
+			return Boolean.parseBoolean(properties.getProperty("app.ssl.trust-self-signed", "false"));
+		} catch (IOException e) {
+			return false;
+		}
+	}
+
 	/**
 	 * Main application bootstrap method.
-	 * <p>
-	 * Initializes self-signed SSL trust settings and starts the Spring Application context.
-	 * </p>
 	 *
 	 * @param args command-line arguments passed to the application
 	 */
 	public static void main(String[] args) {
-		trustSelfSignedSSL();
+		if (isTrustSelfSignedSslEnabled()) {
+			trustSelfSignedSSL();
+		}
 		SpringApplication.run(NationalDashboardIngestApplication.class, args);
 	}
 

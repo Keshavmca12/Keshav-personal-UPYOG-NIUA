@@ -125,5 +125,8 @@ public class ApplicationProperties {
     @Value("${bulk.ingest.batch.size}")
     private Integer batchSize;
 
+    @Value("${app.ssl.trust-self-signed:false}")
+    private boolean trustSelfSignedSsl;
+
 }
 

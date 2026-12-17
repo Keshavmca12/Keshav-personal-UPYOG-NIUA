@@ -11,7 +11,6 @@ import org.egov.nationaldashboardingest.producer.Producer;
 import org.egov.nationaldashboardingest.utils.IngestConstants;
 import org.egov.nationaldashboardingest.web.models.ProducerPOJO;
 import org.egov.tracer.model.CustomException;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -22,23 +21,21 @@ import org.springframework.web.client.RestTemplate;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @Repository
+@RequiredArgsConstructor
 public class ElasticSearchRepository {
 
-    @Autowired
-    private RestTemplate restTemplate;
+    private final RestTemplate restTemplate;
 
-    @Autowired
-    private ObjectMapper objectMapper;
+    private final ObjectMapper objectMapper;
 
-    @Autowired
-    private ApplicationProperties applicationProperties;
+    private final ApplicationProperties applicationProperties;
 
-    @Autowired
-    private Producer producer;
+    private final Producer producer;
 
     public void indexFlattenedDataToES(Map<String, List<String>> indexNameVsDocumentsToBeIndexed) {
         StringBuilder bulkRequestBody = new StringBuilder();
@@ -66,7 +63,7 @@ public class ElasticSearchRepository {
             String res = objectMapper.writeValueAsString(response);
             JsonNode responseNode = objectMapper.readValue(res, JsonNode.class);
             log.info("RESPONSE FROM ES: " + responseNode.toString());
-            Boolean errorWhileIndexingData = responseNode.get(IngestConstants.BODY).get(IngestConstants.ERRORS).asBoolean();
+            boolean errorWhileIndexingData = responseNode.get(IngestConstants.BODY).get(IngestConstants.ERRORS).asBoolean();
             if(errorWhileIndexingData)
                 throw new CustomException("EG_ES_IDX_ERR", "Error occurred while indexing data onto ES. Please ensure input data fields are in accordance with index mapping.");
         }catch (ResourceAccessException e){
@@ -99,12 +96,6 @@ public class ElasticSearchRepository {
     }
 
     public void pushDataToKafkaConnector(Map<String, List<JsonNode>> indexNameVsDocumentsToBeIndexed) {
-//        indexNameVsDocumentsToBeIndexed.keySet().forEach(indexName -> {
-//            for(JsonNode record : indexNameVsDocumentsToBeIndexed.get(indexName)) {
-//                producer.push("persist-national-records", record);
-//            }
-//        });
-        
     	List<List<JsonNode>> chunkList = new ArrayList<>();
 
         indexNameVsDocumentsToBeIndexed.keySet().forEach(indexName -> {
@@ -125,10 +116,6 @@ public class ElasticSearchRepository {
             	producer.push("persist-national-records", ProducerPOJO.builder().requestInfo(new RequestInfo()).records(indexNameVsDocumentsToBeIndexed.get(indexName)).build());
 
         });
-
-//        indexNameVsDocumentsToBeIndexed.keySet().forEach(indexName -> {
-//            producer.push("persist-national-records", ProducerPOJO.builder().requestInfo(new RequestInfo()).records(indexNameVsDocumentsToBeIndexed.get(indexName)).build());
-//        });
     }
 
     private HttpHeaders getHttpHeaders() {

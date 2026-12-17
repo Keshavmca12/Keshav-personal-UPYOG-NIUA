@@ -1,9 +1,12 @@
 package org.egov.nationaldashboardingest.utils;
 
-import org.springframework.stereotype.Component;
+public final class IngestConstants {
 
-@Component
-public class IngestConstants {
+    private IngestConstants() {
+    }
+
+    public static final String SUPER_UUID_KEY = "SUPERUUID";
+    public static final String MODULE_COMMON = "COMMON";
     public static final String METRICS = "metrics";
     public static final String DATE = "date";
     public static final String MODULE = "module";
