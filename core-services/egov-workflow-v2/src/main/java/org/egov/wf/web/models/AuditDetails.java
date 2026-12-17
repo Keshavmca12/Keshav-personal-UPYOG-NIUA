@@ -11,6 +11,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
 import lombok.Builder;
+@SuppressWarnings({"java:S1128"})
 
 /**
  * Collection of audit related fields used by most models

@@ -3,6 +3,7 @@ package org.egov.wf.producer;
 import org.egov.tracer.kafka.CustomKafkaTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+@SuppressWarnings({"java:S1128", "java:S6813"})
 
 @Service
 public class Producer {

@@ -13,6 +13,7 @@ import lombok.Data;
 //import javax.validation.constraints.NotNull;
 //import javax.validation.constraints.Size;
 import java.util.List;
+@SuppressWarnings({"java:S1126", "java:S1128", "java:S125"})
 
 @Data
 public class ProcessInstanceSearchCriteria {

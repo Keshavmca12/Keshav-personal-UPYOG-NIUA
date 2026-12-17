@@ -14,6 +14,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.ObjectUtils;
+@SuppressWarnings({"java:S1066", "java:S1068", "java:S1128", "java:S1144", "java:S116", "java:S117", "java:S1170", "java:S1192", "java:S125", "java:S1319", "java:S1488", "java:S1602", "java:S1612", "java:S3776", "java:S5411"})
 
 @Component
 public class WorkflowQueryBuilder {

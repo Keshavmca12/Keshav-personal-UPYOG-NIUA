@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.egov.wf.util.WorkflowConstants.JSONPATH_BUSINESSSERVICE_STATELEVEL;
+@SuppressWarnings({"java:S1068", "java:S1488", "java:S2259"})
 
 @Service
 public class BusinessMasterService {

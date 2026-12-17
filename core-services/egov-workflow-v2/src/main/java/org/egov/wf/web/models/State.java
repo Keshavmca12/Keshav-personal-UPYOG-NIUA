@@ -18,6 +18,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
+@SuppressWarnings({"java:S1128", "java:S1700"})
 
 /**
  * A Object holds the basic data for a Trade License

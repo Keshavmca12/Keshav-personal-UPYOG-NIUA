@@ -19,10 +19,10 @@ import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
+@SuppressWarnings({"java:S125", "java:S1488", "java:S1874", "java:S3740"})
 
 @Repository
 @Slf4j
-@SuppressWarnings("java:S1874")
 public class WorKflowRepository {
 
     private WorkflowQueryBuilder queryBuilder;

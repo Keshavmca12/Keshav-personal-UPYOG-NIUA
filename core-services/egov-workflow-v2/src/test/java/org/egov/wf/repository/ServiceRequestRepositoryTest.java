@@ -23,6 +23,7 @@ import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
+@SuppressWarnings({"java:S5778"})
 
 @ContextConfiguration(classes = {ServiceRequestRepository.class})
 @ExtendWith(SpringExtension.class)

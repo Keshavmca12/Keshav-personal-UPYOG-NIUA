@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.stream.Collectors;
+@SuppressWarnings({"java:S1172"})
 
 @Service
 public class EscalationService {

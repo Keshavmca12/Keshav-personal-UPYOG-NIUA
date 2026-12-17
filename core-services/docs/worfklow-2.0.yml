@@ -3,11 +3,25 @@ info:
   version: 1.0.0
   title: eGov Workflow Engine.
   description: |
-    APIs for Workflow engine. This modules handles Below functionality. 
-    1. Start workflow 
-    2. Validate documents and action on each step of workflow
-    3. Calculate state wise SLA as well as overall SLA of the application
-    4. Search existing workflow applications 
+    APIs for the eGov Workflow v2 service (`egov-workflow-v2`, context path `/egov-workflow-v2`, base path `/egov-wf`).
+
+    Capabilities:
+    1. Transition workflow process instances (`/process/_transition`)
+    2. Search and count applications (`/process/_search`, `/process/_count`, `/process/_statuscount`, `/process/_nearingslacount`)
+    3. Search escalated applications (`/escalate/_search`)
+    4. Manage business service definitions (`/businessservice/_create`, `_search`, `_update`)
+    5. Auto-escalation jobs (`/auto/{businessService}/_escalate`, `/auto/{businessService}/_test`)
+
+  Common validation and tracer error codes (non-exhaustive; HTTP status is typically 400 via `CustomException`):
+    - `INVALID ACTION` / `INVALID_ACTION` — unknown or disallowed workflow action
+    - `INVALID ROLE` / `INVALID_USER` / `INVALID_ASSIGNEE` — authorization or assignee checks failed
+    - `INVALID DOCUMENT` — mandatory documents missing for the target state
+    - `INVALID BUSINESSSERVICE` / `INVALID STATE` / `INVALID ACTION` (config) — duplicate or inconsistent business service definition
+    - `INVALID UUID` — referenced user UUID not found
+    - `EG_WF_BUSINESSSRV_ERR` — business service required for nearing-SLA count
+    - `BUSINESSSERVICE_NOT_FOUND` / `STATUS_NOT_FOUND` / `INVALID_CONFIG` — escalation configuration errors
+    - `INVALID USER` — user service returned no matching users
+    - `INVALID SEARCH` / `INVALID REQUEST` — search or business-service lookup validation failures
   contact:
     name: eGovernments Foundation
     email: contacts@egovernments.org
@@ -36,8 +50,8 @@ paths:
           schema:
             $ref: '#/definitions/ProcessIntanceRequest'
       responses:
-        '201':
-          description: ReponseInfo with Workflow(s) created successfully
+        '200':
+          description: ResponseInfo with workflow transition result (HTTP 200 per service implementation)
           schema:
             $ref: '#/definitions/ProcessIntanceResponse'
         '400':
@@ -46,7 +60,7 @@ paths:
             $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/ErrorRes'
       tags:
         - WorkFlow
-  /_search:
+  /process/_search:
     post:
       summary: Get the list of workflow applications defined in the system.
       description: 
@@ -113,7 +127,7 @@ paths:
       tags:
         - WorkFlow
         
-  /_count:
+  /process/_count:
     post:
       summary: Get the count of applications satisfying the given criteria
       description: 
@@ -166,6 +180,150 @@ paths:
             $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/ErrorRes'
       tags:
         - WorkFlow
+
+  /escalate/_search:
+    post:
+      summary: Search workflow applications that have been escalated.
+      description: Returns escalated process instances and total count matching criteria (body `RequestInfo` + query `ProcessInstanceSearchCriteria`).
+      parameters:
+        - name: requestInfoWrapper
+          in: body
+          required: true
+          schema:
+            $ref: '#/definitions/RequestInfoWrapper'
+        - $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/parameters/tenantId'
+        - name: businessService
+          in: query
+          type: string
+        - name: businessIds
+          in: query
+          type: array
+          items:
+            type: string
+          collectionFormat: multi
+        - name: history
+          in: query
+          type: boolean
+      responses:
+        '200':
+          description: Escalated applications retrieved successfully
+          schema:
+            $ref: '#/definitions/ProcessIntanceResponse'
+        '400':
+          description: Invalid input
+          schema:
+            $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/ErrorRes'
+      tags:
+        - WorkFlow
+
+  /process/_statuscount:
+    post:
+      summary: Get per-status counts for inbox or search criteria.
+      description: |
+        Accepts `StatusCountRequest` in body (includes `RequestInfo` and optional `ProcessInstanceSearchCriteria`).
+        Query parameters may also supply `ProcessInstanceSearchCriteria` when not present in the body.
+      parameters:
+        - name: statusCountRequest
+          in: body
+          required: true
+          schema:
+            $ref: '#/definitions/StatusCountRequest'
+        - $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/parameters/tenantId'
+        - name: businessService
+          in: query
+          type: string
+      responses:
+        '200':
+          description: Status-wise counts
+          schema:
+            type: array
+            items:
+              type: object
+        '400':
+          description: Invalid input
+          schema:
+            $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/ErrorRes'
+      tags:
+        - WorkFlow
+
+  /process/_nearingslacount:
+    post:
+      summary: Count applications nearing SLA breach for a business service.
+      description: Sets `isNearingSlaCount=true` internally; `businessService` is mandatory (`EG_WF_BUSINESSSRV_ERR` if missing).
+      parameters:
+        - name: requestInfoWrapper
+          in: body
+          required: true
+          schema:
+            $ref: '#/definitions/RequestInfoWrapper'
+        - $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/parameters/tenantId'
+        - name: businessService
+          in: query
+          required: true
+          type: string
+      responses:
+        '200':
+          description: Count of applications nearing SLA
+          schema:
+            type: integer
+        '400':
+          description: Invalid input
+          schema:
+            $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/ErrorRes'
+      tags:
+        - WorkFlow
+
+  /auto/{businessService}/_escalate:
+    post:
+      summary: Auto-escalate applications that breached SLA for the given business service.
+      parameters:
+        - name: businessService
+          in: path
+          required: true
+          type: string
+        - name: requestInfoWrapper
+          in: body
+          required: true
+          schema:
+            $ref: '#/definitions/RequestInfoWrapper'
+      responses:
+        '200':
+          description: Escalation job accepted
+          schema:
+            $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/ResponseInfo'
+        '400':
+          description: Escalation failed
+          schema:
+            $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/ErrorRes'
+      tags:
+        - Escalation
+
+  /auto/{businessService}/_test:
+    post:
+      summary: Test endpoint returning business IDs selected for escalation (non-production diagnostic).
+      parameters:
+        - name: businessService
+          in: path
+          required: true
+          type: string
+        - name: requestInfoWrapper
+          in: body
+          required: true
+          schema:
+            $ref: '#/definitions/RequestInfoWrapper'
+      responses:
+        '200':
+          description: List of business IDs that would be escalated
+          schema:
+            type: array
+            items:
+              type: string
+        '400':
+          description: Invalid input
+          schema:
+            $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/ErrorRes'
+      tags:
+        - Escalation
         
   /businessservice/_create:
     post:
@@ -549,4 +707,19 @@ definitions:
         type: array
         maximum: 500
         items:
-          $ref: '#/definitions/BusinessService'          
+          $ref: '#/definitions/BusinessService'
+
+  RequestInfoWrapper:
+    type: object
+    properties:
+      RequestInfo:
+        $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/RequestInfo'
+
+  StatusCountRequest:
+    type: object
+    properties:
+      RequestInfo:
+        $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/RequestInfo'
+      ProcessInstanceSearchCriteria:
+        type: object
+        description: Same fields as query `ProcessInstanceSearchCriteria` on `/process/_search` (tenantId, businessService, businessIds, status, assignee, history, limit, offset, etc.)

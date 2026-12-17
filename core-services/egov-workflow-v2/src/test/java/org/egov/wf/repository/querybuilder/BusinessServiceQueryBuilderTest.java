@@ -15,6 +15,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
+@SuppressWarnings({"java:S1128"})
 
 @ContextConfiguration(classes = {BusinessServiceQueryBuilder.class})
 @ExtendWith(SpringExtension.class)

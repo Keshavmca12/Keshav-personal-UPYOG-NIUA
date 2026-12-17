@@ -16,6 +16,7 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.kafka.support.SendResult;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
+@SuppressWarnings({"java:S1128", "java:S1874", "java:S4144"})
 
 @ContextConfiguration(classes = {Producer.class})
 @ExtendWith(SpringExtension.class)

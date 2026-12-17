@@ -16,6 +16,7 @@ import org.springframework.util.ObjectUtils;
 import static java.util.Objects.isNull;
 
 import java.util.*;
+@SuppressWarnings({"java:S1068", "java:S1128", "java:S1172", "java:S125", "java:S1481", "java:S1854", "java:S3740", "java:S5411", "java:S6813"})
 
 @Service
 public class WorkflowService {

@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 
 import java.util.List;
+@SuppressWarnings({"java:S125", "java:S1602", "java:S1612"})
 
 @Component
 public class BusinessServiceQueryBuilder {

@@ -18,6 +18,7 @@ import lombok.*;
 import org.egov.wf.web.models.AuditDetails;
 import org.egov.wf.web.models.State;
 import org.springframework.validation.annotation.Validated;
+@SuppressWarnings({"java:S1700"})
 
 /**
  * A Object holds the

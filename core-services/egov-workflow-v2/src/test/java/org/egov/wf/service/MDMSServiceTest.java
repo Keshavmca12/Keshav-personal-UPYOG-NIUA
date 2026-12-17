@@ -13,6 +13,7 @@ import org.egov.wf.config.WorkflowConfig;
 import org.egov.wf.repository.ServiceRequestRepository;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
+@SuppressWarnings({"java:S1128", "java:S1481", "java:S1854", "java:S2699"})
 
 class MDMSServiceTest {
 

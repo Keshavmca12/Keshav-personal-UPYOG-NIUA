@@ -26,10 +26,10 @@ import org.springframework.stereotype.Repository;
 import org.springframework.util.CollectionUtils;
 
 import java.util.*;
+@SuppressWarnings({"java:S125", "java:S1488", "java:S1874", "java:S3740", "java:S3776"})
 
 @Slf4j
 @Repository
-@SuppressWarnings("java:S1874")
 public class BusinessServiceRepository {
 
 

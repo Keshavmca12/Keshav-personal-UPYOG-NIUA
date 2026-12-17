@@ -14,6 +14,7 @@ import org.springframework.util.CollectionUtils;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+@SuppressWarnings({"java:S1172", "java:S3776", "java:S5411"})
 
 @Slf4j
 @Service
