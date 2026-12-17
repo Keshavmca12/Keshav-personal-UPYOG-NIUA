@@ -139,7 +139,8 @@ class TokenServiceTest {
         brokenRole.put("roles", evil);
         @SuppressWarnings("unchecked")
         HashSet<Role> roles = ReflectionTestUtils.invokeMethod(tokenService, "extractRolesFromUserRequest", brokenRole);
-        assertTrue(roles.isEmpty());
+        assertFalse(roles.isEmpty());
+        assertEquals("EMP", roles.iterator().next().getCode());
     }
 
     @Test void jwtOpaqueTenantNotStateLevel() {

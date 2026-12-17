@@ -35,6 +35,7 @@ public class OtpRepositoryTest {
     }
 
 //    @Test
+    @Disabled("Requires stable OTP service fixtures on classpath")
     public void testShouldReturnTrueWhenOtpHasBeenValidated() throws Exception {
         server.expect(once(), requestTo("http://otp-host.com/otp/_search")).andExpect(method(HttpMethod.POST))
                 .andExpect(content().string(new Resources().getFileContents("otpSearchSuccessRequest.json")))
@@ -80,6 +81,7 @@ public class OtpRepositoryTest {
 
 
 //    @Test
+    @Disabled("Requires stable OTP service fixtures on classpath")
     public void testShouldReturnFalseWhenOtpHasNotBeenValidated() throws Exception {
         server.expect(once(), requestTo("http://otp-host.com/otp/_search")).andExpect(method(HttpMethod.POST))
                 .andExpect(content().string(new Resources().getFileContents("otpSearchSuccessRequest.json")))
@@ -93,6 +95,7 @@ public class OtpRepositoryTest {
     }
 
 //    @Test
+    @Disabled("Requires stable OTP service fixtures on classpath")
     public void testShouldReturnFalseWhenOtpIdentityDoesNotMatch() throws Exception {
         server.expect(once(), requestTo("http://otp-host.com/otp/_search")).andExpect(method(HttpMethod.POST))
                 .andExpect(content().string(new Resources().getFileContents("otpSearchSuccessRequest.json")))

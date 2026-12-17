@@ -1,14 +1,14 @@
 swagger: '2.0'
 
 info:
-  version: "1.1.0"
+  version: "1.2.0"
   title: User Service
   description: User services APIs - to create, update and search users. All individuals interacting with the platform - Citizens, Employees, Contractors, Vendors etc. are considered as users of the platform
   contact:
     name: eGov
     email: info@egovernments.org
   
-basePath: "/users/v110"
+basePath: "/user"
 x-common-path: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml'
 x-api-id: 'org.egov.users'
 #####################################################
@@ -148,7 +148,263 @@ paths:
           '400':
             description: Updated password failed
             schema:
-              $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/ErrorRes'     
+              $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/ErrorRes'
+#####################################################
+  /citizen/_create:
+    post:
+      summary: Citizen registration (OTP mandatory at service layer when configured).
+      parameters:
+        - name: body
+          in: body
+          required: true
+          schema:
+            $ref: '#/definitions/CreateUserRequest'
+      tags:
+        - Users
+      responses:
+        '200':
+          description: User created or token payload when registration-with-login is enabled
+          schema:
+            $ref: '#/definitions/UserDetailResponse'
+        '400':
+          description: Validation or business rule failure
+          schema:
+            $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/ErrorRes'
+  /users/_createnovalidate:
+    post:
+      summary: Create user without OTP validation (privileged callers).
+      parameters:
+        - name: body
+          in: body
+          required: true
+          schema:
+            $ref: '#/definitions/CreateUserRequest'
+      tags:
+        - Users
+      responses:
+        '200':
+          description: User created
+          schema:
+            $ref: '#/definitions/UserDetailResponse'
+        '400':
+          description: Creation failed
+          schema:
+            $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/ErrorRes'
+  /_details:
+    post:
+      summary: Resolve user from access token (gateway/RBAC).
+      parameters:
+        - name: access_token
+          in: query
+          required: true
+          type: string
+      tags:
+        - Users
+      responses:
+        '200':
+          description: Common contract user with roles
+        '400':
+          description: Invalid or expired token
+          schema:
+            $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/ErrorRes'
+  /users/_updatenovalidate:
+    post:
+      summary: Update user without OTP validation.
+      parameters:
+        - name: body
+          in: body
+          required: true
+          schema:
+            $ref: '#/definitions/CreateUserRequest'
+      tags:
+        - Users
+      responses:
+        '200':
+          description: User updated
+        '400':
+          description: Update failed
+          schema:
+            $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/ErrorRes'
+  /profile/_update:
+    post:
+      summary: Partial profile update for authenticated user.
+      parameters:
+        - name: body
+          in: body
+          required: true
+          schema:
+            $ref: '#/definitions/CreateUserRequest'
+      tags:
+        - Users
+      responses:
+        '200':
+          description: Profile updated
+        '400':
+          description: Update failed
+          schema:
+            $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/ErrorRes'
+  /v1/_search:
+    post:
+      summary: Search users (active filter not defaulted; returns active and inactive when omitted).
+      parameters:
+        - name: body
+          in: body
+          required: true
+          schema:
+            $ref: '#/definitions/UserSearchRequest'
+      tags:
+        - Users
+      responses:
+        '200':
+          description: Search results
+          schema:
+            $ref: '#/definitions/UserSearchResponse'
+        '400':
+          description: Invalid search criteria
+          schema:
+            $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/ErrorRes'
+  /_createAddress:
+    post:
+      summary: Create address for user UUID.
+      tags:
+        - Address
+      responses:
+        '201':
+          description: Address created
+        '400':
+          description: Request failed
+          schema:
+            $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/ErrorRes'
+  /_getAddress:
+    post:
+      summary: Get addresses for user UUID and tenant.
+      parameters:
+        - name: uuid
+          in: query
+          required: true
+          type: string
+        - name: tenantId
+          in: query
+          required: true
+          type: string
+      tags:
+        - Address
+      responses:
+        '200':
+          description: Addresses returned
+  /_updateAddress:
+    post:
+      summary: Update user address.
+      tags:
+        - Address
+      responses:
+        '200':
+          description: Address updated
+  /users/v2/_create:
+    post:
+      summary: Create user with address (V2).
+      tags:
+        - Users V2
+      responses:
+        '200':
+          description: User created
+        '400':
+          description: Creation failed
+          schema:
+            $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/ErrorRes'
+  /users/v2/_update:
+    post:
+      summary: Update user with address (V2).
+      tags:
+        - Users V2
+      responses:
+        '200':
+          description: User updated
+  /users/v2/_search:
+    post:
+      summary: Search users with address (V2).
+      tags:
+        - Users V2
+      responses:
+        '200':
+          description: Search results
+  /digilocker/oauth/token:
+    post:
+      summary: DigiLocker registration or link after mobile validation via requester service.
+      tags:
+        - DigiLocker
+      responses:
+        '200':
+          description: Registration or update succeeded
+        '400':
+          description: Mobile validation failed or downstream error
+  /_logout:
+    post:
+      summary: Revoke access token / logout.
+      tags:
+        - Auth
+      responses:
+        '200':
+          description: Logged out
+        '400':
+          description: Logout failed (invalid token)
+          schema:
+            $ref: 'https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/ErrorRes'
+  /oauth/token:
+    post:
+      summary: OAuth2 token endpoint (password, client_credentials).
+      consumes:
+        - application/x-www-form-urlencoded
+      parameters:
+        - name: grant_type
+          in: formData
+          required: true
+          type: string
+          enum: [password, client_credentials]
+        - name: username
+          in: formData
+          type: string
+        - name: password
+          in: formData
+          type: string
+        - name: tenantId
+          in: formData
+          type: string
+        - name: userType
+          in: formData
+          type: string
+        - name: scope
+          in: formData
+          type: string
+      tags:
+        - OAuth
+      responses:
+        '200':
+          description: Token response (opaque or JWT per deployment)
+        '400':
+          description: invalid_request / unsupported_grant_type
+        '401':
+          description: invalid_grant
+        '500':
+          description: server_error
+  /oauth/introspect:
+    post:
+      summary: Token introspection.
+      tags:
+        - OAuth
+      responses:
+        '200':
+          description: Introspection result (active flag and metadata)
+  /oauth/revoke:
+    post:
+      summary: Token revocation.
+      tags:
+        - OAuth
+      responses:
+        '200':
+          description: Revoked
+        '500':
+          description: Revocation failed
 #####################################################
 definitions:
   resetpasswordreq:

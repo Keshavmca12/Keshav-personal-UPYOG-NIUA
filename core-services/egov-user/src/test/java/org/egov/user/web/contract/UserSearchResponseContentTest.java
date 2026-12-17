@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class UserSearchResponseContentTest {
     @Test void mapsUser() {
-        User u = User.builder().username("u").gender(Gender.FEMALE)
+        User u = User.builder().username("u").gender(Gender.FEMALE).active(true)
                 .permanentAddress(Address.builder().address("a").city("c").pinCode("p").build())
                 .roles(Set.of(Role.builder().code("CITIZEN").build())).build();
         UserSearchResponseContent c = new UserSearchResponseContent(u);
@@ -29,6 +29,7 @@ class UserSearchResponseContentTest {
     @Test void toUser_mapsAddressesBloodAndRoles() {
         UserSearchResponseContent c = new UserSearchResponseContent();
         c.setGender("MALE");
+        c.setActive(true);
         c.setBloodGroup("O_POSITIVE");
         c.setPermanentAddress("pa");
         c.setPermanentCity("pc");
