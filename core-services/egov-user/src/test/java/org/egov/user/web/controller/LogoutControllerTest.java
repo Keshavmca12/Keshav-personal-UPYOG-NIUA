@@ -43,4 +43,22 @@ class LogoutControllerTest {
                 .andExpect(status().isOk());
         verify(authorizationService).remove(auth);
     }
+
+    @Test
+    void logout_tokenNotFound() throws Exception {
+        when(authorizationService.findByToken("missing", OAuth2TokenType.ACCESS_TOKEN)).thenReturn(null);
+        TokenWrapper wrapper = new TokenWrapper();
+        wrapper.setAccessToken("missing");
+        mockMvc.perform(post("/_logout").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(wrapper)))
+                .andExpect(status().isOk());
+        verify(authorizationService, never()).remove(any());
+    }
+
+    @Test
+    void logout_missingToken_returnsBadRequest() throws Exception {
+        mockMvc.perform(post("/_logout").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new TokenWrapper())))
+                .andExpect(status().isBadRequest());
+    }
 }

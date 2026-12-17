@@ -50,4 +50,13 @@ class PasswordControllerTest {
                 .andExpect(jsonPath("$.responseInfo.status").value("200"));
         verify(userService).updatePasswordForNonLoggedInUser(any(), any());
     }
+
+    @Test
+    void updatePasswordResponse_containsResponseInfo() throws Exception {
+        mockMvc.perform(post("/password/_update")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(resources.getFileContents("loggedInUserUpdatePasswordRequest.json")))
+                .andExpect(jsonPath("$.responseInfo").exists())
+                .andExpect(jsonPath("$.responseInfo.status").value("200"));
+    }
 }
