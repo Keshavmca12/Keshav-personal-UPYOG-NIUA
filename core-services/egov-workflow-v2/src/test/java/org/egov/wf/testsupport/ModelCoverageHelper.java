@@ -37,12 +37,20 @@ public final class ModelCoverageHelper {
                 continue;
             }
             Object sample = sampleValue(field.getType());
+            Object altSample = alternateSample(field.getType(), sample);
             field.setAccessible(true);
             Object variant = newInstance(type);
             field.set(variant, sample);
             if (!left.equals(variant)) {
                 variant.hashCode();
             }
+            Object otherVariant = newInstance(type);
+            field.set(otherVariant, altSample);
+            if (!variant.equals(otherVariant)) {
+                otherVariant.hashCode();
+            }
+            left.equals(variant);
+            variant.equals(left);
             field.set(left, sample);
             field.set(right, sample);
             if (valueBasedEquals(type)) {
@@ -50,6 +58,42 @@ public final class ModelCoverageHelper {
                 assertEquals(left.hashCode(), right.hashCode());
             }
         }
+        Method canEqual = findCanEqual(type);
+        if (canEqual != null) {
+            Object a = newInstance(type);
+            Object b = newInstance(type);
+            canEqual.invoke(b, a);
+            canEqual.invoke(a, new Object());
+        }
+    }
+
+    private static Method findCanEqual(Class<?> type) {
+        try {
+            Method m = type.getDeclaredMethod("canEqual", Object.class);
+            m.setAccessible(true);
+            return m;
+        } catch (NoSuchMethodException ex) {
+            return null;
+        }
+    }
+
+    private static Object alternateSample(Class<?> type, Object sample) {
+        if (type == boolean.class || type == Boolean.class) {
+            return !((Boolean) sample);
+        }
+        if (type == int.class || type == Integer.class) {
+            return ((Integer) sample) + 1;
+        }
+        if (type == long.class || type == Long.class) {
+            return ((Long) sample) + 1L;
+        }
+        if (type == String.class) {
+            return "other-sample";
+        }
+        if (List.class.isAssignableFrom(type)) {
+            return new ArrayList<>(List.of("alt"));
+        }
+        return sample;
     }
 
     public static void coverBuilder(Class<?> type) throws Exception {

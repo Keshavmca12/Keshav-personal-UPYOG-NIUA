@@ -134,4 +134,22 @@ class WorkflowUtilFullCoverageTest {
         assertTrue(workflowUtil.getAllRolesFromState(State.builder().build()).isEmpty());
         assertTrue(workflowUtil.rolesAllowedInService(BusinessService.builder().states(List.of(state)).build()).contains("EMP"));
     }
+
+    @Test
+    void coversRemainingBranches() {
+        assertFalse(workflowUtil.isRoleAvailable(List.of("OTHER"), List.of("EMP")));
+        User user = new User();
+        user.setRoles(List.of(
+                Role.builder().code("R1").tenantId("pb.amritsar").build(),
+                Role.builder().code("R2").tenantId("pb.amritsar").build()));
+        RequestInfo requestInfo = new RequestInfo();
+        requestInfo.setUserInfo(user);
+        assertEquals(2, workflowUtil.getTenantIdToUserRolesMap(requestInfo).get("pb.amritsar").size());
+
+        BusinessService first = BusinessService.builder().tenantId("pb").businessService("A").states(List.of()).build();
+        BusinessService second = BusinessService.builder().tenantId("pb").businessService("B").states(List.of()).build();
+        assertEquals(2, workflowUtil.getTenantIdToBuisnessSevicesMap(List.of(first, second)).get("pb").size());
+        assertFalse(workflowUtil.isRoleAvailable("pb", List.of(Role.builder().code("EMP").tenantId(null).build()),
+                List.of("EMP")));
+    }
 }

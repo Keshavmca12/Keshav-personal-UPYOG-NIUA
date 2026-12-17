@@ -104,6 +104,75 @@ class WorkflowValidatorFullCoverageTest {
     assertThrows(CustomException.class, () -> validator.validateRequest(citizen, List.of(psa)));
   }
 
+  @Test
+  void validateMergesStateLevelRoles() {
+    Map<String, List<String>> roleMap = new HashMap<>();
+    roleMap.put("pb.amritsar", List.of("EMP"));
+    roleMap.put("pb", List.of("STATE_EMP"));
+    when(businessUtil.getBusinessService(anyString(), anyString())).thenReturn(businessService());
+    when(workflowUtil.getTenantIdToUserRolesMap(any())).thenReturn(roleMap);
+    when(workflowUtil.isRoleAvailable(anyList(), anyList())).thenReturn(true);
+    when(workflowUtil.rolesAllowedInService(any())).thenReturn(List.of("EMP"));
+
+    ProcessStateAndAction psa = processStateAndAction(false, true, false);
+    assertDoesNotThrow(() -> validator.validateRequest(requestInfo("EMPLOYEE", "uuid-1"), List.of(psa)));
+  }
+
+  @Test
+  void validateNullActionOnNonTerminateStateThrows() {
+    when(businessUtil.getBusinessService(anyString(), anyString())).thenReturn(businessService());
+    when(workflowUtil.getTenantIdToUserRolesMap(any())).thenReturn(Map.of("pb.amritsar", List.of("EMP")));
+
+    ProcessStateAndAction psa = processStateAndAction(false, true, false);
+    psa.setAction(null);
+    assertThrows(CustomException.class,
+        () -> validator.validateRequest(requestInfo("EMPLOYEE", "uuid-1"), List.of(psa)));
+  }
+
+  @Test
+  void validateInvalidAssigneeForTransition() {
+    when(businessUtil.getBusinessService(anyString(), anyString())).thenReturn(businessService());
+    when(workflowUtil.getTenantIdToUserRolesMap(any())).thenReturn(Map.of("pb.amritsar", List.of("EMP")));
+    when(workflowUtil.isRoleAvailable(anyList(), anyList())).thenReturn(true);
+    when(workflowUtil.isRoleAvailable(anyString(), anyList(), anyList())).thenReturn(false);
+
+    ProcessStateAndAction psa = processStateAndAction(false, true, true);
+    User assignee = new User();
+    assignee.setUuid("bad-assignee");
+    assignee.setRoles(List.of(Role.builder().code("NONE").tenantId("pb.amritsar").build()));
+    psa.getProcessInstanceFromRequest().setAssignes(List.of(assignee));
+    assertThrows(CustomException.class,
+        () -> validator.validateRequest(requestInfo("EMPLOYEE", "uuid-1"), List.of(psa)));
+  }
+
+  @Test
+  void validateCitizenSendBackAuthorization() {
+    when(businessUtil.getBusinessService(anyString(), anyString())).thenReturn(businessService());
+    when(workflowUtil.getTenantIdToUserRolesMap(any())).thenReturn(Map.of("pb.amritsar", List.of("EMP")));
+    when(workflowUtil.isRoleAvailable(anyList(), anyList())).thenReturn(true);
+    when(workflowUtil.rolesAllowedInService(any())).thenReturn(List.of("EMP"));
+
+    RequestInfo citizen = requestInfo("CITIZEN", "citizen-1");
+    ProcessStateAndAction psa = processStateAndAction(false, false, true);
+    psa.getProcessInstanceFromDb().setAction("SENDBACKTOCITIZEN");
+    User assignee = new User();
+    assignee.setUuid("someone-else");
+    psa.getProcessInstanceFromDb().setAssignes(List.of(assignee));
+    assertThrows(CustomException.class, () -> validator.validateRequest(citizen, List.of(psa)));
+  }
+
+  @Test
+  void validateNonTransitionRequiresServiceRole() {
+    when(businessUtil.getBusinessService(anyString(), anyString())).thenReturn(businessService());
+    when(workflowUtil.getTenantIdToUserRolesMap(any())).thenReturn(Map.of("pb.amritsar", List.of("EMP")));
+    when(workflowUtil.isRoleAvailable(anyList(), anyList())).thenReturn(true, false);
+    when(workflowUtil.rolesAllowedInService(any())).thenReturn(List.of("ADMIN"));
+
+    ProcessStateAndAction psa = processStateAndAction(false, false, true);
+    assertThrows(CustomException.class,
+        () -> validator.validateRequest(requestInfo("EMPLOYEE", "uuid-1"), List.of(psa)));
+  }
+
   private RequestInfo requestInfo(String type, String uuid) {
     User user = new User();
     user.setUuid(uuid);

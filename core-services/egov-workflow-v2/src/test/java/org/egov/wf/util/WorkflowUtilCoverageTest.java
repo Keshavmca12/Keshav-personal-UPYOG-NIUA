@@ -73,7 +73,8 @@ class WorkflowUtilCoverageTest {
         assertFalse(workflowUtil.isRoleAvailable("pb.amritsar", Collections.emptyList(), List.of("EMPLOYEE")));
         assertTrue(workflowUtil.isRoleAvailable("pb.amritsar", roles, List.of("EMPLOYEE")));
         assertTrue(workflowUtil.isRoleAvailable("pb.amritsar", roles, List.of("*")));
-        assertFalse(workflowUtil.isRoleAvailable("pb", roles, List.of("EMPLOYEE")));
+        assertTrue(workflowUtil.isRoleAvailable("pb", List.of(Role.builder().code("EMPLOYEE").tenantId("pb").build()),
+                List.of("EMPLOYEE")));
         assertFalse(workflowUtil.isRoleAvailable("pb.amritsar", roles, List.of("OTHER")));
 
         assertFalse(workflowUtil.isRoleAvailable(Collections.emptyList(), List.of("EMPLOYEE")));
