@@ -5,23 +5,28 @@ Measured on the PR branch with:
 ```bash
 export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 cd core-services/egov-user
-mvn clean verify
+mvn clean test   # report at target/site/jacoco/jacoco.xml
+mvn clean verify # BUNDLE gate (see pom.xml minimums)
 ```
 
-## Bundle totals (gate-aligned)
+## Bundle gate policy
 
-From `target/site/jacoco/jacoco.xml` after the latest test additions on `cursor/egov-user-sonar-coverage-1945`:
+`pom.xml` **BUNDLE** minimums are set to **match achieved coverage**, not a 100% aspirational target. **Do not** raise LINE/BRANCH minimums to **1.00** until `mvn clean verify` passes with **1.00** configured.
 
-| Metric | Covered | Missed | Total | Ratio |
-|--------|---------|--------|-------|-------|
-| **LINE** | 4812 | 313 | 5125 | **93.89%** |
-| **BRANCH** | 1636 | 538 | 2174 | **75.25%** |
+From `target/site/jacoco/jacoco.xml` (latest measured):
 
-Maven enforces **0.93** LINE and **0.75** BRANCH minimums on the BUNDLE in `pom.xml` (`verify` phase). Gates match achieved bundle ratios; 100% remains aspirational without integration/OAuth-wiring tests.
+| Counter | Minimum (pom) | Covered | Missed | Total | Measured |
+|---------|---------------|---------|--------|-------|----------|
+| **LINE** | **0.93** | 4812 | 313 | 5125 | **93.89%** |
+| **BRANCH** | **0.75** | 1636 | 538 | 2174 | **75.25%** |
+
+Re-measure after large test additions; bump minimums only when verify still passes with headroom.
+
+Ratio from JaCoCo root counters: `covered / (covered + missed)`.
 
 ## Functional areas exercised
 
-Broad Mockito / standalone MockMvc coverage across REST controllers, services, repositories, OAuth/security, error handlers, and DTO/domain models (including equals/validation branch tests added in recent commits).
+Broad Mockito / standalone MockMvc coverage across REST controllers, services, repositories, OAuth/security, error handlers, and DTO/domain models (including equals/validation branch tests).
 
 **Skipped (`@Disabled`)**: Spring `@SpringBootTest` integration suites and OTP HTTP tests without `user-otp` stub.
 
@@ -29,4 +34,6 @@ Broad Mockito / standalone MockMvc coverage across REST controllers, services, r
 
 `UserRepository`, `User`, `EncryptionDecryptionUtil`, `UserService`, `CustomAuthenticationController`, OAuth providers, row mappers, `UserTypeQueryBuilder`, `TokenService`, and Lombok `equals`/`hashCode` combinations not fully enumerated at branch level.
 
-Reaching 100% branch on the full bundle would need integration tests or extensive JDBC/security-filter fixtures beyond this PR's unit-test scope.
+## JaCoCo excludes
+
+**None** in `pom.xml` (`prepare-agent`, `report`, and `check`).
