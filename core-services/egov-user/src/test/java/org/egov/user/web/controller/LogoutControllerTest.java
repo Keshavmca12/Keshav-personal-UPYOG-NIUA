@@ -14,6 +14,8 @@ import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -59,6 +61,26 @@ class LogoutControllerTest {
     void logout_missingToken_returnsBadRequest() throws Exception {
         mockMvc.perform(post("/_logout").contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new TokenWrapper())))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void logout_blankToken_returnsBadRequest() throws Exception {
+        TokenWrapper wrapper = new TokenWrapper();
+        wrapper.setAccessToken("   ");
+        mockMvc.perform(post("/_logout").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(wrapper)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void logout_unexpectedError_returnsBadRequest() throws Exception {
+        when(authorizationService.findByToken(anyString(), eq(OAuth2TokenType.ACCESS_TOKEN)))
+                .thenThrow(new RuntimeException("db down"));
+        TokenWrapper wrapper = new TokenWrapper();
+        wrapper.setAccessToken("t");
+        mockMvc.perform(post("/_logout").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(wrapper)))
                 .andExpect(status().isBadRequest());
     }
 }

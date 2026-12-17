@@ -1,201 +1,127 @@
 package org.egov.user.web.controller;
 
-import org.apache.commons.io.IOUtils;
-import org.egov.user.TestConfiguration;
+import org.egov.user.Resources;
 import org.egov.user.domain.exception.DuplicateUserNameException;
 import org.egov.user.domain.exception.OtpValidationPendingException;
 import org.egov.user.domain.exception.UserNotFoundException;
-import org.egov.user.domain.model.Role;
 import org.egov.user.domain.model.User;
 import org.egov.user.domain.model.UserSearchCriteria;
-import org.egov.user.domain.model.enums.BloodGroup;
-import org.egov.user.domain.model.enums.Gender;
 import org.egov.user.domain.model.enums.UserType;
 import org.egov.user.domain.service.TokenService;
 import org.egov.user.domain.service.UserService;
-import org.egov.user.security.CustomAuthenticationKeyGenerator;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.context.annotation.Import;
-import org.springframework.http.MediaType;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.test.context.support.WithMockUser;
-import org.springframework.test.context.junit4.SpringRunner;
-import org.springframework.test.web.servlet.MockMvc;
-import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.MediaType;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import java.io.IOException;
-import java.time.LocalDateTime;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
-import java.util.*;
+import jakarta.servlet.ServletException;
 
-import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
-@WebMvcTest(UserController.class)
-@Import(TestConfiguration.class)
-public class UserRequestControllerTest {
+@ExtendWith(MockitoExtension.class)
+class UserRequestControllerTest {
 
-    @Autowired
+    @Mock private UserService userService;
+    @Mock private TokenService tokenService;
+
     private MockMvc mockMvc;
+    private final Resources resources = new Resources();
 
-    @MockBean
-    private PasswordEncoder passwordEncoder;
+    @BeforeEach
+    void setUp() {
+        UserController controller = new UserController(userService, tokenService);
+        ReflectionTestUtils.setField(controller, "mobileValidationWorkaroundEnabled", "false");
+        ReflectionTestUtils.setField(controller, "IsValidationMandatory", false);
+        ReflectionTestUtils.setField(controller, "isRegWithLoginEnabled", false);
+        ReflectionTestUtils.setField(controller, "defaultSearchSize", 10);
+        ReflectionTestUtils.setField(controller, "isDigiLockerRegistration", true);
+        ReflectionTestUtils.setField(controller, "requesterServiceHost", "http://127.0.0.1:9");
+        ReflectionTestUtils.setField(controller, "requesterServiceEndpoint", "/dx");
+        mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
+    }
 
-    @MockBean
-    private UserService userService;
-
-    @MockBean
-    private TokenService tokenService;
-
-    @MockBean
-    private CustomAuthenticationKeyGenerator authenticationKeyGenerator;
-
-/*
     @Test
-    @WithMockUser
-    public void testShouldThrowErrorWhileRegisteringWithInvalidCitizen() throws Exception {
-        InvalidUserCreateException exception = new InvalidUserCreateException(org.egov.user.domain.model.User.builder().build());
-        when(userService.createCitizen(any(org.egov.user.domain.model.User.class))).thenThrow(exception);
-
-        String fileContents = getFileContents("createCitizenUnsuccessfulRequest.json");
-        mockMvc.perform(post("/citizen/_create/")
-                .contentType(MediaType.APPLICATION_JSON_UTF8)
-                .content(fileContents)
-        )
-                .andExpect(status().isBadRequest())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON_UTF8))
-                .andExpect(content().json(getFileContents("createCitizenUnsuccessfulResponse.json")));
-    }
-*/
-
-    @Disabled
-//    @Test
-//    @WithMockUser
-    public void testShouldThrowErrorWhileRegisteringCitizenWithPendingOtpValidation() throws Exception {
-        OtpValidationPendingException exception = new OtpValidationPendingException();
-        when(userService.createCitizen(any(org.egov.user.domain.model.User.class), any())).thenThrow(exception);
-
-        String fileContents = getFileContents("createValidatedCitizenSuccessRequest.json");
+    void createCitizen_success() throws Exception {
+        when(userService.createCitizen(any(), any())).thenReturn(sampleUser());
         mockMvc.perform(post("/citizen/_create")
-                .contentType(MediaType.APPLICATION_JSON_UTF8)
-                .content(fileContents)
-        )
-                .andExpect(status().isBadRequest())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON_UTF8))
-                .andExpect(content().json(getFileContents("createCitizenOtpFailureResponse.json")));
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(resources.getFileContents("createValidatedCitizenSuccessRequest.json")))
+                .andExpect(status().isOk());
     }
 
-    private Date toDate(LocalDateTime localDateTime) {
-        final ZonedDateTime expectedDateTime = ZonedDateTime.of(localDateTime, ZoneId.of("Asia/Calcutta"));
-        return Date.from(expectedDateTime.toInstant());
+    @Test
+    void createCitizen_otpValidationPending() throws Exception {
+        when(userService.createCitizen(any(), any())).thenThrow(new OtpValidationPendingException());
+        ServletException ex = assertThrows(ServletException.class, () -> mockMvc.perform(post("/citizen/_create")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(resources.getFileContents("createValidatedCitizenSuccessRequest.json"))));
+        assertInstanceOf(OtpValidationPendingException.class, ex.getCause());
     }
 
-    private User buildUser() {
-        Calendar c = Calendar.getInstance(TimeZone.getTimeZone("GMT"));
-        c.set(1917, Calendar.MARCH, 8, 11, 15, 36);
-        final Date expectedDOB = toDate(LocalDateTime.of(1986, 8, 4, 5, 30));
-
-        c.set(2017, Calendar.FEBRUARY, 8, 11, 15, 36);
-        Date createdDate = c.getTime();
-        c.set(2018, Calendar.FEBRUARY, 8, 11, 15, 36);
-        Date pwdExpiryDate = c.getTime();
-        Role role = Role.builder()
-                .name("CITIZEN")
-                .description("Citizen role")
-                .build();
-        Set<Role> roles = new HashSet<>();
-        roles.add(role);
-        return User.builder()
-                .id(12L)
-                .name("Jamaal Bhai")
-                .username("jamaalbhai")
-                .salutation("dawakhana@charminar")
-                .gender(Gender.MALE)
-                .mobileNumber("9988776655")
-                .emailId("jamalbhai@maildrop.cc")
-                .pan("AITGC5624P")
-                .aadhaarNumber("96a70a9a-03bd-11e7-93ae-92361f002671")
-                .active(Boolean.TRUE)
-                .dob(expectedDOB)
-                .passwordExpiryDate(pwdExpiryDate)
-                .locale("en_IN")
-                .type(UserType.CITIZEN)
-                .accountLocked(Boolean.FALSE)
-                .bloodGroup(BloodGroup.O_POSITIVE)
-                .identificationMark("Head is missing on the body")
-                .createdDate(createdDate)
-                .lastModifiedDate(createdDate)
-                .createdBy(22L)
-                .lastModifiedBy(22L)
-                .roles(roles)
-                .build();
-    }
-
-    private String getFileContents(String fileName) {
-        try {
-            return IOUtils.toString(this.getClass().getClassLoader().getResourceAsStream(fileName), "UTF-8");
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
-    }
-
-//    @Test
-//    @WithMockUser
-    public void testShouldUpdateACitizen() throws Exception {
-        when(userService.updateWithoutOtpValidation(any(org.egov.user.domain.model.User.class), any())).thenReturn(buildUser());
-
-        String fileContents = getFileContents("updateValidatedCitizenSuccessRequest.json");
+    @Test
+    void updateCitizen_success() throws Exception {
+        when(userService.updateWithoutOtpValidation(any(), any())).thenReturn(sampleUser());
         mockMvc.perform(post("/users/_updatenovalidate")
-                .contentType(MediaType.APPLICATION_JSON_UTF8)
-                .content(fileContents)
-        )
-                .andExpect(status().isOk())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON_UTF8))
-                .andExpect(content().json(getFileContents("updateValidatedCitizenSuccessResponse.json")));
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(resources.getFileContents("updateValidatedCitizenSuccessRequest.json")))
+                .andExpect(status().isOk());
     }
 
-//    @Test
-//    @WithMockUser
-    @Disabled
-    public void testShouldThrowErrorWhileUpdatingWithDuplicateCitizen() throws Exception {
-        DuplicateUserNameException exception = new DuplicateUserNameException(UserSearchCriteria.builder().userName
-                ("test").build());
-        when(userService.updateWithoutOtpValidation(any(org.egov.user.domain.model.User.class), any())).thenThrow(exception);
-
-        String fileContents = getFileContents("updateCitizenUnsuccessfulRequest.json");
-        mockMvc.perform(post("/users/1/_updatenovalidate")
-                .contentType(MediaType.APPLICATION_JSON_UTF8)
-                .content(fileContents)
-        )
-                .andExpect(status().isBadRequest())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON_UTF8))
-                .andExpect(content().json(getFileContents("updateCitizenUnsuccessfulResponse.json")));
+    @Test
+    void updateCitizen_duplicateUserName() throws Exception {
+        when(userService.updateWithoutOtpValidation(any(), any()))
+                .thenThrow(new DuplicateUserNameException(UserSearchCriteria.builder().userName("test").build()));
+        ServletException ex = assertThrows(ServletException.class, () -> mockMvc.perform(post("/users/_updatenovalidate")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(resources.getFileContents("updateCitizenUnsuccessfulRequest.json"))));
+        assertInstanceOf(DuplicateUserNameException.class, ex.getCause());
     }
 
-//    @Test
-//    @WithMockUser
-    @Disabled
-    public void testShouldThrowErrorWhileUpdatingWithInvalidCitizen() throws Exception {
-        UserNotFoundException exception = new UserNotFoundException(UserSearchCriteria.builder().userName
-                ("test").build());
-        when(userService.updateWithoutOtpValidation(any(org.egov.user.domain.model.User.class), any())).thenThrow(exception);
+    @Test
+    void updateCitizen_userNotFound() throws Exception {
+        when(userService.updateWithoutOtpValidation(any(), any()))
+                .thenThrow(new UserNotFoundException(UserSearchCriteria.builder().userName("test").build()));
+        ServletException ex = assertThrows(ServletException.class, () -> mockMvc.perform(post("/users/_updatenovalidate")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(resources.getFileContents("updateCitizenUnsuccessfulRequest.json"))));
+        assertInstanceOf(UserNotFoundException.class, ex.getCause());
+    }
 
-        String fileContents = getFileContents("updateCitizenUnsuccessfulRequest.json");
-        mockMvc.perform(post("/users/1/_updatenovalidate")
-                .contentType(MediaType.APPLICATION_JSON_UTF8)
-                .content(fileContents)
-        )
-                .andExpect(status().isBadRequest())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON_UTF8))
-                .andExpect(content().json(getFileContents("updateInvalidCitizenUnsuccessfulResponse.json")));
+    @Test
+    void createWithoutValidation_mobileWorkaroundDisablesValidation() throws Exception {
+        UserController controller = new UserController(userService, tokenService);
+        ReflectionTestUtils.setField(controller, "mobileValidationWorkaroundEnabled", "true");
+        ReflectionTestUtils.setField(controller, "IsValidationMandatory", false);
+        ReflectionTestUtils.setField(controller, "isRegWithLoginEnabled", false);
+        ReflectionTestUtils.setField(controller, "defaultSearchSize", 10);
+        ReflectionTestUtils.setField(controller, "isDigiLockerRegistration", true);
+        mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
+        when(userService.createUser(any(), any())).thenReturn(sampleUser());
+        mockMvc.perform(post("/users/_createnovalidate")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(resources.getFileContents("createValidatedCitizenSuccessRequest.json")))
+                .andExpect(status().isOk());
+        ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
+        verify(userService).createUser(userCaptor.capture(), any());
+        assertFalse(userCaptor.getValue().isMobileValidationMandatory());
+    }
+
+    private static User sampleUser() {
+        return User.builder().id(1L).uuid("u").username("u").name("n").tenantId("t").type(UserType.CITIZEN).active(true)
+                .build();
     }
 }

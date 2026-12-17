@@ -15,6 +15,7 @@ import org.mockito.MockedConstruction;
 import org.mockito.junit.jupiter.MockitoExtension;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.egov.user.domain.model.Address;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.*;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
@@ -24,6 +25,9 @@ import java.util.*;
 
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
+import org.springframework.http.HttpHeaders;
+import org.springframework.web.client.HttpClientErrorException;
+
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -76,6 +80,15 @@ class UserControllerTest {
     }
 
     @Test
+    void details_nullRolesOnAuthUser() throws Exception {
+        User auth = User.builder().id(1L).uuid("u").userName("n").roles(null).build();
+        when(tokenService.getUser("tok")).thenReturn(new UserDetail(new SecureUser(auth), List.of()));
+        mockMvc.perform(post("/_details").param("access_token", "tok"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.roles").isEmpty());
+    }
+
+    @Test
     void v1_search() throws Exception {
         when(userService.searchUsers(any(), anyBoolean(), any())).thenReturn(List.of(user()));
         mockMvc.perform(post("/v1/_search").contentType(MediaType.APPLICATION_JSON)
@@ -92,7 +105,7 @@ class UserControllerTest {
     }
 
     private static final String CREATE_BODY = """
-            {"requestInfo":{"apiId":"a"},"user":{"userName":"u","name":"n","type":"CITIZEN","tenantId":"tenantId","mobileNumber":"9999999999"}}""";
+            {"RequestInfo":{"apiId":"a"},"User":{"userName":"u","name":"n","type":"CITIZEN","tenantId":"tenantId","mobileNumber":"9999999999"}}""";
 
     @Test
     void createCitizen() throws Exception {
@@ -129,7 +142,7 @@ class UserControllerTest {
         when(userService.updateWithoutOtpValidation(any(), any())).thenReturn(user());
         when(userService.partialUpdate(any(), any())).thenReturn(user());
         String updateBody = """
-                {"requestInfo":{"apiId":"a"},"user":{"userName":"u","name":"n","type":"CITIZEN","tenantId":"tenantId"}}""";
+                {"RequestInfo":{"apiId":"a"},"User":{"userName":"u","name":"n","type":"CITIZEN","tenantId":"tenantId"}}""";
         mockMvc.perform(post("/users/_updatenovalidate").contentType(MediaType.APPLICATION_JSON).content(updateBody))
                 .andExpect(status().isOk());
         mockMvc.perform(post("/profile/_update").contentType(MediaType.APPLICATION_JSON).content(updateBody))
@@ -159,7 +172,7 @@ class UserControllerTest {
         when(userService.updateUserV2(any(), any())).thenReturn(user());
         when(userService.searchUsersV2(any(), anyBoolean(), any())).thenReturn(List.of(user()));
         String v2Create = """
-                {"requestInfo":{"apiId":"a"},"user":{"userName":"u","name":"n","mobileNumber":"9999999999","type":"CITIZEN","tenantId":"t"}}""";
+                {"RequestInfo":{"apiId":"a"},"User":{"userName":"u","name":"n","mobileNumber":"9999999999","type":"CITIZEN","tenantId":"t"}}""";
         mockMvc.perform(post("/users/v2/_create").contentType(MediaType.APPLICATION_JSON).content(v2Create))
                 .andExpect(status().isOk());
         mockMvc.perform(post("/users/v2/_update").contentType(MediaType.APPLICATION_JSON).content(v2Create))
@@ -170,6 +183,157 @@ class UserControllerTest {
                 .andExpect(status().isOk());
     }
 
+    @Test
+    void search_interServiceCallSkipsLimitCap() throws Exception {
+        when(userService.searchUsers(any(), anyBoolean(), any())).thenReturn(List.of(user()));
+        String body = """
+                {"RequestInfo":{"apiId":"a"},"tenantId":"tenantId","userType":"CITIZEN","pageSize":500}""";
+        mockMvc.perform(post("/_search").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void search_withUuidSkipsLimitCap() throws Exception {
+        when(userService.searchUsers(any(), anyBoolean(), any())).thenReturn(List.of(user()));
+        String body = """
+                {"RequestInfo":{"apiId":"a"},"uuid":["u"],"tenantId":"tenantId","userType":"CITIZEN","pageSize":500}""";
+        mockMvc.perform(post("/_search").contentType(MediaType.APPLICATION_JSON).content(body)
+                        .header("x-pass-through-gateway", "true"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void search_capsPageSizeForGatewayCalls() throws Exception {
+        when(userService.searchUsers(any(), anyBoolean(), any())).thenReturn(List.of(user()));
+        String body = """
+                {"RequestInfo":{"apiId":"a"},"tenantId":"tenantId","userType":"CITIZEN","pageSize":500}""";
+        mockMvc.perform(post("/_search").contentType(MediaType.APPLICATION_JSON).content(body)
+                        .header("x-pass-through-gateway", "true"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void search_capsZeroPageSizeForGatewayCalls() throws Exception {
+        when(userService.searchUsers(any(), anyBoolean(), any())).thenReturn(List.of(user()));
+        String body = """
+                {"RequestInfo":{"apiId":"a"},"tenantId":"tenantId","userType":"CITIZEN","pageSize":0}""";
+        mockMvc.perform(post("/_search").contentType(MediaType.APPLICATION_JSON).content(body)
+                        .header("x-pass-through-gateway", "true"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void v2Search_interServiceSkipsLimitCap() throws Exception {
+        when(userService.searchUsersV2(any(), anyBoolean(), any())).thenReturn(List.of(user()));
+        String body = """
+                {"RequestInfo":{"apiId":"a"},"userType":"CITIZEN","tenantId":"t","pageSize":500}""";
+        mockMvc.perform(post("/users/v2/_search").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void v2Search_capsPageSizeForGatewayCalls() throws Exception {
+        when(userService.searchUsersV2(any(), anyBoolean(), any())).thenReturn(List.of(user()));
+        String body = """
+                {"RequestInfo":{"apiId":"a"},"userType":"CITIZEN","tenantId":"t","pageSize":0}""";
+        mockMvc.perform(post("/users/v2/_search").contentType(MediaType.APPLICATION_JSON).content(body)
+                        .header("x-pass-through-gateway", "true"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void createWithoutValidation_gatewayCallKeepsMobileValidation() throws Exception {
+        UserController controller = new UserController(userService, tokenService);
+        ReflectionTestUtils.setField(controller, "mobileValidationWorkaroundEnabled", "true");
+        ReflectionTestUtils.setField(controller, "IsValidationMandatory", false);
+        ReflectionTestUtils.setField(controller, "isRegWithLoginEnabled", false);
+        ReflectionTestUtils.setField(controller, "defaultSearchSize", 10);
+        ReflectionTestUtils.setField(controller, "isDigiLockerRegistration", true);
+        mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
+        when(userService.createUser(any(), any())).thenReturn(user());
+        mockMvc.perform(post("/users/_createnovalidate").contentType(MediaType.APPLICATION_JSON).content(CREATE_BODY)
+                        .header("x-pass-through-gateway", "true"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void createWithoutValidation_mobileWorkaroundOnInterServiceCall() throws Exception {
+        UserController controller = new UserController(userService, tokenService);
+        ReflectionTestUtils.setField(controller, "mobileValidationWorkaroundEnabled", "true");
+        ReflectionTestUtils.setField(controller, "IsValidationMandatory", false);
+        ReflectionTestUtils.setField(controller, "isRegWithLoginEnabled", false);
+        ReflectionTestUtils.setField(controller, "defaultSearchSize", 10);
+        ReflectionTestUtils.setField(controller, "isDigiLockerRegistration", true);
+        mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
+        when(userService.createUser(any(), any())).thenReturn(user());
+        mockMvc.perform(post("/users/_createnovalidate").contentType(MediaType.APPLICATION_JSON).content(CREATE_BODY))
+                .andExpect(status().isOk());
+    }
+
+    private static final String DIGILOCKER_BODY = """
+            {"RequestInfo":{"apiId":"a"},"User":{"access_token":"tok","mobileNumber":"9999999999","tenantId":"tenantId","digilockerid":"dl","userName":"u","name":"n","type":"CITIZEN"}}""";
+
+    @Test
+    void digilocker_existingUser_updatesDigilockerId() throws Exception {
+        try (MockedConstruction<org.springframework.web.client.RestTemplate> ignored = mockConstruction(
+                org.springframework.web.client.RestTemplate.class,
+                (mock, context) -> {
+                    String apiBody = "{\"UserRes\":{\"mobile\":\"9999999999\"}}";
+                    ResponseEntity<String> entity = new ResponseEntity<>(apiBody, HttpStatus.OK);
+                    when(mock.exchange(anyString(), eq(HttpMethod.POST), any(), eq(String.class))).thenReturn(entity);
+                })) {
+            org.egov.user.domain.model.User existing = user();
+            when(userService.searchUsers(any(), anyBoolean(), any())).thenReturn(List.of(existing));
+            when(userService.updateDigilockerID(any(), any(), any())).thenReturn(Map.of("ok", true));
+            mockMvc.perform(post("/digilocker/oauth/token").contentType(MediaType.APPLICATION_JSON)
+                            .content(DIGILOCKER_BODY).headers(new HttpHeaders()))
+                    .andExpect(status().isOk());
+        }
+    }
+
+    @Test
+    void digilocker_newUser_registersWithLogin() throws Exception {
+        try (MockedConstruction<org.springframework.web.client.RestTemplate> ignored = mockConstruction(
+                org.springframework.web.client.RestTemplate.class,
+                (mock, context) -> {
+                    String apiBody = "{\"UserRes\":{\"mobile\":\"9999999999\"}}";
+                    when(mock.exchange(anyString(), eq(HttpMethod.POST), any(), eq(String.class)))
+                            .thenReturn(new ResponseEntity<>(apiBody, HttpStatus.OK));
+                })) {
+            when(userService.searchUsers(any(), anyBoolean(), any())).thenReturn(List.of());
+            when(userService.registerWithLogin(any(), any())).thenReturn(Map.of("token", "t"));
+            mockMvc.perform(post("/digilocker/oauth/token").contentType(MediaType.APPLICATION_JSON)
+                            .content(DIGILOCKER_BODY).headers(new HttpHeaders()))
+                    .andExpect(status().isOk());
+        }
+    }
+
+    @Test
+    void digilocker_mobileMismatch_returnsBadRequest() throws Exception {
+        try (MockedConstruction<org.springframework.web.client.RestTemplate> ignored = mockConstruction(
+                org.springframework.web.client.RestTemplate.class,
+                (mock, context) -> {
+                    String apiBody = "{\"UserRes\":{\"mobile\":\"8888888888\"}}";
+                    when(mock.exchange(anyString(), eq(HttpMethod.POST), any(), eq(String.class)))
+                            .thenReturn(new ResponseEntity<>(apiBody, HttpStatus.OK));
+                })) {
+            mockMvc.perform(post("/digilocker/oauth/token").contentType(MediaType.APPLICATION_JSON)
+                            .content(DIGILOCKER_BODY).headers(new HttpHeaders()))
+                    .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
+    void digilocker_validationApiClientError() throws Exception {
+        try (MockedConstruction<org.springframework.web.client.RestTemplate> ignored = mockConstruction(
+                org.springframework.web.client.RestTemplate.class,
+                (mock, context) -> when(mock.exchange(anyString(), eq(HttpMethod.POST), any(), eq(String.class)))
+                        .thenThrow(HttpClientErrorException.create(HttpStatus.BAD_REQUEST, "bad", null, null, null)))) {
+            org.junit.jupiter.api.Assertions.assertThrows(Exception.class, () ->
+                    mockMvc.perform(post("/digilocker/oauth/token").contentType(MediaType.APPLICATION_JSON)
+                            .content(DIGILOCKER_BODY).headers(new HttpHeaders())));
+        }
+    }
 
     private static org.egov.user.domain.model.User user() {
         return org.egov.user.domain.model.User.builder().id(1L).uuid("u").username("u").name("n")

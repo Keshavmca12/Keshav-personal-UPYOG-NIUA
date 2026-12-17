@@ -1,5 +1,6 @@
 package org.egov.user.web.contract;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -15,10 +16,12 @@ import jakarta.validation.constraints.NotNull;
 @Getter
 @NoArgsConstructor
 public class CreateUserRequestV2 {
+    @JsonProperty("RequestInfo")
     private RequestInfo requestInfo;
 
     @NotNull
     @Valid
+    @JsonProperty("User")
     private UserRequestV2 user;
 
     public User toDomain(boolean isCreate) {
