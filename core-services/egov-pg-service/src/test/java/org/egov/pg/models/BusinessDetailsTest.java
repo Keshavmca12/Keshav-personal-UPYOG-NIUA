@@ -1,5 +1,6 @@
 package org.egov.pg.models;
 
+import org.egov.pg.testsupport.LombokEqualsCoverage;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.junit.MockitoJUnitRunner;
@@ -32,6 +33,11 @@ public class BusinessDetailsTest {
     @Test
     public void testToString() {
         assertNotNull(BusinessDetails.builder().build().toString());
+    }
+
+    @Test
+    public void lombokEqualsBranchesTest() throws Exception {
+        LombokEqualsCoverage.exercise(BusinessDetails.class);
     }
 
 }

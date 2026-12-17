@@ -1,16 +1,18 @@
 package org.egov.pg.web.models;
 
+import org.egov.common.contract.response.ResponseInfo;
 import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.mockito.junit.MockitoJUnitRunner;
-import static org.junit.Assert.*;
 
-@RunWith(MockitoJUnitRunner.class)
+import java.util.Collections;
+
+import static junit.framework.TestCase.assertNotNull;
+
 public class UserResponseTest {
 
     @Test
-    public void testInstantiation() {
-        assertNotNull(new UserResponse());
+    public void allArgsConstructorTest() {
+        UserResponse response = new UserResponse(new ResponseInfo(), Collections.emptyList());
+        assertNotNull(response.getResponseInfo());
+        assertNotNull(response.getUser());
     }
-
 }

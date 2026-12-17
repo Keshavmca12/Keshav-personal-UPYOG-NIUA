@@ -227,4 +227,108 @@ public class TransactionValidatorTest {
         validator.validateCreateTxn(transactionRequest);
     }
 
+    @Test
+    public void validateCreateTxnCallsPaymentValidationWhenNoErrorsTest() {
+        User user = User.builder().userName("u").name("XYZ").uuid("uuid").tenantId("pb").mobileNumber("9999999999").build();
+        RequestInfo requestInfo = RequestInfo.builder().userInfo(user).build();
+        TransactionRequest transactionRequest = new TransactionRequest(requestInfo, txn);
+        when(transactionRepository.fetchTransactions(any(TransactionCriteria.class))).thenReturn(Collections.emptyList());
+        when(gatewayService.isGatewayActive(txn.getGateway())).thenReturn(true);
+        validator.validateCreateTxn(transactionRequest);
+        org.mockito.Mockito.verify(paymentsService).validatePayment(transactionRequest);
+    }
+
+    @Test(expected = CustomException.class)
+    public void validateCreateTxnPendingBillBlocksCreateTest() {
+        User user = User.builder().userName("u").name("XYZ").uuid("uuid").tenantId("pb").mobileNumber("9999999999").build();
+        RequestInfo requestInfo = RequestInfo.builder().userInfo(user).build();
+        TransactionRequest transactionRequest = new TransactionRequest(requestInfo, txn);
+        Transaction pending = Transaction.builder().billId("ORDER0012").txnStatus(Transaction.TxnStatusEnum.PENDING).build();
+        when(transactionRepository.fetchTransactions(any(TransactionCriteria.class)))
+                .thenReturn(Collections.singletonList(pending));
+        when(gatewayService.isGatewayActive(txn.getGateway())).thenReturn(true);
+        when(props.getEarlyReconcileJobRunInterval()).thenReturn(5);
+        validator.validateCreateTxn(transactionRequest);
+    }
+
+    @Test(expected = CustomException.class)
+    public void validateCreateTxnSuccessBillBlocksCreateTest() {
+        User user = User.builder().userName("u").name("XYZ").uuid("uuid").tenantId("pb").mobileNumber("9999999999").build();
+        RequestInfo requestInfo = RequestInfo.builder().userInfo(user).build();
+        TransactionRequest transactionRequest = new TransactionRequest(requestInfo, txn);
+        Transaction success = Transaction.builder().billId("ORDER0012").txnStatus(Transaction.TxnStatusEnum.SUCCESS).build();
+        when(transactionRepository.fetchTransactions(any(TransactionCriteria.class)))
+                .thenReturn(Collections.singletonList(success));
+        when(gatewayService.isGatewayActive(txn.getGateway())).thenReturn(true);
+        validator.validateCreateTxn(transactionRequest);
+    }
+
+    @Test
+    public void shouldNotGenerateReceiptWhenAlreadyReceiptPresentTest() {
+        Transaction prev = Transaction.builder()
+                .txnStatus(Transaction.TxnStatusEnum.SUCCESS)
+                .receipt("R1")
+                .txnAmount("100")
+                .build();
+        Transaction updated = Transaction.builder().txnStatus(Transaction.TxnStatusEnum.SUCCESS).txnAmount("100").build();
+        org.junit.Assert.assertFalse(validator.shouldGenerateReceipt(prev, updated));
+    }
+
+    @Test
+    public void shouldGenerateReceiptFailureWhenGatewayNotSuccessTest() {
+        Transaction prev = Transaction.builder().txnAmount("100").txnStatus(Transaction.TxnStatusEnum.PENDING).build();
+        Transaction updated = Transaction.builder().txnAmount("100").txnStatus(Transaction.TxnStatusEnum.PENDING).build();
+        org.junit.Assert.assertFalse(validator.shouldGenerateReceipt(prev, updated));
+        org.junit.Assert.assertEquals(Transaction.TxnStatusEnum.FAILURE, updated.getTxnStatus());
+        org.junit.Assert.assertEquals(PgConstants.TXN_FAILURE_GATEWAY, updated.getTxnStatusMsg());
+    }
+
+    @Test(expected = CustomException.class)
+    public void validateCreateTxnInvalidUserNameTest() {
+        User user = User.builder().userName(null).name("XYZ").uuid("uuid").tenantId("pb").mobileNumber("9999999999").build();
+        TransactionRequest transactionRequest = new TransactionRequest(RequestInfo.builder().userInfo(user).build(), txn);
+        validator.validateCreateTxn(transactionRequest);
+    }
+
+    @Test(expected = CustomException.class)
+    public void validateCreateTxnMissingUuidTest() {
+        User user = User.builder().userName("u").name("XYZ").uuid(null).tenantId("pb").mobileNumber("9999999999").build();
+        validator.validateCreateTxn(new TransactionRequest(RequestInfo.builder().userInfo(user).build(), txn));
+    }
+
+    @Test(expected = CustomException.class)
+    public void validateCreateTxnMissingTenantTest() {
+        User user = User.builder().userName("u").name("XYZ").uuid("uuid").tenantId(null).mobileNumber("9999999999").build();
+        validator.validateCreateTxn(new TransactionRequest(RequestInfo.builder().userInfo(user).build(), txn));
+    }
+
+    @Test(expected = CustomException.class)
+    public void validateCreateTxnMissingMobileTest() {
+        User user = User.builder().userName("u").name("XYZ").uuid("uuid").tenantId("pb").mobileNumber(null).build();
+        validator.validateCreateTxn(new TransactionRequest(RequestInfo.builder().userInfo(user).build(), txn));
+    }
+
+    @Test(expected = CustomException.class)
+    public void validateCreateTxnBlankNameTest() {
+        User user = User.builder().userName("u").name("   ").uuid("uuid").tenantId("pb").mobileNumber("9999999999").build();
+        validator.validateCreateTxn(new TransactionRequest(RequestInfo.builder().userInfo(user).build(), txn));
+    }
+
+    @Test
+    public void shouldGenerateReceiptWhenSuccessWithoutPriorReceiptTest() {
+        Transaction prev = Transaction.builder().txnStatus(Transaction.TxnStatusEnum.PENDING).txnAmount("100").build();
+        Transaction updated = Transaction.builder().txnStatus(Transaction.TxnStatusEnum.SUCCESS).txnAmount("100").build();
+        org.junit.Assert.assertTrue(validator.shouldGenerateReceipt(prev, updated));
+    }
+
+    @Test
+    public void shouldGenerateReceiptWhenPriorSuccessReceiptBlankTest() {
+        Transaction prev = Transaction.builder()
+                .txnStatus(Transaction.TxnStatusEnum.SUCCESS)
+                .receipt("   ")
+                .txnAmount("100")
+                .build();
+        Transaction updated = Transaction.builder().txnStatus(Transaction.TxnStatusEnum.SUCCESS).txnAmount("100").build();
+        org.junit.Assert.assertTrue(validator.shouldGenerateReceipt(prev, updated));
+    }
 }

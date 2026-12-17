@@ -11,6 +11,15 @@ public class BankAccountResponseTest {
     @Test
     public void testNoArgsConstructorAndSetters() {
         BankAccountResponse obj = new BankAccountResponse();
+        obj.setBankAccounts(java.util.Collections.emptyList());
+        assertNotNull(obj.getBankAccounts());
+    }
+
+    @Test
+    public void testAllArgsConstructor() {
+        BankAccountResponse obj = new BankAccountResponse(new org.egov.common.contract.response.ResponseInfo(),
+                java.util.Collections.emptyList());
+        assertNotNull(obj.getResponseInfo());
     }
 
 }

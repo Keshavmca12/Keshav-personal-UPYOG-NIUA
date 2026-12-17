@@ -49,36 +49,38 @@ public class TransactionQueryBuilderTest {
     }
 
     @Test
-    public void buildTimeRangeQueryAppendsAndWhenWherePresentTest() {
-        TransactionCriteria criteria = TransactionCriteria.builder()
-                .tenantId("pb")
-                .userUuid("u1")
-                .billId("b1")
-                .consumerCode("c1")
-                .receipt("r1")
-                .build();
+    public void buildQueryAppendsTimeRangeWithAndWhenWherePresentTest() {
+        TransactionCriteria criteria = TransactionCriteria.builder().tenantId("pb").txnId("TXN1").build();
         List<Object> params = new ArrayList<>();
-
-        String query = TransactionQueryBuilder.getPaymentSearchQueryByCreatedTimeRange(criteria, 1000L, 2000L, params);
-
-        assertTrue(query.contains(" AND "));
+        String query = TransactionQueryBuilder.getPaymentSearchQueryByCreatedTimeRange(criteria, 1L, 2L, params);
+        assertTrue(query.contains("pg.tenant_id = ?"));
         assertTrue(query.contains("pg.created_time >= ?"));
-        assertEquals(7, params.size());
+        assertTrue(query.indexOf("WHERE") < query.indexOf("pg.created_time >="));
+        assertEquals(4, params.size());
     }
 
     @Test
-    public void buildQueryWithOffsetOnlyWhenLimitZeroTest() {
+    public void buildQuerySupportsAllCriteriaFieldsTest() {
         TransactionCriteria criteria = TransactionCriteria.builder()
                 .tenantId("pb")
+                .txnId("TXN1")
+                .userUuid("u1")
+                .billId("B1")
+                .txnStatus(Transaction.TxnStatusEnum.SUCCESS)
+                .consumerCode("CC")
+                .receipt("R1")
                 .limit(0)
                 .offset(3)
                 .build();
         List<Object> params = new ArrayList<>();
-
         String query = TransactionQueryBuilder.getPaymentSearchQueryByCreatedTimeRange(criteria, params);
-
+        assertTrue(query.contains("pg.user_uuid = ?"));
+        assertTrue(query.contains("pg.bill_id = ?"));
+        assertTrue(query.contains("pg.txn_status = ?"));
+        assertTrue(query.contains("pg.consumer_code = ?"));
+        assertTrue(query.contains("pg.receipt = ?"));
         assertTrue(query.contains("offset ?"));
-        assertEquals(2, params.size());
+        assertTrue(!query.contains("limit ?"));
     }
 
     @Test
@@ -90,5 +92,15 @@ public class TransactionQueryBuilderTest {
 
         assertTrue(!query.contains(" WHERE "));
         assertTrue(query.contains("order by pg.created_time desc"));
+    }
+
+    @Test
+    public void buildQueryWithTimeRangeOnlyAddsWhereClauseTest() {
+        TransactionCriteria criteria = new TransactionCriteria();
+        List<Object> params = new ArrayList<>();
+        String query = TransactionQueryBuilder.getPaymentSearchQueryByCreatedTimeRange(criteria, 100L, 200L, params);
+        assertTrue(query.contains(" WHERE "));
+        assertTrue(query.contains("pg.created_time >= ?"));
+        assertEquals(2, params.size());
     }
 }

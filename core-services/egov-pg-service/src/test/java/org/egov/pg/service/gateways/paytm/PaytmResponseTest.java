@@ -11,6 +11,11 @@ import static junit.framework.TestCase.assertNotNull;
 public class PaytmResponseTest {
 
     @Test
+    public void testNoArgsConstructor() {
+        assertNotNull(new PaytmResponse());
+    }
+
+    @Test
     public void testAllArgsConstructorAndGetters() {
         PaytmResponse obj = new PaytmResponse(
                 "MID", "TXNID", "ORDERID", "BANKTXNID", "100", "INR", "TXN_SUCCESS",

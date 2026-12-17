@@ -9,6 +9,7 @@ import org.postgresql.util.PGobject;
 import java.sql.ResultSet;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -48,6 +49,31 @@ public class TransactionRowMapperTest {
 
         assertEquals(1, txn.getTaxAndPayments().size());
         assertEquals(0, txn.getTaxAndPayments().get(0).getAmountPaid().compareTo(java.math.BigDecimal.valueOf(100)));
+    }
+
+    @Test
+    public void mapRowAdditionalDetailsWithoutTaxAndPaymentsTest() throws Exception {
+        ResultSet rs = mock(ResultSet.class);
+        stubCoreColumns(rs);
+        PGobject pgObject = new PGobject();
+        pgObject.setType("jsonb");
+        pgObject.setValue("{\"note\":\"only-metadata\"}");
+        when(rs.getObject("additional_details")).thenReturn(pgObject);
+
+        Transaction txn = rowMapper.mapRow(rs, 0);
+        assertNull(txn.getTaxAndPayments());
+        assertNotNull(txn.getAdditionalDetails());
+    }
+
+    @Test(expected = org.egov.tracer.model.CustomException.class)
+    public void mapRowInvalidAdditionalDetailsJsonTest() throws Exception {
+        ResultSet rs = mock(ResultSet.class);
+        stubCoreColumns(rs);
+        PGobject pgObject = new PGobject();
+        pgObject.setType("jsonb");
+        pgObject.setValue("not-json");
+        when(rs.getObject("additional_details")).thenReturn(pgObject);
+        rowMapper.mapRow(rs, 0);
     }
 
     private void stubCoreColumns(ResultSet rs) throws Exception {

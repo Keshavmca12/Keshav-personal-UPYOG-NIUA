@@ -54,6 +54,22 @@ public class AxisGatewayTest {
     }
 
     @Test
+    public void fetchStatusPendingCallbackReturnsEarlyTest() {
+        Transaction current = GatewayTestFixtures.sampleTransaction();
+        Map<String, String> params = new HashMap<>();
+        params.put("vpc_TxnResponseCode", "P");
+        params.put("vpc_Amount", "10000");
+        params.put("vpc_TransactionNo", "AXIS_TXN_1");
+        params.put("vpc_MerchTxnRef", "PG_TXN_001");
+        String hash = AxisUtils.shaHashAllFields(params, secureSecret);
+        params.put("vpc_SecureHash", hash);
+        params.put("vpc_SecureHashType", "SHA256");
+
+        Transaction result = axisGateway.fetchStatus(current, params);
+        assertEquals(Transaction.TxnStatusEnum.PENDING, result.getTxnStatus());
+    }
+
+    @Test
     public void fetchStatusFromCallbackWhenFailureAndChecksumValidTest() {
         Transaction current = GatewayTestFixtures.sampleTransaction();
         Map<String, String> params = new HashMap<>();
@@ -87,24 +103,101 @@ public class AxisGatewayTest {
     }
 
     @Test
-    public void fetchStatusFromGatewayWithModulePrefixTest() {
+    public void fetchStatusValidChecksumSuccessCodeCallsGatewayTest() {
         Transaction current = GatewayTestFixtures.sampleTransaction();
-        current.setModule("PT");
+        Map<String, String> params = new HashMap<>();
+        params.put("vpc_TxnResponseCode", "0");
+        params.put("vpc_Amount", "10000");
+        params.put("vpc_TransactionNo", "AXIS_TXN_1");
+        params.put("vpc_MerchTxnRef", "PG_TXN_001");
+        params.put("vpc_Card", "VISA");
+        String hash = AxisUtils.shaHashAllFields(params, secureSecret);
+        params.put("vpc_SecureHash", hash);
+        params.put("vpc_SecureHashType", "SHA256");
         when(restTemplate.postForEntity(anyString(), eq(""), eq(String.class)))
-                .thenReturn(ResponseEntity.ok("vpc_TxnResponseCode=2&vpc_Amount=10000&vpc_TransactionNo=AXIS2"));
+                .thenReturn(ResponseEntity.ok("vpc_TxnResponseCode=0&vpc_Amount=10000&vpc_TransactionNo=AXIS1&vpc_Card=VISA"));
+        Transaction result = axisGateway.fetchStatus(current, params);
+        assertEquals(Transaction.TxnStatusEnum.SUCCESS, result.getTxnStatus());
+    }
 
-        Transaction result = axisGateway.fetchStatus(current, new HashMap<>());
+    @Test
+    public void fetchStatusInvalidChecksumFallsBackToGatewayTest() {
+        when(restTemplate.postForEntity(anyString(), eq(""), eq(String.class)))
+                .thenReturn(ResponseEntity.ok("vpc_TxnResponseCode=2&vpc_Amount=10000&vpc_TransactionNo=AXIS1"));
+        Transaction result = axisGateway.fetchStatus(GatewayTestFixtures.sampleTransaction(), new HashMap<>());
         assertEquals(Transaction.TxnStatusEnum.FAILURE, result.getTxnStatus());
         assertEquals("2", result.getGatewayStatusCode());
     }
 
     @Test
-    public void fetchStatusFromGatewayMissingResponseCodeTest() {
-        when(restTemplate.postForEntity(anyString(), eq(""), eq(String.class)))
-                .thenReturn(ResponseEntity.ok("vpc_Amount=10000&vpc_TransactionNo=AXIS2"));
+    public void fetchStatusFromGatewayWithoutModuleUsesTxnIdOnlyTest() {
         Transaction current = GatewayTestFixtures.sampleTransaction();
+        current.setModule(null);
+        when(restTemplate.postForEntity(anyString(), eq(""), eq(String.class)))
+                .thenReturn(ResponseEntity.ok("vpc_TxnResponseCode=1&vpc_Amount=10000&vpc_TransactionNo=AXIS1"));
+        Transaction result = axisGateway.fetchStatus(current, new HashMap<>());
+        assertEquals(Transaction.TxnStatusEnum.FAILURE, result.getTxnStatus());
+    }
 
+    @Test
+    public void fetchStatusInvalidChecksumTextFallsThroughToGatewayTest() {
+        when(restTemplate.postForEntity(anyString(), eq(""), eq(String.class)))
+                .thenReturn(ResponseEntity.ok("vpc_TxnResponseCode=1&vpc_Amount=10000&vpc_TransactionNo=AXIS1"));
+        Map<String, String> params = new HashMap<>();
+        params.put("vpc_SecureHash", "0000000000000000000000000000000000000000000000000000000000000000");
+        params.put("vpc_TxnResponseCode", "1");
+        params.put("vpc_Amount", "10000");
+        params.put("vpc_TransactionNo", "AXIS1");
+        params.put("vpc_MerchTxnRef", "PG_TXN_001");
+        Transaction result = axisGateway.fetchStatus(GatewayTestFixtures.sampleTransaction(), params);
+        assertEquals(Transaction.TxnStatusEnum.FAILURE, result.getTxnStatus());
+    }
+
+    @Test
+    public void transformRawResponseEmptyResponseCodeListTest() throws Exception {
+        java.lang.reflect.Method method = AxisGateway.class.getDeclaredMethod("transformRawResponse", Map.class,
+                Transaction.class);
+        method.setAccessible(true);
+        Map<String, java.util.List<String>> resp = new HashMap<>();
+        resp.put("vpc_TxnResponseCode", new java.util.ArrayList<>());
+        Transaction current = GatewayTestFixtures.sampleTransaction();
+        Transaction result = (Transaction) method.invoke(axisGateway, resp, current);
+        assertEquals(current.getTxnId(), result.getTxnId());
+    }
+
+    @Test
+    public void fetchStatusSkipsCallbackWhenChecksumBlankTest() {
+        when(restTemplate.postForEntity(anyString(), eq(""), eq(String.class)))
+                .thenReturn(ResponseEntity.ok("vpc_TxnResponseCode=0&vpc_Amount=10000&vpc_TransactionNo=AXIS1&vpc_Card=VISA"));
+        Map<String, String> params = new HashMap<>();
+        params.put("vpc_SecureHash", "");
+        params.put("vpc_TxnResponseCode", "0");
+        Transaction result = axisGateway.fetchStatus(GatewayTestFixtures.sampleTransaction(), params);
+        assertEquals(Transaction.TxnStatusEnum.SUCCESS, result.getTxnStatus());
+    }
+
+    @Test
+    public void fetchStatusFromGatewayWithModulePrefixTest() {
+        Transaction current = GatewayTestFixtures.sampleTransaction();
+        current.setModule("PT");
+        when(restTemplate.postForEntity(anyString(), eq(""), eq(String.class)))
+                .thenReturn(ResponseEntity.ok("vpc_TxnResponseCode=1&vpc_Amount=10000&vpc_TransactionNo=AXIS1"));
+        Transaction result = axisGateway.fetchStatus(current, new HashMap<>());
+        assertEquals(Transaction.TxnStatusEnum.FAILURE, result.getTxnStatus());
+    }
+
+    @Test
+    public void fetchStatusMissingResponseCodeReturnsCurrentStatusTest() {
+        when(restTemplate.postForEntity(anyString(), eq(""), eq(String.class)))
+                .thenReturn(ResponseEntity.ok("vpc_Amount=10000"));
+        Transaction current = GatewayTestFixtures.sampleTransaction();
         Transaction result = axisGateway.fetchStatus(current, new HashMap<>());
         assertEquals(current.getTxnId(), result.getTxnId());
     }
+
+    @Test
+    public void generateRedirectFormDataIsNullTest() {
+        assertEquals(null, axisGateway.generateRedirectFormData(GatewayTestFixtures.sampleTransaction()));
+    }
+
 }

@@ -1,15 +1,14 @@
 package org.egov.pg.models;
 
 import org.junit.Test;
-import static org.junit.Assert.*;
+
+import static org.junit.Assert.assertEquals;
 
 public class FundContractTest {
 
     @Test
-    public void coversAccessors() {
-        FundContract obj = new FundContract();
-        obj.getId();
-        new FundContract("42").getId();
-        FundContract.builder().id(1L).name("n").code("c").identifier('i').level(1L).active(true).build();
+    public void stringIdConstructorTest() {
+        FundContract contract = new FundContract("42");
+        assertEquals(Long.valueOf(42), contract.getId());
     }
 }

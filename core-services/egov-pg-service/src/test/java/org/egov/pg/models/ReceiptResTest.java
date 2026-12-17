@@ -16,4 +16,12 @@ public class ReceiptResTest {
         assertTrue(res.toString().contains("ReceiptRes"));
     }
 
+    @Test
+    public void testAllArgsConstructor() {
+        ReceiptRes res = new ReceiptRes(new org.egov.common.contract.response.ResponseInfo(),
+                java.util.Collections.emptyList());
+        assertNotNull(res.getResponseInfo());
+        assertNotNull(res.getReceipts());
+    }
+
 }

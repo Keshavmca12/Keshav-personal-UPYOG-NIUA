@@ -109,71 +109,136 @@ public class RedirectControllerTest {
     }
 
     @Test
-    public void redirectResolvesPaygovTxnIdFromNttLabelTest() throws Exception {
-        when(transactionService.getTransactions(any(TransactionCriteria.class))).thenReturn(Collections.emptyList());
-        mockMvc.perform(post("/transaction/v1/_redirect")
-                        .param(PgConstants.PG_TXN_IN_LABEL_NTTDATA, "TXN_NTT2")
-                        .contentType(MediaType.APPLICATION_FORM_URLENCODED))
-                .andExpect(status().isFound());
-    }
-
-    @Test
-    public void redirectPaygovWithReturnUrlKeyInFormDataTest() throws Exception {
-        Transaction txn = Transaction.builder().txnId("TXN_PG").gateway("PAYGOV").build();
+    public void redirectPaygovWithoutReturnUrlStillRedirectsTest() throws Exception {
+        Transaction txn = Transaction.builder().txnId("TXN4").gateway("PAYGOV").build();
         when(transactionService.getTransactions(any(TransactionCriteria.class))).thenReturn(Collections.singletonList(txn));
-
-        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
-        form.add("originalreturnurl", "https://example.org/return");
-        form.add("eg_pg_txnid", "TXN_PG");
-        form.add("checksum", "1");
-
         mockMvc.perform(post("/transaction/v1/_redirect")
-                        .params(form)
+                        .param("eg_pg_txnid", "TXN4")
                         .contentType(MediaType.APPLICATION_FORM_URLENCODED))
                 .andExpect(status().isFound());
     }
 
     @Test
-    public void redirectResolvesTxnFromReturnUrlWhenFormLabelNullTest() throws Exception {
-        when(transactionService.getTransactions(any(TransactionCriteria.class))).thenReturn(Collections.emptyList());
-        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
-        form.add(PgConstants.PG_TXN_IN_LABEL, "");
-        mockMvc.perform(post("/transaction/v1/_redirect")
-                        .params(form)
-                        .param("originalreturnurl", "https://example.org?" + PgConstants.PG_TXN_IN_LABEL + "=TXN_SPLIT")
-                        .contentType(MediaType.APPLICATION_FORM_URLENCODED))
-                .andExpect(status().isFound());
-    }
-
-    @Test
-    public void redirectFallbackUsesFormReturnUrlWhenOriginalParamMissingTest() throws Exception {
-        when(transactionService.getTransactions(any(TransactionCriteria.class))).thenReturn(Collections.emptyList());
+    public void redirectReadsReturnUrlFromFormReturnUrlKeyTest() throws Exception {
         MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
         form.add("originalreturnurl", "https://example.org/from-form");
+        form.add("eg_pg_txnid", "TXN5");
         mockMvc.perform(post("/transaction/v1/_redirect")
                         .params(form)
-                        .param("eg_pg_txnid", "TXN_FORM")
                         .contentType(MediaType.APPLICATION_FORM_URLENCODED))
                 .andExpect(status().isFound());
     }
 
     @Test
-    public void redirectResolvesTxnIdFromNttLabelWhenPaygovLabelAbsentTest() throws Exception {
-        when(transactionService.getTransactions(any(TransactionCriteria.class))).thenReturn(Collections.emptyList());
+    public void redirectResolvesNttTxnIdFromNttFormLabelTest() throws Exception {
         MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
-        form.add(PgConstants.PG_TXN_IN_LABEL_NTTDATA, "TXN_NTT_ONLY");
+        form.add(PgConstants.PG_TXN_IN_LABEL_NTTDATA, "TXN_NTT2");
+        form.add("originalreturnurl", "https://example.org/return");
         mockMvc.perform(post("/transaction/v1/_redirect")
                         .params(form)
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED))
+                .andExpect(status().isFound());
+    }
+
+    @Test
+    public void redirectUsesReturnUrlFromFormBodyWhenParamMissingTest() throws Exception {
+        mockMvc.perform(post("/transaction/v1/_redirect")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .content("originalreturnurl=https://example.org/from-body&eg_pg_txnid=TXN_BODY"))
+                .andExpect(status().isFound());
+    }
+
+    @Test
+    public void redirectFallbackUsesDefaultUrlWhenReturnUrlMissingTest() throws Exception {
+        when(transactionService.getTransactions(any(TransactionCriteria.class))).thenReturn(Collections.emptyList());
+        mockMvc.perform(post("/transaction/v1/_redirect")
+                        .param("eg_pg_txnid", "TXN_FALLBACK")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED))
+                .andExpect(status().isFound());
+    }
+
+    @Test
+    public void redirectResolvesTxnIdFromReturnUrlQueryTest() throws Exception {
+        when(transactionService.getTransactions(any(TransactionCriteria.class))).thenReturn(Collections.emptyList());
+        mockMvc.perform(post("/transaction/v1/_redirect")
+                        .param("originalreturnurl", "https://example.org/return?" + PgConstants.PG_TXN_IN_LABEL + "=TXN_URL")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED))
+                .andExpect(status().isFound());
+    }
+
+    @Test
+    public void redirectLoadsReturnUrlFromFormWhenRequestParamMissingTest() throws Exception {
+        mockMvc.perform(post("/transaction/v1/_redirect")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .content("originalreturnurl=https://example.org/form-only&eg_pg_txnid=TXN_FORM_ONLY"))
+                .andExpect(status().isFound());
+    }
+
+    @Test
+    public void redirectResolvesTxnFromFormLabelValueWhenReturnUrlHasNoMatchTest() throws Exception {
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        form.add(PgConstants.PG_TXN_IN_LABEL, "FORM_ONLY_TXN");
+        form.add("originalreturnurl", "https://example.org/return?other=1");
+        mockMvc.perform(post("/transaction/v1/_redirect")
+                        .params(form)
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED))
+                .andExpect(status().isFound());
+    }
+
+    @Test
+    public void redirectResolvesTxnFromReturnUrlSplitWhenFormLabelMissingTest() throws Exception {
+        when(transactionService.getTransactions(any(TransactionCriteria.class))).thenReturn(Collections.emptyList());
+        mockMvc.perform(post("/transaction/v1/_redirect")
+                        .param("originalreturnurl", "https://example.org/r?" + PgConstants.PG_TXN_IN_LABEL + "=TXN_SPLIT&tail=1")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED))
+                .andExpect(status().isFound());
+    }
+
+    @Test
+    public void redirectFallbackUsesFormReturnUrlKeyWhenGatewayUnknownTest() throws Exception {
+        mockMvc.perform(post("/transaction/v1/_redirect")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .content("originalreturnurl=https://example.org/fallback-key"))
+                .andExpect(status().isFound());
+    }
+
+    @Test
+    public void redirectWithoutTxnIdStillRedirectsTest() throws Exception {
+        mockMvc.perform(post("/transaction/v1/_redirect")
                         .param("originalreturnurl", "https://example.org/return")
                         .contentType(MediaType.APPLICATION_FORM_URLENCODED))
                 .andExpect(status().isFound());
     }
 
     @Test
-    public void redirectResolvesTxnIdFromReturnUrlWhenTxnParamsMissingTest() throws Exception {
+    public void redirectPaygovAppendsTxnIdToReturnUrlTest() throws Exception {
+        Transaction txn = Transaction.builder().txnId("TXN_PG").gateway("PAYGOV").build();
+        when(transactionService.getTransactions(any(TransactionCriteria.class))).thenReturn(Collections.singletonList(txn));
+        mockMvc.perform(post("/transaction/v1/_redirect")
+                        .param("originalreturnurl", "https://example.org/return")
+                        .param("eg_pg_txnid", "TXN_PG")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED))
+                .andExpect(status().isFound());
+    }
+
+    @Test
+    public void redirectNttGatewayWithReturnUrlAppendsTxnIdTest() throws Exception {
+        Transaction txn = Transaction.builder().txnId("NTT_T").gateway("NTTDATA").build();
+        when(transactionService.getTransactions(any(TransactionCriteria.class))).thenReturn(Collections.singletonList(txn));
+        mockMvc.perform(post("/transaction/v1/_redirect")
+                        .param("originalreturnurl", "https://example.org/r")
+                        .param("eg_pg_txnid", "NTT_T")
+                        .param("encData", "enc")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED))
+                .andExpect(status().isFound());
+    }
+
+    @Test
+    public void redirectNttResolvesTxnOnlyFromAlternateParamTest() throws Exception {
         when(transactionService.getTransactions(any(TransactionCriteria.class))).thenReturn(Collections.emptyList());
         mockMvc.perform(post("/transaction/v1/_redirect")
-                        .param("originalreturnurl", "https://example.org/return?" + PgConstants.PG_TXN_IN_LABEL + "=TXN_URL_ONLY")
+                        .param("amp;eg_pg_txnid", "ALT_TXN")
+                        .param("originalreturnurl", "https://example.org/r")
                         .contentType(MediaType.APPLICATION_FORM_URLENCODED))
                 .andExpect(status().isFound());
     }

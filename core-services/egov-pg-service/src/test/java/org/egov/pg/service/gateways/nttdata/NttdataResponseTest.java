@@ -11,6 +11,11 @@ import static junit.framework.TestCase.assertNotNull;
 public class NttdataResponseTest {
 
     @Test
+    public void testNoArgsConstructor() {
+        assertNotNull(new NttdataResponse());
+    }
+
+    @Test
     public void testAllArgsConstructorAndGetters() {
         NttdataResponse obj = new NttdataResponse(true, "OTS0000", "ok", "TXN1", "317156",
                 "100", "REF1", "SUCCESS", "00");

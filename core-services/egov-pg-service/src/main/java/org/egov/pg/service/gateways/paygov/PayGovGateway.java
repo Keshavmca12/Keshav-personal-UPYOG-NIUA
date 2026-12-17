@@ -127,7 +127,7 @@ public class PayGovGateway implements Gateway {
         queryMap.put(messageTypeKey, messageType);
         queryMap.put(merchantIdKey, paygovMerchantId);
         queryMap.put(orderIdKey, transaction.getTxnId());
-        queryMap.put(customerIdKey, transaction.getUser().getUuid());
+        queryMap.put(customerIdKey, transaction.getUser() != null ? transaction.getUser().getUuid() : "");
         queryMap.put(transactionAmountKey, String.valueOf(transaction.getTxnAmount()));
         queryMap.put(currencyCodeKey, currencyCode);
         LocalDateTime currentDateTime = LocalDateTime.now();
@@ -232,7 +232,7 @@ public class PayGovGateway implements Gateway {
         queryMap.put(merchantIdKey, paygovMerchantId);
         queryMap.put(serviceIdKey, getModuleCode(transaction));
         queryMap.put(orderIdKey, transaction.getTxnId());
-        queryMap.put(customerIdKey, transaction.getUser().getUuid());
+        queryMap.put(customerIdKey, transaction.getUser() != null ? transaction.getUser().getUuid() : "");
         queryMap.put(transactionAmountKey, String.valueOf(transaction.getTxnAmount()));
         queryMap.put(currencyCodeKey, currencyCode);
         DateTimeFormatter format = DateTimeFormatter.ofPattern(txDateFormat);

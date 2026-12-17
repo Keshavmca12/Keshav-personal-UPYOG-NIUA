@@ -110,6 +110,33 @@ public class PaytmGatewayTest {
     }
 
     @Test(expected = CustomException.class)
+    public void fetchStatusChecksumGenerationFailureTest() throws Exception {
+        try (MockedStatic<CheckSumServiceHelper> mocked = mockStatic(CheckSumServiceHelper.class)) {
+            CheckSumServiceHelper helper = mock(CheckSumServiceHelper.class);
+            mocked.when(CheckSumServiceHelper::getCheckSumServiceHelper).thenReturn(helper);
+            when(helper.genrateCheckSum(anyString(), org.mockito.ArgumentMatchers.<TreeMap<String, String>>any()))
+                    .thenThrow(new RuntimeException("checksum"));
+            paytmGateway.fetchStatus(GatewayTestFixtures.sampleTransaction(), Collections.emptyMap());
+        }
+    }
+
+    @Test
+    public void fetchStatusPendingWhenStatusUnknownTest() throws Exception {
+        try (MockedStatic<CheckSumServiceHelper> mocked = mockStatic(CheckSumServiceHelper.class)) {
+            CheckSumServiceHelper helper = mock(CheckSumServiceHelper.class);
+            mocked.when(CheckSumServiceHelper::getCheckSumServiceHelper).thenReturn(helper);
+            when(helper.genrateCheckSum(anyString(), org.mockito.ArgumentMatchers.<TreeMap<String, String>>any()))
+                    .thenReturn("CHECKSUM");
+            PaytmResponse body = new PaytmResponse("MID", "TXN", "PG_TXN_001", "BANK",
+                    "100", "INR", "PENDING", "99", "Waiting", "date", "GW", "HDFC", "CC", "SALE", "0");
+            when(restTemplate.postForEntity(anyString(), any(), eq(PaytmResponse.class)))
+                    .thenReturn(ResponseEntity.ok(body));
+            Transaction result = paytmGateway.fetchStatus(GatewayTestFixtures.sampleTransaction(), Collections.emptyMap());
+            assertEquals(Transaction.TxnStatusEnum.PENDING, result.getTxnStatus());
+        }
+    }
+
+    @Test(expected = CustomException.class)
     public void fetchStatusRestErrorTest() throws Exception {
         try (MockedStatic<CheckSumServiceHelper> mocked = mockStatic(CheckSumServiceHelper.class)) {
             CheckSumServiceHelper helper = mock(CheckSumServiceHelper.class);

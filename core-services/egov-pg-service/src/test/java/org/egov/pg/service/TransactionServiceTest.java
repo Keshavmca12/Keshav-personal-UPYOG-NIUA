@@ -229,4 +229,19 @@ public class TransactionServiceTest {
 
         transactionService.updateTransaction(requestInfo, Collections.singletonMap("abc", "PT_001"));
     }
+
+    @Test
+    public void updateTransactionSkipsGatewayWhenAmountZeroTest() {
+        Transaction zeroTxn = Transaction.builder().txnId("PT_001").txnAmount("0")
+                .txnStatus(Transaction.TxnStatusEnum.PENDING)
+                .auditDetails(org.egov.pg.models.AuditDetails.builder().createdBy("u").createdTime(1L).build())
+                .build();
+        when(validator.validateUpdateTxn(any(Map.class))).thenReturn(zeroTxn);
+        when(validator.skipGateway(zeroTxn)).thenReturn(true);
+        when(validator.shouldGenerateReceipt(any(Transaction.class), any(Transaction.class))).thenReturn(false);
+        when(appProperties.getUpdateTxnTopic()).thenReturn("update-topic");
+        when(appProperties.getUpdateTxnDumpTopic()).thenReturn("dump-topic");
+
+        assertEquals(1, transactionService.updateTransaction(requestInfo, Collections.singletonMap("k", "v")).size());
+    }
 }

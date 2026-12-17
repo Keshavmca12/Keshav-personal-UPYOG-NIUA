@@ -147,6 +147,14 @@ public class UserServiceTest {
     }
 
     @Test(expected = CustomException.class)
+    public void createOrSearchUserNullUserInListTest() {
+        UserResponse response = new UserResponse();
+        response.setUser(Collections.singletonList(null));
+        when(restTemplate.postForObject(anyString(), any(), eq(UserResponse.class))).thenReturn(response);
+        userService.createOrSearchUser(sampleRequest());
+    }
+
+    @Test(expected = CustomException.class)
     public void createOrSearchUserInvalidDetailsTest() {
         TransactionRequest request = sampleRequest();
         User bad = User.builder().name("n").build();
@@ -154,6 +162,65 @@ public class UserServiceTest {
                 .thenReturn(userResponseOf(bad));
 
         userService.createOrSearchUser(request);
+    }
+
+    @Test(expected = CustomException.class)
+    public void createOrSearchUserMissingUuidTest() {
+        User bad = validCitizen();
+        bad.setUuid(null);
+        when(restTemplate.postForObject(anyString(), any(), eq(UserResponse.class))).thenReturn(userResponseOf(bad));
+        userService.createOrSearchUser(sampleRequest());
+    }
+
+    @Test(expected = CustomException.class)
+    public void createOrSearchUserMissingUserNameTest() {
+        User bad = validCitizen();
+        bad.setUserName(null);
+        when(restTemplate.postForObject(anyString(), any(), eq(UserResponse.class))).thenReturn(userResponseOf(bad));
+        userService.createOrSearchUser(sampleRequest());
+    }
+
+    @Test(expected = CustomException.class)
+    public void createOrSearchUserBlankNameTest() {
+        User bad = validCitizen();
+        bad.setName("   ");
+        when(restTemplate.postForObject(anyString(), any(), eq(UserResponse.class))).thenReturn(userResponseOf(bad));
+        userService.createOrSearchUser(sampleRequest());
+    }
+
+    @Test(expected = CustomException.class)
+    public void createOrSearchUserMissingTenantTest() {
+        User bad = validCitizen();
+        bad.setTenantId(null);
+        when(restTemplate.postForObject(anyString(), any(), eq(UserResponse.class))).thenReturn(userResponseOf(bad));
+        userService.createOrSearchUser(sampleRequest());
+    }
+
+    @Test(expected = CustomException.class)
+    public void createOrSearchUserMissingMobileTest() {
+        User bad = validCitizen();
+        bad.setMobileNumber(null);
+        when(restTemplate.postForObject(anyString(), any(), eq(UserResponse.class))).thenReturn(userResponseOf(bad));
+        userService.createOrSearchUser(sampleRequest());
+    }
+
+    @Test
+    public void initalizeSystemuserNoOpWhenSearchReturnsNullTest() throws Exception {
+        when(restTemplate.postForObject(anyString(), any(), eq(UserResponse.class))).thenReturn(null);
+        invokeInitSystemUser();
+    }
+
+    @Test
+    public void initalizeSystemuserSearchReturnsNullUserListTest() throws Exception {
+        UserResponse response = new UserResponse();
+        response.setUser(null);
+        when(restTemplate.postForObject(anyString(), any(), eq(UserResponse.class))).thenReturn(response);
+        try {
+            invokeInitSystemUser();
+            org.junit.Assert.fail("Expected exception from null user list");
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            assertTrue(e.getCause() instanceof CustomException);
+        }
     }
 
     @Test
@@ -223,6 +290,81 @@ public class UserServiceTest {
             org.junit.Assert.fail("Expected CustomException");
         } catch (java.lang.reflect.InvocationTargetException e) {
             assertTrue(e.getCause() instanceof CustomException);
+        }
+    }
+
+    @Test
+    public void initalizeSystemuserCreateReturnsNullResponseTest() throws Exception {
+        UserResponse emptySearch = new UserResponse();
+        emptySearch.setUser(Collections.emptyList());
+        when(restTemplate.postForObject(anyString(), any(), eq(UserResponse.class)))
+                .thenReturn(emptySearch, null);
+        try {
+            invokeInitSystemUser();
+            org.junit.Assert.fail("Expected CustomException");
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            assertTrue(e.getCause() instanceof CustomException);
+        }
+    }
+
+    @Test
+    public void initalizeSystemuserCreateReturnsEmptyUserListTest() throws Exception {
+        UserResponse emptySearch = new UserResponse();
+        emptySearch.setUser(Collections.emptyList());
+        UserResponse emptyCreate = new UserResponse();
+        emptyCreate.setUser(Collections.emptyList());
+        when(restTemplate.postForObject(anyString(), any(), eq(UserResponse.class)))
+                .thenReturn(emptySearch, emptyCreate);
+        try {
+            invokeInitSystemUser();
+            org.junit.Assert.fail("Expected CustomException");
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            assertTrue(e.getCause() instanceof CustomException);
+        }
+    }
+
+    @Test
+    public void createOrSearchUserFailsWhenUserMissingAndCreationDisabledTest() {
+        when(appProperties.getIsUserCreationEnable()).thenReturn(false);
+        UserResponse empty = new UserResponse();
+        empty.setUser(Collections.emptyList());
+        when(restTemplate.postForObject(anyString(), any(), eq(UserResponse.class))).thenReturn(empty);
+        try {
+            userService.createOrSearchUser(sampleRequest());
+            org.junit.Assert.fail("expected IndexOutOfBoundsException");
+        } catch (IndexOutOfBoundsException expected) {
+            assertNotNull(expected);
+        }
+    }
+
+    @Test
+    public void getUserSwallowsExceptionAndThrowsNpeTest() {
+        when(restTemplate.postForObject(anyString(), any(), eq(UserResponse.class)))
+                .thenThrow(new RestClientException("err"));
+        try {
+            userService.getUser(new RequestInfo(), "9", "pb", "n");
+            org.junit.Assert.fail("expected NPE");
+        } catch (NullPointerException expected) {
+            assertNotNull(expected);
+        }
+    }
+
+    @Test
+    public void getUserReturnsUsersFromServiceTest() {
+        UserResponse response = new UserResponse();
+        response.setUser(Collections.singletonList(validCitizen()));
+        when(restTemplate.postForObject(anyString(), any(), eq(UserResponse.class))).thenReturn(response);
+        assertEquals(1, userService.getUser(new RequestInfo(), "9", "pb.amritsar", "n").size());
+    }
+
+    @Test
+    public void createUserReturnsEmptyWhenResponseNullTest() {
+        when(restTemplate.postForObject(anyString(), any(), eq(UserResponse.class))).thenReturn(null);
+        try {
+            userService.createUser(sampleRequest());
+            org.junit.Assert.fail("expected NPE");
+        } catch (NullPointerException expected) {
+            assertNotNull(expected);
         }
     }
 

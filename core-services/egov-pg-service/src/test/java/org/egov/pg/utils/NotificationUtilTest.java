@@ -197,4 +197,89 @@ public class NotificationUtilTest {
                 .build();
         assertNull(notificationUtil.getBusinessService(request));
     }
+
+    @Test
+    public void getBusinessServiceReturnsServiceFromBillTest() {
+        when(appProperties.getBillingServiceHost()).thenReturn("http://bill/");
+        when(appProperties.getBillingServiceSearchEndpoint()).thenReturn("bill/_search");
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("Bill", Collections.singletonList(Collections.singletonMap("businessService", "PT")));
+        when(serviceCallRepository.fetchResult(anyString(), any())).thenReturn(Optional.of(response));
+        when(mapper.convertValue(response, LinkedHashMap.class)).thenReturn(new LinkedHashMap<>(response));
+
+        org.egov.pg.web.models.TransactionRequest request = org.egov.pg.web.models.TransactionRequest.builder()
+                .requestInfo(requestInfo)
+                .transaction(org.egov.pg.models.Transaction.builder().tenantId("pb").billId("B1").build())
+                .build();
+        assertEquals("PT", notificationUtil.getBusinessService(request));
+    }
+
+    @Test
+    public void getCustomizedMsgHandlesInvalidJsonTest() {
+        assertNull(notificationUtil.getCustomizedMsg("SUCCESS", "not-json"));
+    }
+
+    @Test
+    public void getUriUsesDefaultLocaleWhenMsgIdShortTest() {
+        requestInfo.setMsgId("1");
+        String uri = notificationUtil.getUri("pb", requestInfo, "egov-pg");
+        assertTrue(uri.contains("locale=en_IN"));
+    }
+
+    @Test
+    public void getUriUsesDefaultLocaleWhenMsgIdBlankTest() {
+        requestInfo.setMsgId(" ");
+        String uri = notificationUtil.getUri("pb", requestInfo, "egov-pg");
+        assertTrue(uri.contains("locale=en_IN"));
+    }
+
+    @Test
+    public void getCustomizedMsgEmptyMatchListReturnsNullTest() {
+        String localization = "{\"messages\":[]}";
+        assertNull(notificationUtil.getCustomizedMsg("SUCCESS", localization));
+    }
+
+    @Test
+    public void getCustomizedMsgClassCastHitsCatchBlockTest() {
+        String localization = "{\"messages\":[{\"code\":\"PG_NOTIFICATION_SUCCESS\",\"message\":123}]}";
+        assertNull(notificationUtil.getCustomizedMsg("SUCCESS", localization));
+    }
+
+    @Test
+    public void getCustomizedMsgPathNotFoundReturnsNullTest() {
+        String localization = "{\"messages\":[{\"code\":\"OTHER\",\"message\":\"x\"}]}";
+        assertNull(notificationUtil.getCustomizedMsg("SUCCESS", localization));
+    }
+
+    @Test
+    public void getBusinessServiceClassCastHitsCatchBlockTest() {
+        when(appProperties.getBillingServiceHost()).thenReturn("http://bill/");
+        when(appProperties.getBillingServiceSearchEndpoint()).thenReturn("bill/_search");
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("Bill", Collections.singletonList(Collections.singletonMap("businessService", 99)));
+        when(serviceCallRepository.fetchResult(anyString(), any())).thenReturn(Optional.of(response));
+        when(mapper.convertValue(response, LinkedHashMap.class)).thenReturn(new LinkedHashMap<>(response));
+
+        org.egov.pg.web.models.TransactionRequest request = org.egov.pg.web.models.TransactionRequest.builder()
+                .requestInfo(requestInfo)
+                .transaction(org.egov.pg.models.Transaction.builder().tenantId("pb").billId("B1").build())
+                .build();
+        assertNull(notificationUtil.getBusinessService(request));
+    }
+
+    @Test
+    public void getBusinessServiceReturnsNullWhenJsonPathFailsTest() {
+        when(appProperties.getBillingServiceHost()).thenReturn("http://bill/");
+        when(appProperties.getBillingServiceSearchEndpoint()).thenReturn("bill/_search");
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("unexpected", "shape");
+        when(serviceCallRepository.fetchResult(anyString(), any())).thenReturn(Optional.of(response));
+        when(mapper.convertValue(response, LinkedHashMap.class)).thenReturn(new LinkedHashMap<>(response));
+
+        org.egov.pg.web.models.TransactionRequest request = org.egov.pg.web.models.TransactionRequest.builder()
+                .requestInfo(requestInfo)
+                .transaction(org.egov.pg.models.Transaction.builder().tenantId("pb").billId("B1").build())
+                .build();
+        assertNull(notificationUtil.getBusinessService(request));
+    }
 }

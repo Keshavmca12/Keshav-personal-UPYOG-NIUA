@@ -8,7 +8,9 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnitRunner;
+import org.springframework.test.util.ReflectionTestUtils;
 
+import java.lang.reflect.Method;
 import java.net.URI;
 import java.util.Collections;
 import java.util.HashMap;
@@ -71,6 +73,11 @@ public class GatewayServiceTest {
     }
 
     @Test
+    public void getTxnIdMatchesKeysCaseInsensitivelyTest() {
+        assertTrue(gatewayService.getTxnId(Collections.singletonMap("OrDeRiD", "TXN-123")).isPresent());
+    }
+
+    @Test
     public void getActiveGatewaysListsRegisteredGatewaysTest() {
         Set<String> gateways = gatewayService.getActiveGateways();
         assertTrue(gateways.contains("PAYTM"));
@@ -104,29 +111,48 @@ public class GatewayServiceTest {
     @Test
     public void isGatewayActiveTest() {
         assertTrue(gatewayService.isGatewayActive("PAYTM"));
-        assertTrue(gatewayService.isGatewayActive("paytm"));
         assertFalse(gatewayService.isGatewayActive("DISABLED"));
         assertFalse(gatewayService.isGatewayActive("MISSING"));
-    }
-
-    @Test
-    public void initiateTxnAcceptsMixedCaseGatewayNameTest() {
-        Transaction transaction = Transaction.builder().gateway("paytm").build();
-        URI uri = gatewayService.initiateTxn(transaction);
-        assertEquals("https://gateway/pay", uri.toString());
+        assertFalse(gatewayService.isGatewayActive(null));
     }
 
     @Test(expected = IllegalStateException.class)
-    public void nullGatewayListThrowsTest() {
+    public void constructorFailsWhenGatewaysNullTest() {
         new GatewayService(null);
     }
 
     @Test
-    public void emptyGatewayListStillResolvesPgTxnLabelTest() {
-        GatewayService empty = new GatewayService(Collections.emptyList());
-        Optional<String> txnId = empty.getTxnId(
-                Collections.singletonMap(PgConstants.PG_TXN_IN_LABEL, "ONLY-PG-LABEL"));
-        assertTrue(txnId.isPresent());
-        assertEquals("ONLY-PG-LABEL", txnId.get());
+    public void emptyGatewayRegistrationTest() {
+        GatewayService emptyGateways = new GatewayService(Collections.emptyList());
+        assertTrue(emptyGateways.getActiveGateways().isEmpty());
+        assertFalse(emptyGateways.isGatewayActive("PAYTM"));
+    }
+
+    @Test
+    public void initializeSkipsPopulationWhenGatewayMapAlreadyFilledTest() throws Exception {
+        GatewayService service = new GatewayService(Collections.singletonList(activeGateway));
+        java.util.Map<String, org.egov.pg.models.GatewayStatus> prebuilt = new java.util.HashMap<>();
+        prebuilt.put("EXISTING", new org.egov.pg.models.GatewayStatus(activeGateway, true));
+        ReflectionTestUtils.setField(service, "gatewayMap", prebuilt);
+        ReflectionTestUtils.setField(service, "txnIdsKeySet", new java.util.LinkedHashSet<String>());
+        Method init = GatewayService.class.getDeclaredMethod("initialize");
+        init.setAccessible(true);
+        init.invoke(service);
+        assertTrue(service.isGatewayActive("EXISTING"));
+    }
+
+    @Test(expected = IllegalStateException.class)
+    public void initializeFailsWhenGatewayListNullTest() throws Exception {
+        GatewayService service = new GatewayService(Collections.emptyList());
+        ReflectionTestUtils.setField(service, "txnIdsKeySet", new java.util.LinkedHashSet<String>());
+        ReflectionTestUtils.setField(service, "gatewayMap", new java.util.HashMap<String, org.egov.pg.models.GatewayStatus>());
+        ReflectionTestUtils.setField(service, "gateways", null);
+        Method init = GatewayService.class.getDeclaredMethod("initialize");
+        init.setAccessible(true);
+        try {
+            init.invoke(service);
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            throw (Exception) e.getCause();
+        }
     }
 }

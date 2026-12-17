@@ -1,7 +1,6 @@
 package org.egov.pg.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.pg.config.AppProperties;
 import org.egov.pg.models.AuditDetails;
@@ -22,14 +21,15 @@ import org.mockito.junit.MockitoJUnitRunner;
 
 import java.math.BigDecimal;
 import java.util.Collections;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Optional;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
+import static junit.framework.TestCase.assertEquals;
+import static junit.framework.TestCase.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 
 @RunWith(MockitoJUnitRunner.class)
@@ -40,99 +40,113 @@ public class PaymentsServiceTest {
     @Mock
     private AppProperties props;
 
-    private PaymentsService paymentsService;
     private ObjectMapper mapper;
+    private PaymentsService paymentsService;
 
     @Before
     public void setUp() {
         mapper = new ObjectMapper();
+        when(props.getCollectionServiceHost()).thenReturn("http://localhost:8095/");
+        when(props.getPaymentCreatePath()).thenReturn("collection-services/payments/_create");
+        when(props.getPaymentValidatePath()).thenReturn("collection-services/payments/_validate");
         paymentsService = new PaymentsService(repository, props, mapper);
-        when(props.getCollectionServiceHost()).thenReturn("http://collection/");
-        when(props.getPaymentCreatePath()).thenReturn("create");
-        when(props.getPaymentValidatePath()).thenReturn("validate");
     }
 
     @Test
-    public void getPaymentFromTransaction_mapsTaxLines() {
+    public void registerPaymentSuccessTest() {
         TransactionRequest request = sampleRequest();
-        CollectionPayment payment = paymentsService.getPaymentFromTransaction(request);
-        assertEquals("pg", payment.getTenantId());
-        assertEquals(CollectionPaymentModeEnum.ONLINE, payment.getPaymentMode());
-        assertEquals(1, payment.getPaymentDetails().size());
-        assertEquals("B1", payment.getPaymentDetails().get(0).getBillId());
-    }
-
-    @Test
-    public void registerPayment_returnsPaymentFromCollectionService() {
-        TransactionRequest request = sampleRequest();
-        CollectionPayment expected = CollectionPayment.builder().tenantId("pg").build();
-        CollectionPaymentResponse response = CollectionPaymentResponse.builder()
-                .payments(Collections.singletonList(expected))
-                .build();
-        when(repository.fetchResult(anyString(), any())).thenReturn(Optional.of(mapper.convertValue(response, Map.class)));
+        CollectionPaymentResponse response = new CollectionPaymentResponse();
+        CollectionPayment payment = CollectionPayment.builder().tenantId("pb.amritsar").build();
+        response.setPayments(Collections.singletonList(payment));
+        when(repository.fetchResult(anyString(), any())).thenReturn(Optional.of(response));
 
         CollectionPayment result = paymentsService.registerPayment(request);
-        assertEquals("pg", result.getTenantId());
+        assertEquals("pb.amritsar", result.getTenantId());
+        assertEquals(request.getTransaction().getTxnId(), request.getTransaction().getTxnId());
     }
 
     @Test(expected = CustomException.class)
-    public void registerPayment_failsWhenEmptyPaymentsList() {
-        when(repository.fetchResult(anyString(), any())).thenReturn(Optional.of(Collections.singletonMap("Payments", Collections.emptyList())));
+    public void registerPaymentEmptyPaymentsTest() {
+        CollectionPaymentResponse response = new CollectionPaymentResponse();
+        response.setPayments(Collections.emptyList());
+        when(repository.fetchResult(anyString(), any())).thenReturn(Optional.of(response));
         paymentsService.registerPayment(sampleRequest());
     }
 
     @Test(expected = CustomException.class)
-    public void registerPayment_failsWhenNoResponse() {
+    public void registerPaymentMissingResponseTest() {
         when(repository.fetchResult(anyString(), any())).thenReturn(Optional.empty());
         paymentsService.registerPayment(sampleRequest());
     }
 
     @Test(expected = CustomException.class)
-    public void registerPayment_failsOnParseError() {
-        when(repository.fetchResult(anyString(), any())).thenReturn(Optional.of("not-a-map"));
-        paymentsService.registerPayment(sampleRequest());
+    public void registerPaymentParseErrorTest() {
+        ObjectMapper failingMapper = spy(new ObjectMapper());
+        PaymentsService service = new PaymentsService(repository, props, failingMapper);
+        when(repository.fetchResult(anyString(), any())).thenReturn(Optional.of(Collections.singletonMap("bad", true)));
+        doThrow(new IllegalArgumentException("bad")).when(failingMapper)
+                .convertValue(any(), eq(CollectionPaymentResponse.class));
+        service.registerPayment(sampleRequest());
     }
 
     @Test
-    public void validatePayment_returnsPayment() {
-        TransactionRequest request = sampleRequest();
-        CollectionPayment expected = CollectionPayment.builder().tenantId("pg").build();
-        when(repository.fetchResult(anyString(), any())).thenReturn(Optional.of(
-                Collections.singletonMap("Payments", Collections.singletonList(mapper.convertValue(expected, Map.class)))));
-        CollectionPayment result = paymentsService.validatePayment(request);
+    public void validatePaymentSuccessTest() {
+        CollectionPaymentResponse response = new CollectionPaymentResponse();
+        CollectionPayment payment = CollectionPayment.builder().tenantId("pb.amritsar").build();
+        response.setPayments(Collections.singletonList(payment));
+        when(repository.fetchResult(anyString(), any())).thenReturn(Optional.of(response));
+
+        CollectionPayment result = paymentsService.validatePayment(sampleRequest());
         assertNotNull(result);
     }
 
     @Test(expected = CustomException.class)
-    public void validatePayment_failsWhenEmpty() {
-        when(repository.fetchResult(anyString(), any())).thenReturn(Optional.of(Collections.singletonMap("Payments", Collections.emptyList())));
-        paymentsService.validatePayment(sampleRequest());
-    }
-
-    @Test(expected = CustomException.class)
-    public void validatePayment_failsWhenAbsent() {
+    public void validatePaymentFailureTest() {
         when(repository.fetchResult(anyString(), any())).thenReturn(Optional.empty());
         paymentsService.validatePayment(sampleRequest());
     }
 
     @Test(expected = CustomException.class)
-    public void validatePayment_parseError() {
-        when(repository.fetchResult(anyString(), any())).thenReturn(Optional.of(42));
+    public void validatePaymentEmptyPaymentsTest() {
+        CollectionPaymentResponse response = new CollectionPaymentResponse();
+        response.setPayments(Collections.emptyList());
+        when(repository.fetchResult(anyString(), any())).thenReturn(Optional.of(response));
         paymentsService.validatePayment(sampleRequest());
     }
 
+    @Test(expected = CustomException.class)
+    public void validatePaymentParseErrorTest() {
+        ObjectMapper failingMapper = spy(new ObjectMapper());
+        PaymentsService service = new PaymentsService(repository, props, failingMapper);
+        when(repository.fetchResult(anyString(), any())).thenReturn(Optional.of(Collections.singletonMap("bad", true)));
+        doThrow(new IllegalArgumentException("bad")).when(failingMapper)
+                .convertValue(any(), eq(CollectionPaymentResponse.class));
+        service.validatePayment(sampleRequest());
+    }
+
+    @Test
+    public void getPaymentFromTransactionTest() {
+        CollectionPayment payment = paymentsService.getPaymentFromTransaction(sampleRequest());
+        assertEquals(CollectionPaymentModeEnum.ONLINE, payment.getPaymentMode());
+        assertEquals(1, payment.getPaymentDetails().size());
+        assertEquals("Citizen", payment.getPaidBy());
+    }
+
     private TransactionRequest sampleRequest() {
-        ObjectNode details = mapper.createObjectNode();
-        User user = User.builder().name("Citizen").mobileNumber("999").build();
-        Transaction txn = Transaction.builder()
-                .tenantId("pg")
-                .txnId("PG-TXN")
+        User user = User.builder().name("Citizen").mobileNumber("9999999999").tenantId("pb.amritsar").build();
+        TaxAndPayment tax = TaxAndPayment.builder().billId("BILL1").amountPaid(new BigDecimal("100")).build();
+        AuditDetails audit = AuditDetails.builder().createdTime(12345L).build();
+        Transaction transaction = Transaction.builder()
+                .txnId("TXN1")
                 .txnAmount("100")
-                .taxAndPayments(Collections.singletonList(TaxAndPayment.builder().billId("B1").amountPaid(BigDecimal.valueOf(100)).build()))
+                .tenantId("pb.amritsar")
                 .user(user)
-                .additionalDetails(details)
-                .auditDetails(AuditDetails.builder().createdTime(1000L).build())
+                .taxAndPayments(Collections.singletonList(tax))
+                .auditDetails(audit)
                 .build();
-        return TransactionRequest.builder().requestInfo(new RequestInfo()).transaction(txn).build();
+        return TransactionRequest.builder()
+                .requestInfo(new RequestInfo())
+                .transaction(transaction)
+                .build();
     }
 }

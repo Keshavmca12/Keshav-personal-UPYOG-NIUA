@@ -65,6 +65,8 @@ public class AxisResponseCodeCoverageTest {
         assertNotNull(result.getGatewayStatusMsg());
         if ("0".equals(responseCode)) {
             assertEquals(Transaction.TxnStatusEnum.SUCCESS, result.getTxnStatus());
+        } else if ("P".equalsIgnoreCase(responseCode)) {
+            assertEquals(Transaction.TxnStatusEnum.PENDING, result.getTxnStatus());
         } else {
             assertEquals(Transaction.TxnStatusEnum.FAILURE, result.getTxnStatus());
         }

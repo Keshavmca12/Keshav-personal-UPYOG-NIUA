@@ -185,6 +185,16 @@ public class PayuGateway implements Gateway {
                     .gatewayStatusMsg(resp.getStatus())
                     .responseJson(resp)
                     .build();
+        } else if (gatewayStatus.equalsIgnoreCase("pending")) {
+            status = Transaction.TxnStatusEnum.PENDING;
+            return Transaction.builder()
+                    .txnId(currentStatus.getTxnId())
+                    .txnAmount(resp.getTransactionAmount())
+                    .txnStatus(status)
+                    .gatewayTxnId(resp.getMihpayid())
+                    .gatewayStatusMsg(resp.getStatus())
+                    .responseJson(resp)
+                    .build();
         } else {
             status = Transaction.TxnStatusEnum.FAILURE;
             return Transaction.builder()

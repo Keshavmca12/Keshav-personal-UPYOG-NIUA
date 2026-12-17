@@ -3,11 +3,13 @@ package org.egov.pg.service.gateways.phonepe;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.egov.pg.models.Transaction;
 import org.egov.pg.service.gateways.GatewayTestFixtures;
+import org.egov.tracer.model.CustomException;
 import org.egov.tracer.model.ServiceCallException;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.junit.MockitoJUnitRunner;
 import org.springframework.core.env.Environment;
 import org.springframework.http.HttpMethod;
@@ -16,6 +18,8 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
 import java.net.URI;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.Collections;
 
 import static junit.framework.TestCase.assertEquals;
@@ -23,6 +27,7 @@ import static junit.framework.TestCase.assertNotNull;
 import static junit.framework.TestCase.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 @RunWith(MockitoJUnitRunner.class)
@@ -89,5 +94,39 @@ public class PhonepeGatewayTest {
         when(restTemplate.exchange(any(String.class), eq(HttpMethod.GET), any(), eq(PhonepeResponse.class)))
                 .thenThrow(new RestClientException("down"));
         phonepeGateway.fetchStatus(GatewayTestFixtures.sampleTransaction(), Collections.emptyMap());
+    }
+
+    @Test
+    public void fetchStatusFailureTest() {
+        PhonepeResponse response = new PhonepeResponse(false, "PAYMENT_FAILED", "failed", "PG_TXN_001",
+                "MERCHANT1", null, null, null, null);
+        when(restTemplate.exchange(any(String.class), eq(HttpMethod.GET), any(), eq(PhonepeResponse.class)))
+                .thenReturn(ResponseEntity.ok(response));
+
+        Transaction result = phonepeGateway.fetchStatus(GatewayTestFixtures.sampleTransaction(), Collections.emptyMap());
+        assertEquals(Transaction.TxnStatusEnum.FAILURE, result.getTxnStatus());
+    }
+
+    @Test
+    public void generateRedirectFormDataIsNullTest() {
+        assertEquals(null, phonepeGateway.generateRedirectFormData(GatewayTestFixtures.sampleTransaction()));
+    }
+
+    @Test(expected = CustomException.class)
+    public void fetchStatusChecksumFailureTest() throws Exception {
+        try (MockedStatic<MessageDigest> mocked = mockStatic(MessageDigest.class)) {
+            mocked.when(() -> MessageDigest.getInstance(org.mockito.ArgumentMatchers.anyString()))
+                    .thenThrow(new NoSuchAlgorithmException("none"));
+            phonepeGateway.fetchStatus(GatewayTestFixtures.sampleTransaction(), Collections.emptyMap());
+        }
+    }
+
+    @Test(expected = CustomException.class)
+    public void generateRedirectUriChecksumFailureTest() throws Exception {
+        try (MockedStatic<MessageDigest> mocked = mockStatic(MessageDigest.class)) {
+            mocked.when(() -> MessageDigest.getInstance(org.mockito.ArgumentMatchers.anyString()))
+                    .thenThrow(new NoSuchAlgorithmException("none"));
+            phonepeGateway.generateRedirectURI(GatewayTestFixtures.sampleTransaction());
+        }
     }
 }

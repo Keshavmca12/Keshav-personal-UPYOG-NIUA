@@ -36,4 +36,22 @@ public class BillDetailTest {
         assertNotNull(BillDetail.builder().build().toString());
     }
 
+    @Test
+    public void equalsUsesIdOnlyTest() {
+        BillDetail a = BillDetail.builder().id("same").billId("one").build();
+        BillDetail b = BillDetail.builder().id("same").billId("two").build();
+        assertEquals(a, b);
+        assertNotEquals(a, BillDetail.builder().id("other").build());
+    }
+
+    @Test
+    public void addBillAccountDetailBranchesTest() {
+        BillDetail detail = BillDetail.builder().build();
+        BillAccountDetail account = BillAccountDetail.builder().id("a1").build();
+        assertTrue(detail.addBillAccountDetail(account));
+        assertFalse(detail.addBillAccountDetail(account));
+        BillAccountDetail second = BillAccountDetail.builder().id("a2").build();
+        assertTrue(detail.addBillAccountDetail(second));
+    }
+
 }

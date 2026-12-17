@@ -30,6 +30,10 @@ public class WebModelsBeanCoverageTest {
                 {ErrorRes.class},
                 {Role.class},
                 {TenantRole.class},
+                {UserInfo.class},
+                {SMSRequest.class},
+                {TransactionResponse.class},
+                {TransactionCreateResponse.class},
         });
     }
 

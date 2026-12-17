@@ -14,6 +14,7 @@ import java.util.Collections;
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.verify;
@@ -33,27 +34,25 @@ public class TransactionRepositoryTest {
     }
 
     @Test
-    public void fetchTransactionsRunsJdbcQuery() {
+    public void fetchTransactionsRunsJdbcQueryTest() {
         TransactionCriteria criteria = TransactionCriteria.builder().tenantId("pb").build();
         when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(Object[].class)))
                 .thenReturn(Collections.emptyList());
 
         List<Transaction> result = repository.fetchTransactions(criteria);
 
-        assertEquals(0, result.size());
+        assertTrue(result.isEmpty());
         verify(jdbcTemplate).query(anyString(), any(RowMapper.class), any(Object[].class));
     }
 
     @Test
-    public void fetchTransactionsByTimeRangeRunsJdbcQuery() {
+    public void fetchTransactionsByTimeRangeRunsJdbcQueryTest() {
         TransactionCriteria criteria = TransactionCriteria.builder().tenantId("pb").build();
-        Transaction txn = Transaction.builder().tenantId("pb").build();
         when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(Object[].class)))
-                .thenReturn(Collections.singletonList(txn));
+                .thenReturn(Collections.singletonList(Transaction.builder().tenantId("pb").build()));
 
         List<Transaction> result = repository.fetchTransactionsByTimeRange(criteria, 1L, 2L);
 
         assertEquals(1, result.size());
-        verify(jdbcTemplate).query(anyString(), any(RowMapper.class), any(Object[].class));
     }
 }

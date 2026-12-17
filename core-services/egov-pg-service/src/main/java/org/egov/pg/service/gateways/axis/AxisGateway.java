@@ -289,6 +289,17 @@ public class AxisGateway implements Gateway {
                     .gatewayStatusMsg(respMsg)
                     .responseJson(resp)
                     .build();
+        } else if (respCode.equalsIgnoreCase("P")) {
+            status = Transaction.TxnStatusEnum.PENDING;
+            return Transaction.builder()
+                    .txnId(currentStatus.getTxnId())
+                    .txnAmount(Utils.convertPaiseToRupee(resp.get(vpcAmount).get(0)))
+                    .txnStatus(status)
+                    .gatewayTxnId(resp.get("vpc_TransactionNo").get(0))
+                    .gatewayStatusCode(respCode)
+                    .gatewayStatusMsg(respMsg)
+                    .responseJson(resp)
+                    .build();
         } else {
             status = Transaction.TxnStatusEnum.FAILURE;
             return Transaction.builder()

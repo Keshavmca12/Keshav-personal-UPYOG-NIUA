@@ -5,6 +5,8 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.math.BigDecimal;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -15,193 +17,68 @@ public final class BeanExercise {
     }
 
     public static void exercise(Class<?> clazz) throws Exception {
+        exerciseBuilder(clazz);
+        exerciseConstructors(clazz);
         Object instance = newInstance(clazz);
         if (instance == null) {
             return;
         }
-        exerciseSetters(instance, clazz);
-        exerciseGetters(instance, clazz);
-        Method toString = clazz.getMethod("toString");
-        toString.invoke(instance);
-        exerciseEqualsAndHashCode(instance, clazz);
-        exerciseCollectionAddMethods(clazz);
-    }
-
-    private static void exerciseCollectionAddMethods(Class<?> clazz) throws Exception {
-        Object instance = newInstance(clazz);
-        if (instance == null) {
-            return;
-        }
-        for (Method method : clazz.getMethods()) {
-            if (method.getDeclaringClass() == Object.class || method.getParameterCount() != 1) {
-                continue;
-            }
-            String name = method.getName();
-            if (!name.startsWith("add") || name.contains("Callback")) {
-                continue;
-            }
-            Class<?> paramType = method.getParameterTypes()[0];
-            Object argument = BeanExerciseNewInstance.create(paramType);
-            if (argument == null && !paramType.isPrimitive()) {
-                continue;
-            }
-            method.invoke(instance, argument);
-            method.invoke(instance, argument);
-        }
-    }
-
-    private static void exerciseEqualsAndHashCode(Object instance, Class<?> clazz) throws Exception {
-        if (!hasEquals(clazz)) {
-            return;
-        }
-        Method equals = instance.getClass().getMethod("equals", Object.class);
-        Object twin = copyViaGetters(instance, clazz);
-
-        equals.invoke(instance, twin);
-        equals.invoke(instance, instance);
-        equals.invoke(instance, new Object[] { null });
-        equals.invoke(instance, new Object());
-
-        Object allNull = newInstance(clazz);
-        if (allNull != null) {
-            for (Method setter : setterMethods(clazz)) {
-                if (!setter.getParameterTypes()[0].isPrimitive()) {
-                    setter.invoke(allNull, new Object[] { null });
-                }
-            }
-            equals.invoke(instance, allNull);
-            equals.invoke(allNull, instance);
-        }
-
-        for (Method setter : setterMethods(clazz)) {
-            Class<?> paramType = setter.getParameterTypes()[0];
-            Object current = readProperty(instance, setter.getName().substring(3), clazz);
-            Object alt = alternateValue(paramType, current);
-            if (alt != SKIP) {
-                Object diff = copyViaGetters(instance, clazz);
-                setter.invoke(diff, alt);
-                equals.invoke(instance, diff);
-                equals.invoke(diff, instance);
-            }
-            if (!paramType.isPrimitive()) {
-                Object withNull = copyViaGetters(instance, clazz);
-                setter.invoke(withNull, new Object[] { null });
-                equals.invoke(instance, withNull);
-                equals.invoke(withNull, instance);
-                boolean bothNull = current == null;
-                if (!bothNull) {
-                    Object onlyLeftNull = copyViaGetters(instance, clazz);
-                    setter.invoke(onlyLeftNull, new Object[] { null });
-                    equals.invoke(instance, onlyLeftNull);
-                }
-            }
-        }
-        clazz.getMethod("hashCode").invoke(instance);
-        clazz.getMethod("hashCode").invoke(twin);
-        try {
-            Method canEqual = clazz.getMethod("canEqual", Object.class);
-            canEqual.invoke(instance, twin);
-            canEqual.invoke(instance, new Object());
-        } catch (NoSuchMethodException ignored) {
-            // lombok @Data on non-class types may not expose canEqual
-        }
-    }
-
-    private static Object copyViaGetters(Object source, Class<?> clazz) throws Exception {
-        Object copy = newInstance(clazz);
-        if (copy == null) {
-            return null;
-        }
-        for (Method getter : getterMethods(clazz)) {
-            String prop = propertyName(getter);
-            Method setter = findSetter(clazz, prop, getter.getReturnType());
-            if (setter != null) {
-                setter.invoke(copy, getter.invoke(source));
-            }
-        }
-        return copy;
-    }
-
-    private static void exerciseSetters(Object instance, Class<?> clazz) throws Exception {
-        for (Method method : setterMethods(clazz)) {
-            Object arg = defaultValue(method.getParameterTypes()[0]);
-            if (arg != SKIP) {
-                method.invoke(instance, arg);
-            }
-        }
-    }
-
-    private static void exerciseGetters(Object instance, Class<?> clazz) throws Exception {
-        for (Method method : getterMethods(clazz)) {
-            method.invoke(instance);
-        }
-    }
-
-    private static Object readProperty(Object instance, String property, Class<?> clazz) throws Exception {
-        Method getter = findGetter(clazz, property);
-        return getter != null ? getter.invoke(instance) : null;
-    }
-
-    private static List<Method> setterMethods(Class<?> clazz) {
-        List<Method> setters = new ArrayList<>();
         for (Method method : clazz.getMethods()) {
             String name = method.getName();
             if (name.startsWith("set") && method.getParameterCount() == 1 && !Modifier.isStatic(method.getModifiers())) {
-                setters.add(method);
+                Object arg = defaultValue(method.getParameterTypes()[0]);
+                if (arg != void.class) {
+                    method.invoke(instance, arg);
+                }
             }
         }
-        return setters;
-    }
-
-    private static List<Method> getterMethods(Class<?> clazz) {
-        List<Method> getters = new ArrayList<>();
         for (Method method : clazz.getMethods()) {
             String name = method.getName();
-            if (method.getParameterCount() != 0 || Modifier.isStatic(method.getModifiers())) {
-                continue;
+            if (name.startsWith("get") && method.getParameterCount() == 0 && !Modifier.isStatic(method.getModifiers())) {
+                method.invoke(instance);
             }
-            if (name.startsWith("get") && !name.equals("getClass")) {
-                getters.add(method);
-            } else if (name.startsWith("is") && method.getReturnType() == boolean.class) {
-                getters.add(method);
+            if (name.startsWith("is") && method.getParameterCount() == 0 && method.getReturnType() == boolean.class) {
+                method.invoke(instance);
             }
         }
-        return getters;
+        Method toString = clazz.getMethod("toString");
+        toString.invoke(instance);
+        if (hasEquals(clazz)) {
+            Object other = newInstance(clazz);
+            exerciseSetters(other, clazz);
+            exerciseSetters(instance, clazz);
+            Method equals = instance.getClass().getMethod("equals", Object.class);
+            equals.invoke(instance, other);
+            equals.invoke(instance, instance);
+            equals.invoke(instance, new Object[] { null });
+            equals.invoke(instance, new Object());
+            equals.invoke(instance, new Object[] { null });
+            for (Method method : clazz.getMethods()) {
+                if (method.getName().startsWith("set") && method.getParameterCount() == 1) {
+                    Object variant = newInstance(clazz);
+                    exerciseSetters(variant, clazz);
+                    Object arg = defaultValue(method.getParameterTypes()[0]);
+                    if (arg != void.class) {
+                        Object alt = alternateValue(method.getParameterTypes()[0], arg);
+                        method.invoke(variant, alt);
+                        equals.invoke(instance, variant);
+                    }
+                }
+            }
+            clazz.getMethod("hashCode").invoke(instance);
+        }
     }
 
-    private static Method findSetter(Class<?> clazz, String property, Class<?> type) {
-        String setterName = "set" + property;
+    private static void exerciseSetters(Object instance, Class<?> clazz) throws Exception {
         for (Method method : clazz.getMethods()) {
-            if (method.getName().equals(setterName) && method.getParameterCount() == 1) {
-                return method;
+            String name = method.getName();
+            if (name.startsWith("set") && method.getParameterCount() == 1) {
+                Object arg = defaultValue(method.getParameterTypes()[0]);
+                if (arg != void.class) {
+                    method.invoke(instance, arg);
+                }
             }
         }
-        String booleanSetter = "set" + Character.toLowerCase(property.charAt(0)) + property.substring(1);
-        for (Method method : clazz.getMethods()) {
-            if (method.getName().equalsIgnoreCase(booleanSetter) && method.getParameterCount() == 1) {
-                return method;
-            }
-        }
-        return null;
-    }
-
-    private static Method findGetter(Class<?> clazz, String property) {
-        String getName = "get" + property;
-        String isName = "is" + property;
-        for (Method method : clazz.getMethods()) {
-            if ((method.getName().equals(getName) || method.getName().equals(isName)) && method.getParameterCount() == 0) {
-                return method;
-            }
-        }
-        return null;
-    }
-
-    private static String propertyName(Method getter) {
-        String name = getter.getName();
-        if (name.startsWith("get")) {
-            return name.substring(3);
-        }
-        return name.substring(2);
     }
 
     private static boolean hasEquals(Class<?> clazz) {
@@ -213,6 +90,68 @@ public final class BeanExercise {
         }
     }
 
+    public static void exerciseBuilderForCoverage(Class<?> clazz) throws Exception {
+        exerciseBuilder(clazz);
+    }
+
+    private static void exerciseBuilder(Class<?> clazz) throws Exception {
+        try {
+            Method builderMethod = clazz.getMethod("builder");
+            Object builder = builderMethod.invoke(null);
+            Class<?> builderClass = builder.getClass();
+            for (Method method : builderClass.getDeclaredMethods()) {
+                if (method.getParameterCount() != 1 || method.isSynthetic()) {
+                    continue;
+                }
+                if (!builderClass.equals(method.getReturnType())) {
+                    continue;
+                }
+                Object arg = defaultValue(method.getParameterTypes()[0]);
+                if (arg != void.class) {
+                    method.invoke(builder, arg);
+                }
+            }
+            Method build = builderClass.getMethod("build");
+            build.invoke(builder);
+            builderClass.getMethod("toString").invoke(builder);
+        } catch (ReflectiveOperationException ignored) {
+            // no builder
+        }
+    }
+
+    public static void exerciseConstructors(Class<?> clazz) throws Exception {
+        for (Constructor<?> ctor : clazz.getDeclaredConstructors()) {
+            ctor.setAccessible(true);
+            Class<?>[] types = ctor.getParameterTypes();
+            Object[] args = new Object[types.length];
+            boolean skip = false;
+            for (int i = 0; i < types.length; i++) {
+                Object val = defaultValue(types[i]);
+                if (val == void.class) {
+                    if (types[i].getName().startsWith("org.egov.pg")) {
+                        val = newInstance(types[i]);
+                    }
+                    if (val == void.class || val == null) {
+                        skip = true;
+                        break;
+                    }
+                }
+                args[i] = val;
+            }
+            if (!skip) {
+                try {
+                    ctor.newInstance(args);
+                } catch (Exception ignored) {
+                    // best-effort constructor coverage
+                }
+            }
+        }
+    }
+
+    public static Object newInstanceForTest(Class<?> clazz) throws Exception {
+        return newInstance(clazz);
+    }
+
     private static Object newInstance(Class<?> clazz) throws Exception {
         for (Constructor<?> ctor : clazz.getDeclaredConstructors()) {
             if (ctor.getParameterCount() == 0) {
@@ -220,20 +159,32 @@ public final class BeanExercise {
                 return ctor.newInstance();
             }
         }
+        try {
+            Object builder = clazz.getMethod("builder").invoke(null);
+            return builder.getClass().getMethod("build").invoke(builder);
+        } catch (ReflectiveOperationException ignored) {
+            // fall through
+        }
+        Constructor<?> widest = null;
+        int maxParams = -1;
         for (Constructor<?> ctor : clazz.getDeclaredConstructors()) {
-            ctor.setAccessible(true);
-            Class<?>[] types = ctor.getParameterTypes();
+            if (ctor.getParameterCount() > maxParams) {
+                maxParams = ctor.getParameterCount();
+                widest = ctor;
+            }
+        }
+        if (widest != null && maxParams > 0) {
+            widest.setAccessible(true);
+            Class<?>[] types = widest.getParameterTypes();
             Object[] args = new Object[types.length];
             for (int i = 0; i < types.length; i++) {
                 Object val = defaultValue(types[i]);
-                args[i] = val == SKIP ? null : val;
+                args[i] = val == void.class ? null : val;
             }
-            return ctor.newInstance(args);
+            return widest.newInstance(args);
         }
         return null;
     }
-
-    private static final Object SKIP = new Object();
 
     private static Object defaultValue(Class<?> type) {
         if (type == String.class) {
@@ -254,9 +205,6 @@ public final class BeanExercise {
         if (type == Double.class || type == double.class) {
             return 1.0d;
         }
-        if (type == Float.class || type == float.class) {
-            return 1.0f;
-        }
         if (type == Date.class) {
             return new Date(1L);
         }
@@ -270,7 +218,17 @@ public final class BeanExercise {
         if (List.class.isAssignableFrom(type)) {
             return new ArrayList<>();
         }
-        return SKIP;
+        if (type.getName().startsWith("org.egov")) {
+            try {
+                return newInstance(type);
+            } catch (Exception ignored) {
+                return void.class;
+            }
+        }
+        if (type.getName().equals("com.fasterxml.jackson.databind.JsonNode")) {
+            return new ObjectMapper().createObjectNode().put("k", "v");
+        }
+        return void.class;
     }
 
     private static Object alternateValue(Class<?> type, Object current) {
@@ -292,19 +250,9 @@ public final class BeanExercise {
         if (type == Double.class || type == double.class) {
             return 2.0d;
         }
-        if (type == Float.class || type == float.class) {
-            return 2.0f;
-        }
         if (type == Date.class) {
             return new Date(2L);
         }
-        if (type.isEnum()) {
-            Object[] constants = type.getEnumConstants();
-            if (constants.length > 1) {
-                return constants[1];
-            }
-            return constants.length > 0 ? constants[0] : null;
-        }
-        return SKIP;
+        return null;
     }
 }

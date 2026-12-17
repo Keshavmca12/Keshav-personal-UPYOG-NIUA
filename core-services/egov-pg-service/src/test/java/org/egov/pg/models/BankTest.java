@@ -1,16 +1,12 @@
 package org.egov.pg.models;
 
+import org.egov.pg.testsupport.LombokEqualsCoverage;
 import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.mockito.junit.MockitoJUnitRunner;
-import static org.junit.Assert.*;
 
-@RunWith(MockitoJUnitRunner.class)
 public class BankTest {
 
     @Test
-    public void testInstantiation() {
-        // minimal coverage
+    public void lombokEqualsBranchesTest() throws Exception {
+        LombokEqualsCoverage.exercise(Bank.class);
     }
-
 }

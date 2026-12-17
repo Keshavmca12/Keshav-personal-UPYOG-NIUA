@@ -58,6 +58,23 @@ public class NttdataGatewayTest {
     }
 
     @Test(expected = CustomException.class)
+    public void generateRedirectUriNullTokenResponseTest() {
+        try (MockedStatic<AipayService> mocked = mockStatic(AipayService.class)) {
+            mocked.when(() -> AipayService.getAtomTokenId(anyString(), anyString(), anyString())).thenReturn(null);
+            nttdataGateway.generateRedirectURI(GatewayTestFixtures.sampleTransaction());
+        }
+    }
+
+    @Test(expected = CustomException.class)
+    public void fetchStatusNullStatusApiResponseTest() {
+        try (MockedStatic<AipayService> mocked = mockStatic(AipayService.class)) {
+            mocked.when(() -> AipayService.getTransactionStatus(anyString(), anyString(), anyString()))
+                    .thenReturn(null);
+            nttdataGateway.fetchStatus(GatewayTestFixtures.sampleTransaction(), Collections.emptyMap());
+        }
+    }
+
+    @Test(expected = CustomException.class)
     public void generateRedirectUriInvalidTokenResponseTest() {
         try (MockedStatic<AipayService> mocked = mockStatic(AipayService.class)) {
             mocked.when(() -> AipayService.getAtomTokenId(anyString(), anyString(), anyString())).thenReturn("invalid");
@@ -122,6 +139,74 @@ public class NttdataGatewayTest {
         String enc = AuthEncryption.getAuthEncrypted(json, AUTH_DECRYPT_KEY);
         ResponseParser parser = nttdataGateway.decryptData(enc);
         assertNotNull(parser);
+    }
+
+    @Test
+    public void decryptDataInvalidJsonReturnsNullTest() {
+        String enc = AuthEncryption.getAuthEncrypted("{not-json", AUTH_DECRYPT_KEY);
+        assertNull(nttdataGateway.decryptData(enc));
+    }
+
+    @Test(expected = CustomException.class)
+    public void generateRedirectUriTokenApiThrowsTest() {
+        try (MockedStatic<AipayService> mocked = mockStatic(AipayService.class)) {
+            mocked.when(() -> AipayService.getAtomTokenId(anyString(), anyString(), anyString()))
+                    .thenThrow(new RuntimeException("down"));
+            nttdataGateway.generateRedirectURI(GatewayTestFixtures.sampleTransaction());
+        }
+    }
+
+    @Test(expected = CustomException.class)
+    public void fetchStatusInvalidStatusApiResponseTest() {
+        try (MockedStatic<AipayService> mocked = mockStatic(AipayService.class)) {
+            mocked.when(() -> AipayService.getTransactionStatus(anyString(), anyString(), anyString()))
+                    .thenReturn("bad-response");
+            nttdataGateway.fetchStatus(GatewayTestFixtures.sampleTransaction(), Collections.emptyMap());
+        }
+    }
+
+    @Test(expected = CustomException.class)
+    public void fetchStatusStatusApiThrowsTest() {
+        try (MockedStatic<AipayService> mocked = mockStatic(AipayService.class)) {
+            mocked.when(() -> AipayService.getTransactionStatus(anyString(), anyString(), anyString()))
+                    .thenThrow(new RuntimeException("status down"));
+            nttdataGateway.fetchStatus(GatewayTestFixtures.sampleTransaction(), Collections.emptyMap());
+        }
+    }
+
+    @Test(expected = CustomException.class)
+    public void fetchStatusEncryptionFailureTest() {
+        try (MockedStatic<AuthEncryption> mocked = mockStatic(AuthEncryption.class)) {
+            mocked.when(() -> AuthEncryption.getAuthEncrypted(anyString(), anyString()))
+                    .thenThrow(new RuntimeException("encrypt failed"));
+            nttdataGateway.fetchStatus(GatewayTestFixtures.sampleTransaction(), Collections.emptyMap());
+        }
+    }
+
+    @Test(expected = CustomException.class)
+    public void transformRawResponseNullPayInstrumentTest() throws Exception {
+        java.lang.reflect.Method method = NttdataGateway.class.getDeclaredMethod("transformRawResponse",
+                ResponseParser.class, Transaction.class);
+        method.setAccessible(true);
+        ResponseParser parser = new ResponseParser();
+        parser.setPayInstrument(null);
+        try {
+            method.invoke(nttdataGateway, parser, GatewayTestFixtures.sampleTransaction());
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            throw (Exception) e.getCause();
+        }
+    }
+
+    @Test(expected = CustomException.class)
+    public void transformRawResponseNullParserTest() throws Exception {
+        java.lang.reflect.Method method = NttdataGateway.class.getDeclaredMethod("transformRawResponse",
+                ResponseParser.class, Transaction.class);
+        method.setAccessible(true);
+        try {
+            method.invoke(nttdataGateway, null, GatewayTestFixtures.sampleTransaction());
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            throw (Exception) e.getCause();
+        }
     }
 
     private static String buildStatusJson(String statusCode) {

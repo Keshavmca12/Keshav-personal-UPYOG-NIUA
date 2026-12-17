@@ -53,20 +53,22 @@ public class HexTest {
     }
 
     @Test
+    public void decodeObjectCastExceptionBranchTest() {
+        Hex hex = new Hex();
+        Object result = hex.decode(Integer.valueOf(1));
+        assertEquals(null, result);
+    }
+
+    @Test
     public void decodeUnsupportedCharsetReturnsNullTest() {
-        Hex hex = new Hex("INVALID-CHARSET-NAME");
+        Hex hex = new Hex("NO_SUCH_CHARSET_12345");
         assertEquals(null, hex.decode("ab".getBytes()));
     }
 
     @Test
-    public void decodeObjectInvalidTypeTest() {
+    public void encodeObjectCastExceptionBranchTest() throws Exception {
         Hex hex = new Hex();
-        assertEquals(null, hex.decode(Integer.valueOf(1)));
-    }
-
-    @Test
-    public void encodeObjectInvalidTypeTest() throws Exception {
-        Hex hex = new Hex();
-        assertEquals(null, hex.encode(Integer.valueOf(1)));
+        Object result = hex.encode(Integer.valueOf(1));
+        assertEquals(null, result);
     }
 }

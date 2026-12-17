@@ -104,6 +104,9 @@ public class GatewayService {
 
 
     private void initialize() {
+        if (Objects.isNull(gateways)) {
+            throw new IllegalStateException("No gateways found, spring initialization failed.");
+        }
         // Try getting txnid from request param that was set by pg in callback
         txnIdsKeySet.add(PgConstants.PG_TXN_IN_LABEL);
 
