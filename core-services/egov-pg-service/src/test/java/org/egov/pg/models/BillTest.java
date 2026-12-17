@@ -43,6 +43,8 @@ public class BillTest {
         assertEquals(Bill.StatusEnum.CANCELLED, Bill.StatusEnum.fromValue("CANCELLED"));
         assertEquals(Bill.StatusEnum.PAID, Bill.StatusEnum.fromValue("PAID"));
         assertEquals(Bill.StatusEnum.EXPIRED, Bill.StatusEnum.fromValue("EXPIRED"));
+        assertTrue(Bill.StatusEnum.contains("ACTIVE"));
+        assertFalse(Bill.StatusEnum.contains("NOT_A_STATUS"));
     }
 
     @Test

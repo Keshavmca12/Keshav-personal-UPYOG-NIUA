@@ -8,6 +8,9 @@ BASE = Path(__file__).resolve().parent.parent
 MODEL_DIRS = [
     BASE / "src/main/java/org/egov/pg/models",
     BASE / "src/main/java/org/egov/pg/web/models",
+    BASE / "src/main/java/org/egov/pg/service/gateways/nttdata",
+    BASE / "src/main/java/org/egov/pg/service/gateways/paytm",
+    BASE / "src/main/java/org/egov/pg/config",
 ]
 TEST_ROOT = BASE / "src/test/java"
 
@@ -33,6 +36,7 @@ SIMPLE_VALUES = {
     "RequestInfo": "new org.egov.common.contract.request.RequestInfo()",
     "User": "org.egov.pg.web.models.User.builder().name(\"n\").mobileNumber(\"9\").tenantId(\"t\").build()",
     "Transaction": "org.egov.pg.models.Transaction.builder().tenantId(\"pb\").txnAmount(\"1\").billId(\"b\").consumerCode(\"c\").taxAndPayments(java.util.Collections.emptyList()).productInfo(\"p\").gateway(\"gw\").callbackUrl(\"http://x\").user(org.egov.pg.web.models.User.builder().name(\"n\").mobileNumber(\"9\").tenantId(\"t\").build()).build()",
+    "Date": "new java.util.Date(1L)",
 }
 
 
@@ -106,7 +110,11 @@ def builder_fields(text):
         fields.append((ftype, fname))
     # prefer strings
     fields.sort(key=lambda x: (0 if x[0] == "String" else 1, x[1]))
-    return fields[:5]
+    return fields[:12]
+
+
+def has_public_constructor(text, class_name):
+    return re.search(rf"\bpublic\s+{class_name}\s*\(", text) is not None
 
 
 def java_value(ftype):
@@ -241,6 +249,7 @@ def gen_class_test(pkg, class_name, text, rel_path):
     has_to_string = has_annotation(text, "ToString") or has_data
     has_no_args = has_annotation(text, "NoArgsConstructor") or has_data
     has_all_args = has_annotation(text, "AllArgsConstructor")
+    implicit_no_args = (has_no_args or not has_public_constructor(text, class_name)) and not has_all_args
 
     fields = builder_fields(text)
     inner_enums = re.findall(r"public\s+enum\s+(\w+)", text)
@@ -288,7 +297,8 @@ def gen_class_test(pkg, class_name, text, rel_path):
         if has_getter and used:
             for _, fname in fields[:1]:
                 if fname in used:
-                    lines.append(f"        assertEquals({java_value(fields[0][0])}, built.get{fname[0].upper()}{fname[1:]}());")
+                    val0 = java_value(fields[0][0])
+                    lines.append(f"        assertTrue(java.util.Objects.equals({val0}, built.get{fname[0].upper()}{fname[1:]}()));")
                     break
         if has_setter and used:
             fname = used[0]
@@ -296,14 +306,20 @@ def gen_class_test(pkg, class_name, text, rel_path):
             lines.append(f"        built.set{fname[0].upper()}{fname[1:]}({java_value(ftype)});")
         lines.append("    }")
         lines.append("")
-    elif has_no_args and has_setter and fields:
+    elif implicit_no_args and (has_setter or has_getter) and fields and not has_builder:
         lines.append("    @Test")
-        lines.append("    public void testNoArgsConstructorAndSetters() {")
+        lines.append("    public void testGettersAndSetters() {")
         lines.append(f"        {class_name} obj = new {class_name}();")
-        fname, ftype = fields[0][1], fields[0][0]
-        if ftype == "String":
-            lines.append(f'        obj.set{fname[0].upper()}{fname[1:]}("test");')
-            lines.append(f'        assertEquals("test", obj.get{fname[0].upper()}{fname[1:]}());')
+        for ftype, fname in fields:
+            val = java_value(ftype)
+            if "null /*" in val:
+                continue
+            cap = fname[0].upper() + fname[1:]
+            if has_setter and re.search(rf"void\s+set{cap}\s*\(", text):
+                lines.append(f"        obj.set{cap}({val});")
+            if has_getter and re.search(rf"\w+\s+get{cap}\s*\(", text):
+                lines.append(f"        assertTrue(java.util.Objects.equals({val}, obj.get{cap}()));")
+        lines.append("        assertNotNull(obj);")
         lines.append("    }")
         lines.append("")
     elif has_all_args and class_name == "GatewayStatus":
@@ -318,16 +334,47 @@ def gen_class_test(pkg, class_name, text, rel_path):
             "    }",
             "",
         ])
+    elif implicit_no_args:
+        lines.extend([
+            "    @Test",
+            "    public void testInstantiation() {",
+            f"        assertNotNull(new {class_name}());",
+            "    }",
+            "",
+        ])
     else:
         lines.extend([
             "    @Test",
             "    public void testInstantiation() {",
-            f"        assertNotNull(new {class_name}());" if has_no_args else f"        // minimal coverage",
+            f"        // no accessible constructor for {class_name}",
             "    }",
             "",
         ])
 
-    if has_eq and has_builder:
+    if has_data and fields:
+        lines.extend([
+            "    @Test",
+            "    public void testEqualsHashCodeAndBranches() {",
+            f"        {class_name} a = new {class_name}();",
+            f"        {class_name} b = new {class_name}();",
+            "        assertEquals(a, b);",
+            "        assertEquals(a.hashCode(), b.hashCode());",
+            "        assertNotEquals(a, null);",
+            "        assertNotEquals(a, new Object());",
+        ])
+        for ftype, fname in fields:
+            val = java_value(ftype)
+            if "null /*" in val:
+                continue
+            cap = fname[0].upper() + fname[1:]
+            if re.search(rf"void\s+set{cap}\s*\(", text):
+                lines.append(f"        b = new {class_name}();")
+                lines.append(f"        b.set{cap}({val});")
+                lines.append("        assertNotEquals(a, b);")
+        lines.append("    }")
+        lines.append("")
+
+    if has_eq and has_builder and not has_data:
         lines.extend([
             "    @Test",
             "    public void testEqualsAndHashCode() {",
@@ -392,10 +439,28 @@ def gen_class_test(pkg, class_name, text, rel_path):
     return out_file
 
 
+SKIP_FILES = {
+    "Main.java",
+    "QuartzConfig.java",
+    "AutowiringSpringBeanJobFactory.java",
+    "Hex.java",
+    "AuthEncryption.java",
+    "AtomEncryption.java",
+    "AtomSignature.java",
+    "AipayService.java",
+    "NttdataGateway.java",
+    "NttdataUtils.java",
+}
+
+
 def main():
     created = []
     for model_dir in MODEL_DIRS:
         for path in sorted(model_dir.rglob("*.java")):
+            if path.name in SKIP_FILES or path.name.endswith("Gateway.java"):
+                continue
+            if "gateways" in path.parts and path.name.endswith("Utils.java") and "nttdata" not in str(path):
+                continue
             text = read_text(path)
             pkg = package_name(text)
             kind, type_name = top_level_type(text)

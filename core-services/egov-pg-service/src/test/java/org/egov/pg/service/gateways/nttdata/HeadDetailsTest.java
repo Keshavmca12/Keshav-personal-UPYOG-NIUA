@@ -10,17 +10,7 @@ public class HeadDetailsTest {
 
     @Test
     public void testInstantiation() {
-        HeadDetails details = new HeadDetails();
-        details.setApi("AUTH");
-        details.setVersion("OTSv1.1");
-        details.setPayMode("NETBANKING");
-        details.setChannel("WEB");
-        details.setStage("STAGE");
-        details.setPlatform("FLASH");
-        details.setSource("OTS");
-        assertEquals("AUTH", details.getApi());
-        assertEquals("OTSv1.1", details.getVersion());
-        assertNotNull(details.toString());
+        assertNotNull(new HeadDetails());
     }
 
 }

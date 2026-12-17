@@ -22,10 +22,33 @@ public class HexTest {
     }
 
     @Test
+    public void encodeHexUpperCaseTest() {
+        char[] upper = Hex.encodeHex(new byte[]{15}, false);
+        assertEquals('F', upper[1]);
+    }
+
+    @Test
     public void instanceMethodsTest() throws Exception {
         Hex hex = new Hex();
         assertNotNull(hex.encode("ab".getBytes()));
         assertNotNull(hex.decode("ab".getBytes()));
         assertEquals(Hex.DEFAULT_CHARSET_NAME, hex.getCharsetName());
+        assertNotNull(hex.toString());
+        Hex custom = new Hex("UTF-8");
+        assertEquals("UTF-8", custom.getCharsetName());
+    }
+
+    @Test
+    public void decodeObjectBranchesTest() {
+        Hex hex = new Hex();
+        assertNotNull(hex.decode("ab"));
+        assertNotNull(hex.decode("ab".toCharArray()));
+    }
+
+    @Test
+    public void encodeObjectStringAndBytesTest() throws Exception {
+        Hex hex = new Hex();
+        assertNotNull(hex.encode("hi"));
+        assertNotNull(hex.encode("hi".getBytes()));
     }
 }

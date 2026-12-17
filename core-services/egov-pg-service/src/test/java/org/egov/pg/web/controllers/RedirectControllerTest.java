@@ -89,4 +89,33 @@ public class RedirectControllerTest {
                 .andExpect(status().isFound());
     }
 
+    @Test
+    public void redirectResolvesNttTxnIdFromAlternateParamTest() throws Exception {
+        when(transactionService.getTransactions(any(TransactionCriteria.class))).thenReturn(Collections.emptyList());
+        mockMvc.perform(post("/transaction/v1/_redirect")
+                        .param("amp;eg_pg_txnid", "TXN_NTT")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED))
+                .andExpect(status().isFound());
+    }
+
+    @Test
+    public void redirectNttdataUsesDefaultWhenReturnUrlMissingTest() throws Exception {
+        Transaction txn = Transaction.builder().txnId("TXN3").gateway("NTTDATA").build();
+        when(transactionService.getTransactions(any(TransactionCriteria.class))).thenReturn(Collections.singletonList(txn));
+        mockMvc.perform(post("/transaction/v1/_redirect")
+                        .param("eg_pg_txnid", "TXN3")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED))
+                .andExpect(status().isFound());
+    }
+
+    @Test
+    public void redirectExceptionHandlerFallsBackToDefaultTest() throws Exception {
+        when(transactionService.getTransactions(any(TransactionCriteria.class)))
+                .thenThrow(new RuntimeException("boom"));
+        mockMvc.perform(post("/transaction/v1/_redirect")
+                        .param("eg_pg_txnid", "TXN_ERR")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED))
+                .andExpect(status().isFound());
+    }
+
 }
