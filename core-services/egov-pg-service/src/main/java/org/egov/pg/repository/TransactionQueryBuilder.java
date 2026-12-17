@@ -6,7 +6,7 @@ import org.egov.pg.web.models.TransactionCriteria;
 import java.util.*;
 
 class TransactionQueryBuilder {
-    private static final String SEARCH_TXN_SQL = "SELECT pg.txn_id, pg.txn_amount, pg.txn_status, pg.txn_status_msg, " +
+    private static final String searchTxnSql = "SELECT pg.txn_id, pg.txn_amount, pg.txn_status, pg.txn_status_msg, " +
             "pg.gateway, pg.module, pg.consumer_code, pg.bill_id, pg.product_info, pg.user_uuid, pg.user_name, pg" +
             ".mobile_number, pg.email_id, pg.name, pg.user_tenant_id, pg.tenant_id, pg.gateway_txn_id, pg.gateway_payment_mode, " +
             "pg.gateway_status_code, pg.gateway_status_msg, pg.receipt, pg.additional_details,  pg.created_by, pg" +
@@ -48,7 +48,7 @@ class TransactionQueryBuilder {
 
 
     private static String buildQuery(TransactionCriteria transactionCriteria, List<Object> preparedStmtList) {
-        StringBuilder builder = new StringBuilder(TransactionQueryBuilder.SEARCH_TXN_SQL);
+        StringBuilder builder = new StringBuilder(TransactionQueryBuilder.searchTxnSql);
         Map<String, Object> queryParams = new HashMap<>();
 
         if (!Objects.isNull(transactionCriteria.getTenantId())) {

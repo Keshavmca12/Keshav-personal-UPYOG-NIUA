@@ -17,8 +17,8 @@ public class GatewayService {
 
 
     private final List<Gateway> gateways;
-    private Set<String> TXN_IDS_KEY_SET = new LinkedHashSet<>();
-    private Map<String, GatewayStatus> GATEWAY_MAP = new HashMap<>();
+    private Set<String> txnIdsKeySet = new LinkedHashSet<>();
+    private Map<String, GatewayStatus> gatewayMap = new HashMap<>();
 
     @Autowired
     public GatewayService(List<Gateway> gateways) {
@@ -40,7 +40,7 @@ public class GatewayService {
 
         Map<String, String> caseInsensitiveMap = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         caseInsensitiveMap.putAll(params);
-        for (String txnId : TXN_IDS_KEY_SET) {
+        for (String txnId : txnIdsKeySet) {
             if (caseInsensitiveMap.containsKey(txnId))
                 return Optional.of(caseInsensitiveMap.get(txnId));
         }
@@ -55,7 +55,7 @@ public class GatewayService {
      * @return list of active gateways that can be used for payments
      */
     public Set<String> getActiveGateways() {
-        return GATEWAY_MAP.keySet();
+        return gatewayMap.keySet();
     }
 
     /**
@@ -87,32 +87,32 @@ public class GatewayService {
 
 
     public boolean isGatewayActive(String gateway) {
-        return GATEWAY_MAP.containsKey(gateway) && GATEWAY_MAP.get(gateway).isActive();
+        return gatewayMap.containsKey(gateway) && gatewayMap.get(gateway).isActive();
     }
 
     private Gateway getGateway(String gateway) {
-        return GATEWAY_MAP.get(gateway).getGateway();
+        return gatewayMap.get(gateway).getGateway();
     }
 
 
     private void initialize() {
         // Try getting txnid from request param that was set by pg in callback
-        TXN_IDS_KEY_SET.add(PgConstants.PG_TXN_IN_LABEL);
+        txnIdsKeySet.add(PgConstants.PG_TXN_IN_LABEL);
 
         if (Objects.isNull(gateways))
             throw new IllegalStateException("No gateways found, spring initialization failed.");
 
-        if (!gateways.isEmpty() && GATEWAY_MAP.isEmpty())
+        if (!gateways.isEmpty() && gatewayMap.isEmpty())
             gateways.forEach(gateway -> {
-                GATEWAY_MAP.put(gateway.gatewayName().toUpperCase(), new GatewayStatus(gateway, gateway.isActive()));
-                TXN_IDS_KEY_SET.add(gateway.transactionIdKeyInResponse());
+                gatewayMap.put(gateway.gatewayName().toUpperCase(), new GatewayStatus(gateway, gateway.isActive()));
+                txnIdsKeySet.add(gateway.transactionIdKeyInResponse());
             });
 
-        GATEWAY_MAP = Collections.unmodifiableMap(GATEWAY_MAP);
-        TXN_IDS_KEY_SET = Collections.unmodifiableSet(TXN_IDS_KEY_SET);
+        gatewayMap = Collections.unmodifiableMap(gatewayMap);
+        txnIdsKeySet = Collections.unmodifiableSet(txnIdsKeySet);
 
-        log.info(GATEWAY_MAP.toString());
-        log.info(TXN_IDS_KEY_SET.toString());
+        log.info(gatewayMap.toString());
+        log.info(txnIdsKeySet.toString());
     }
 
 

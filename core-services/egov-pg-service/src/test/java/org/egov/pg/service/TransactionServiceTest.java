@@ -15,7 +15,6 @@ import org.egov.pg.web.models.TransactionRequest;
 import org.egov.pg.web.models.User;
 import org.egov.tracer.model.CustomException;
 import org.junit.Before;
-import org.junit.Ignore;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
@@ -70,7 +69,6 @@ public class TransactionServiceTest {
     public void setUp() {
         user = User.builder().userName("USER001").mobileNumber("9XXXXXXXXX").name("XYZ").tenantId("pb").emailId("").build();
         requestInfo = new RequestInfo();
-        //("", "", 0L, "", "", "", "", "", "", null);
         lenient().when(gatewayService.getTxnId(any(Map.class))).thenReturn(Optional.of("ORDERID"));
         lenient().doNothing().when(producer).push(any(String.class), any(Object.class));
         lenient().doNothing().when(enrichmentService).enrichCreateTransaction(any(TransactionRequest.class));
@@ -123,13 +121,10 @@ public class TransactionServiceTest {
         Mockito.doThrow(new CustomException("INVALID_GATEWAY", "Invalid Gateway")).when(validator).validateCreateTxn(any(TransactionRequest.class));
         lenient().when(gatewayService.initiateTxn(any(Transaction.class))).thenThrow(new CustomException());
 
-        Transaction resp = transactionService.initiateTransaction(transactionRequest);
+        transactionService.initiateTransaction(transactionRequest);
     }
 
-    /**
-     * Test for invalid or inactive gateway
-     */
-    @Test
+  @Test
     public void initiateTransactionSkipGatewayTest(){
         Transaction txn = Transaction.builder().txnAmount("100")
                 .billId("ORDER0012")
@@ -145,7 +140,7 @@ public class TransactionServiceTest {
         lenient().when(validator.skipGateway(txn)).thenReturn(true);
         Transaction resp = transactionService.initiateTransaction(transactionRequest);
                 
-        assertTrue(resp.getTxnStatus().equals(TxnStatusEnum.SUCCESS));
+        assertEquals(TxnStatusEnum.SUCCESS, resp.getTxnStatus());
 
     }
 

@@ -16,10 +16,10 @@ import reactor.netty.http.client.HttpClient;
 @Slf4j
 public class AipayService {
 
-	private static final String LOG_ENCRYPTED_TEXT = "&&&&&& Encypted text =";
-	private static final String MERCH_ID_PARAM = "merchId=";
-	private static final String ENC_DATA_PARAM = "&encData=";
-	private static final String SERVER_RESULT = "Server result----------: ";
+	private static final String logEncryptedText = "&&&&&& Encypted text =";
+	private static final String merchIdParam = "merchId=";
+	private static final String encDataParam = "&encData=";
+	private static final String serverResult = "Server result----------: ";
 
 	private AipayService() {
 	}
@@ -27,14 +27,14 @@ public class AipayService {
 	public static String getAtomTokenId(String merchantId, String serverResp, String atomUrl) {
 		String result = "";
 		try {
-			log.info("in get atomtokenID method Merchant Id ={} {}{}", merchantId, LOG_ENCRYPTED_TEXT, serverResp);
+			log.info("in get atomtokenID method Merchant Id ={} {}{}", merchantId, logEncryptedText, serverResp);
 			result = getCertificateSkippedRestObject().build().post()
-					.uri(atomUrl + MERCH_ID_PARAM + merchantId + ENC_DATA_PARAM + serverResp)
+					.uri(atomUrl + merchIdParam + merchantId + encDataParam + serverResp)
 					.contentType(MediaType.APPLICATION_JSON)
 					.retrieve()
 					.bodyToMono(String.class)
 					.block();
-			log.info("{}{}", SERVER_RESULT, result);
+			log.info("{}{}", serverResult, result);
 		} catch (Exception e) {
 			log.error("Error fetching atom token id", e);
 		}
@@ -54,14 +54,14 @@ public class AipayService {
 	public static String getTransactionStatus(String merchantId, String serverResp, String statusUrl) {
 		String result = "";
 		try {
-			log.info("in fetch Status method Merchant Id ={} {}{}", merchantId, LOG_ENCRYPTED_TEXT, serverResp);
+			log.info("in fetch Status method Merchant Id ={} {}{}", merchantId, logEncryptedText, serverResp);
 			result = getCertificateSkippedRestObject().build().post()
-					.uri(statusUrl + MERCH_ID_PARAM + merchantId + ENC_DATA_PARAM + serverResp)
+					.uri(statusUrl + merchIdParam + merchantId + encDataParam + serverResp)
 					.contentType(MediaType.APPLICATION_JSON)
 					.retrieve()
 					.bodyToMono(String.class)
 					.block();
-			log.info("{}{}", SERVER_RESULT, result);
+			log.info("{}{}", serverResult, result);
 		} catch (Exception e) {
 			log.error("Error fetching transaction status", e);
 		}

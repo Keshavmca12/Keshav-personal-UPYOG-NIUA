@@ -11,7 +11,6 @@ import org.egov.pg.web.models.TransactionCriteria;
 import org.egov.pg.web.models.TransactionRequest;
 import org.egov.pg.web.models.User;
 import org.junit.Before;
-import org.junit.Ignore;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -57,8 +56,6 @@ public class TransactionsApiControllerTest {
     public void setUp() {
         user = User.builder().userName("USER001").mobileNumber("9XXXXXXXXX").name("XYZ").tenantId("pb").emailId("").build();
         requestInfo = new RequestInfo();
-        //("", "", 0L, "", "", "", "", "", "", null);
-
     }
 
 
@@ -66,8 +63,7 @@ public class TransactionsApiControllerTest {
     public void paymentsV1AvailableGatewaysPostSuccess() throws Exception {
         when(gatewayService.getActiveGateways()).thenReturn(Collections.singleton("PAYTM"));
 
-        mockMvc.perform(post("/gateway/v1/_search").contentType(MediaType
-                .APPLICATION_JSON_UTF8))
+        mockMvc.perform(post("/gateway/v1/_search").contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk());
     }
 
@@ -93,8 +89,7 @@ public class TransactionsApiControllerTest {
 
         when(transactionService.initiateTransaction(any(TransactionRequest.class))).thenReturn(transaction);
 
-        mockMvc.perform(post("/transaction/v1/_create").contentType(MediaType
-                .APPLICATION_JSON_UTF8).content(mapper.writeValueAsString(transactionRequest)))
+        mockMvc.perform(post("/transaction/v1/_create").contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(transactionRequest)))
                 .andExpect(status().isOk());
     }
 
@@ -111,8 +106,7 @@ public class TransactionsApiControllerTest {
                 .user(user).build();
         when(transactionService.initiateTransaction(any(TransactionRequest.class))).thenReturn(transaction);
 
-        mockMvc.perform(post("/transaction/v1/_create").contentType(MediaType
-                .APPLICATION_JSON_UTF8))
+        mockMvc.perform(post("/transaction/v1/_create").contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isBadRequest());
     }
 
@@ -121,9 +115,8 @@ public class TransactionsApiControllerTest {
         when(transactionService.getTransactions(any(TransactionCriteria.class))).thenReturn(Collections.singletonList
                 (new Transaction()));
 
-        mockMvc.perform(post("/transaction/v1/_search").param("txnId", "PT_001").contentType
-                (MediaType
-                        .APPLICATION_JSON_UTF8).content(mapper.writeValueAsString(requestInfo)))
+        mockMvc.perform(post("/transaction/v1/_search").param("txnId", "PT_001")
+                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(requestInfo)))
                 .andExpect(status().isOk());
     }
 
@@ -132,8 +125,7 @@ public class TransactionsApiControllerTest {
         when(transactionService.getTransactions(any(TransactionCriteria.class))).thenReturn(Collections.singletonList
                 (new Transaction()));
 
-        mockMvc.perform(post("/transaction/v1/_search").contentType(MediaType
-                .APPLICATION_JSON_UTF8))
+        mockMvc.perform(post("/transaction/v1/_search").contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isBadRequest());
     }
 
@@ -143,8 +135,7 @@ public class TransactionsApiControllerTest {
                 .thenReturn
                         (Collections.emptyList());
 
-        mockMvc.perform(post("/transaction/v1/_update").contentType(MediaType
-                .APPLICATION_JSON_UTF8).content(mapper.writeValueAsString(requestInfo)))
+        mockMvc.perform(post("/transaction/v1/_update").contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(requestInfo)))
                 .andExpect(status().isOk());
     }
 

@@ -1,12 +1,12 @@
 package org.egov.pg.service;
 
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.egov.pg.config.AppProperties;
 import org.egov.pg.models.Transaction;
 import org.egov.pg.utils.NotificationUtil;
 import org.egov.pg.web.models.SMSRequest;
 import org.egov.pg.web.models.TransactionRequest;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
@@ -19,20 +19,18 @@ import static org.egov.pg.constants.PgConstants.PG_MODULE;
 
 @Service
 @Slf4j
+@RequiredArgsConstructor
 public class NotificationService {
 
-    @Autowired
-    private AppProperties appProperties;
-
-    @Autowired
-    private NotificationUtil notificationUtil;
+    private final AppProperties appProperties;
+    private final NotificationUtil notificationUtil;
 
 
 
 
     public void smsNotification(TransactionRequest transactionRequest, String topic){
 
-        if (appProperties.getIsSMSEnable() != null && appProperties.getIsSMSEnable()
+        if (Boolean.TRUE.equals(appProperties.getIsSMSEnable())
                 && transactionRequest.getRequestInfo().getUserInfo() !=null
                 && transactionRequest.getRequestInfo().getUserInfo().getType().equalsIgnoreCase("SYSTEM")) {
             List<SMSRequest> smsRequests = getSmsRequest(transactionRequest, topic);
@@ -48,7 +46,7 @@ public class NotificationService {
         String txnStatus = String.valueOf(transactionRequest.getTransaction().getTxnStatus());
         String finalMsg = getFinalMessage(transactionRequest, txnStatus, topic);
         String mobileNumber = transactionRequest.getTransaction().getUser().getMobileNumber();
-        if(!StringUtils.isEmpty(finalMsg)){
+        if (StringUtils.hasText(finalMsg)) {
             SMSRequest req = SMSRequest.builder().mobileNumber(mobileNumber).message(finalMsg).build();
             smsRequests.add(req);
         }

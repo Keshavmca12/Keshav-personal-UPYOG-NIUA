@@ -29,7 +29,7 @@ import java.util.TreeMap;
 @Slf4j
 public class PaytmGateway implements Gateway {
 
-    private static final String GATEWAY_NAME = "PAYTM";
+    private static final String gatewayName = "PAYTM";
     private final String mid;
     private final String merchantKey;
     private final String merchantUrlDebit;
@@ -126,7 +126,7 @@ public class PaytmGateway implements Gateway {
 
     @Override
     public String gatewayName() {
-        return GATEWAY_NAME;
+        return gatewayName;
     }
 
     @Override

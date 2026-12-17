@@ -32,10 +32,10 @@ import static org.egov.pg.constants.TransactionAdditionalFields.BANK_ACCOUNT_NUM
 @Slf4j
 public class AxisGateway implements Gateway {
 
-    private static final String GATEWAY_NAME = "AXIS";
-    private static final String VPC_MERCH_TXN_REF = "vpc_MerchTxnRef";
-    private static final String VPC_AMOUNT = "vpc_Amount";
-    private static final String VPC_SECURE_HASH = "vpc_SecureHash";
+    private static final String gatewayName = "AXIS";
+    private static final String vpcMerchTxnRef = "vpc_MerchTxnRef";
+    private static final String vpcAmount = "vpc_Amount";
+    private static final String vpcSecureHash = "vpc_SecureHash";
 
     private final String merchantUrlPay;
     private final String merchantUrlStatus;
@@ -86,16 +86,16 @@ public class AxisGateway implements Gateway {
         fields.put("vpc_Locale", locale);
         fields.put("vpc_Currency", currency);
         fields.put("vpc_ReturnURL", transaction.getCallbackUrl());
-        fields.put(VPC_MERCH_TXN_REF, transaction.getTxnId());
+        fields.put(vpcMerchTxnRef, transaction.getTxnId());
         fields.put("vpc_OrderInfo", (String) transaction.getAdditionalFields().get(BANK_ACCOUNT_NUMBER));
-        fields.put(VPC_AMOUNT, String.valueOf(Utils.formatAmtAsPaise(transaction.getTxnAmount())));
+        fields.put(vpcAmount, String.valueOf(Utils.formatAmtAsPaise(transaction.getTxnAmount())));
 
         String secureHash = AxisUtils.shaHashAllFields(fields, secureSecret);
 
         MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
         fields.forEach(params::add);
 
-        params.add(VPC_SECURE_HASH, secureHash);
+        params.add(vpcSecureHash, secureHash);
         String encryptionType = "SHA256";
         params.add("vpc_SecureHashType", encryptionType);
 
@@ -107,8 +107,8 @@ public class AxisGateway implements Gateway {
 
     @Override
     public Transaction fetchStatus(Transaction currentStatus, Map<String, String> params) {
-        String checksum = params.get(VPC_SECURE_HASH);
-        params.remove(VPC_SECURE_HASH);
+        String checksum = params.get(vpcSecureHash);
+        params.remove(vpcSecureHash);
         params.remove("vpc_SecureHashType");
 
         if (StringUtils.hasText(checksum)
@@ -132,12 +132,12 @@ public class AxisGateway implements Gateway {
 
     @Override
     public String gatewayName() {
-        return GATEWAY_NAME;
+        return gatewayName;
     }
 
     @Override
     public String transactionIdKeyInResponse() {
-        return VPC_MERCH_TXN_REF;
+        return vpcMerchTxnRef;
     }
 
     private Transaction fetchStatusFromGateway(Transaction currentStatus) {
@@ -150,7 +150,7 @@ public class AxisGateway implements Gateway {
         fields.put("vpc_Command", vpcCommandStatus);
         fields.put("vpc_AccessCode", vpcAccessCode);
         fields.put("vpc_Merchant", merchantId);
-        fields.put(VPC_MERCH_TXN_REF, txnRef);
+        fields.put(vpcMerchTxnRef, txnRef);
         fields.put("vpc_User", amaUser);
         fields.put("vpc_Password", amaPwd);
 
@@ -281,7 +281,7 @@ public class AxisGateway implements Gateway {
             status = Transaction.TxnStatusEnum.SUCCESS;
             return Transaction.builder()
                     .txnId(currentStatus.getTxnId())
-                    .txnAmount(Utils.convertPaiseToRupee(resp.get(VPC_AMOUNT).get(0)))
+                    .txnAmount(Utils.convertPaiseToRupee(resp.get(vpcAmount).get(0)))
                     .txnStatus(status)
                     .gatewayTxnId(resp.get("vpc_TransactionNo").get(0))
                     .gatewayPaymentMode(resp.get("vpc_Card").get(0))
@@ -293,7 +293,7 @@ public class AxisGateway implements Gateway {
             status = Transaction.TxnStatusEnum.FAILURE;
             return Transaction.builder()
                     .txnId(currentStatus.getTxnId())
-                    .txnAmount(Utils.convertPaiseToRupee(resp.get(VPC_AMOUNT).get(0)))
+                    .txnAmount(Utils.convertPaiseToRupee(resp.get(vpcAmount).get(0)))
                     .txnStatus(status)
                     .gatewayTxnId(resp.get("vpc_TransactionNo").get(0))
                     .gatewayStatusCode(respCode)

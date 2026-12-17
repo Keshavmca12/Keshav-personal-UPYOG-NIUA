@@ -46,12 +46,12 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class PayGovGateway implements Gateway {
 
-    private static final String UNABLE_TO_FETCH_STATUS_FROM_PAY_GOV_GATEWAY = "Unable to fetch status from PayGov gateway";
-    private static final String UNABLE_TO_FETCH_STATUS = "UNABLE_TO_FETCH_STATUS";
-    private static final String GATEWAY_NAME = "paygov";
-    private static final String TX_INPUT_LOG_PREFIX = "tx input ";
-    private static final String FIELD_SEPARATOR = "|";
-    private static final String REDIRECT_REQUEST_DATE_TIME_PATTERN = "dd-MM-yyyyHH:mm:SSS";
+    private static final String unableToFetchStatusFromPayGovGateway = "Unable to fetch status from PayGov gateway";
+    private static final String unableToFetchStatus = "unableToFetchStatus";
+    private static final String gatewayName = "paygov";
+    private static final String txInputLogPrefix = "tx input ";
+    private static final String fieldSeparator = "|";
+    private static final String redirectRequestDateTimePattern = "dd-MM-yyyyHH:mm:SSS";
 
     private static final String messageTypeKey = "messageType";
     private static final String merchantIdKey = "merchantId";
@@ -88,7 +88,7 @@ public class PayGovGateway implements Gateway {
     private final String paygovMerchantId;
     private final String paygovMerchantSecretKey;
     private final String paygovMerchantUser;
-    private final String paygovMerchantPassword;
+    private final String paygovMerchantPwd;
 
     /**
      * Initialize by populating all required config parameters
@@ -106,7 +106,7 @@ public class PayGovGateway implements Gateway {
         paygovMerchantId = environment.getRequiredProperty("paygov.merchant.id");
         paygovMerchantSecretKey = environment.getRequiredProperty("paygov.merchant.secret.key");
         paygovMerchantUser = environment.getRequiredProperty("paygov.merchant.user");
-        paygovMerchantPassword = environment.getRequiredProperty("paygov.merchant.pwd");
+        paygovMerchantPwd = environment.getRequiredProperty("paygov.merchant.pwd");
         redirectUrl = environment.getRequiredProperty("paygov.redirect.url");
         originalReturnUrlKey = environment.getRequiredProperty("paygov.original.return.url.key");
         gatewayTransactionStatusUrl = environment.getRequiredProperty("paygov.gateway.status.url");
@@ -169,10 +169,10 @@ public class PayGovGateway implements Gateway {
         fields.add(queryMap.get(additionalField4Key));
         fields.add(queryMap.get(additionalField5Key));
 
-        String message = String.join(FIELD_SEPARATOR, fields);
+        String message = String.join(fieldSeparator, fields);
         queryMap.put(checksumKey, PayGovUtils.generateCRC32Checksum(message, paygovMerchantSecretKey));
         queryMap.put(txUrlKey, gatewayUrl);
-        DateTimeFormatter redirectDateFormat = DateTimeFormatter.ofPattern(REDIRECT_REQUEST_DATE_TIME_PATTERN);
+        DateTimeFormatter redirectDateFormat = DateTimeFormatter.ofPattern(redirectRequestDateTimePattern);
         queryMap.put(requestDateTimeKey, redirectDateFormat.format(currentDateTime));
         log.info("requestDateTimeKey::{}", queryMap.get(requestDateTimeKey));
 
@@ -286,7 +286,7 @@ public class PayGovGateway implements Gateway {
         fields.add(queryMap.get(additionalField4Key));
         fields.add(queryMap.get(additionalField5Key));
 
-        String message = String.join(FIELD_SEPARATOR, fields);
+        String message = String.join(fieldSeparator, fields);
         queryMap.put(checksumKey, PayGovUtils.generateCRC32Checksum(message, paygovMerchantSecretKey));
         queryMap.put(txUrlKey, gatewayUrl);
         ObjectMapper mapper = new ObjectMapper();
@@ -308,10 +308,10 @@ public class PayGovGateway implements Gateway {
 
     @Override
     public Transaction fetchStatus(Transaction currentStatus, Map<String, String> param) {
-        log.debug("{}{}", TX_INPUT_LOG_PREFIX, currentStatus);
+        log.debug("{}{}", txInputLogPrefix, currentStatus);
         try {
             // create auth credentials
-            String authStr = paygovMerchantUser+":"+paygovMerchantPassword;
+            String authStr = paygovMerchantUser + ":" + paygovMerchantPwd;
             String base64Creds = Base64.getEncoder().encodeToString(authStr.getBytes());
 
             // create headers
@@ -320,7 +320,7 @@ public class PayGovGateway implements Gateway {
 
             // create request
             MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
-            String requestmsg =FIELD_SEPARATOR+ paygovMerchantId +FIELD_SEPARATOR+currentStatus.getTxnId();
+            String requestmsg =fieldSeparator+ paygovMerchantId +fieldSeparator+currentStatus.getTxnId();
             params.add(requestMsgKey, requestmsg);
             HttpEntity<MultiValueMap<String, String>> entity = new HttpEntity<>(params, headers);
             log.debug("Auth Info : "+ authStr);
@@ -333,12 +333,12 @@ public class PayGovGateway implements Gateway {
                 log.debug("RESPONSE ON SUCCESS "+resp);
                 return resp;
             }else {
-                log.error("{}{}", TX_INPUT_LOG_PREFIX, currentStatus);
+                log.error("{}{}", txInputLogPrefix, currentStatus);
                 log.error("NOT A SUCCESSFUL TX {}", response);
-                throw new CustomException(UNABLE_TO_FETCH_STATUS, UNABLE_TO_FETCH_STATUS_FROM_PAY_GOV_GATEWAY);
+                throw new CustomException(unableToFetchStatus, unableToFetchStatusFromPayGovGateway);
             }
         }catch (HttpStatusCodeException ex) {
-            log.error("{}{}", TX_INPUT_LOG_PREFIX, currentStatus);
+            log.error("{}{}", txInputLogPrefix, currentStatus);
             log.error("Error code "+ex.getStatusCode());
             log.error("Error getResponseBodyAsString code "+ex.getResponseBodyAsString());
             try {
@@ -356,10 +356,10 @@ public class PayGovGateway implements Gateway {
             }
 
             log.error("Unable to fetch status from PayGov gateway ", ex);
-            throw new CustomException(UNABLE_TO_FETCH_STATUS, UNABLE_TO_FETCH_STATUS_FROM_PAY_GOV_GATEWAY);
+            throw new CustomException(unableToFetchStatus, unableToFetchStatusFromPayGovGateway);
         } catch (RestClientException e) {
             log.error("Unable to fetch status from PayGov gateway ", e);
-            throw new CustomException(UNABLE_TO_FETCH_STATUS, UNABLE_TO_FETCH_STATUS_FROM_PAY_GOV_GATEWAY);
+            throw new CustomException(unableToFetchStatus, unableToFetchStatusFromPayGovGateway);
         } catch (Exception e) {
             log.error("PayGov Checksum validation failed ", e);
             throw new CustomException("CHECKSUM_GEN_FAILED","Checksum generation failed, gateway redirect URI cannot be generated");
@@ -373,7 +373,7 @@ public class PayGovGateway implements Gateway {
 
     @Override
     public String gatewayName() {
-        return GATEWAY_NAME;
+        return gatewayName;
     }
 
     @Override
@@ -541,7 +541,7 @@ public class PayGovGateway implements Gateway {
                             .responseJson(resp).build();
                     break;
                 default :
-                    throw new CustomException(UNABLE_TO_FETCH_STATUS, "Unable to fetch Status of transaction");
+                    throw new CustomException(unableToFetchStatus, "Unable to fetch Status of transaction");
             }
             log.info("Encoded value "+resp);
             log.info("PayGovGatewayStatusResponse --> "+statusResponse);
@@ -549,7 +549,7 @@ public class PayGovGateway implements Gateway {
             return txStatus;
         } else {
             log.error("Received error response from status call : " + resp);
-            throw new CustomException(UNABLE_TO_FETCH_STATUS, UNABLE_TO_FETCH_STATUS_FROM_PAY_GOV_GATEWAY);
+            throw new CustomException(unableToFetchStatus, unableToFetchStatusFromPayGovGateway);
         }
     }
 

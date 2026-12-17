@@ -16,7 +16,7 @@ import java.util.*;
 @Slf4j
 class AxisUtils {
 
-    private static final char[] HEX_TABLE = new char[]{
+    private static final char[] hexTable = new char[]{
             '0', '1', '2', '3', '4', '5', '6', '7',
             '8', '9', 'A', 'B', 'C', 'D', 'E', 'F'};
 
@@ -50,8 +50,8 @@ class AxisUtils {
         StringBuilder sb = new StringBuilder(input.length * 2);
 
         for (byte anInput : input) {
-            sb.append(HEX_TABLE[(anInput >> 4) & 0xf]);
-            sb.append(HEX_TABLE[anInput & 0xf]);
+            sb.append(hexTable[(anInput >> 4) & 0xf]);
+            sb.append(hexTable[anInput & 0xf]);
         }
         return sb.toString();
     }

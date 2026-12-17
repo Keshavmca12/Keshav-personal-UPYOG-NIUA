@@ -29,20 +29,20 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class NttdataGateway implements Gateway {
 
-    private static final String GATEWAY_NAME = "NTTDATA";
-    private static final String AUTH_DECRYPT_KEY = "75AEF0FA1B94B3C10D4F5B268F757F11";
-    private static final String AUTH_ENCRYPT_KEY = "A4476C2062FFA58980DC8F79EB6A799E";
-    private static final String DEFAULT_MERCH_PASSWORD = "Test@123";
-    private static final String STATUS_CODE_SUCCESS = "OTS0000";
-    private static final String STATUS_CODE_PENDING = "OTS0551";
-    private static final String MERCH_ID_PREFIX = "merchId";
-    private static final String ENC_DATA_PREFIX = "encData";
-    private static final String ENC_DATA_SEPARATOR = "\\&encData=";
-    private static final String MERCH_ID_SEPARATOR = "\\&merchId=";
-    private static final String ENC_DATA_PARAM = "encData=";
-    private static final String SIGNATURE_KEY = "KEY123657234";
-    private static final String PARAM_MERCH_ID = "merchId";
-    private static final ZoneId ZONE_ID = ZoneId.of("Asia/Kolkata");
+    private static final String gatewayName = "NTTDATA";
+    private static final String authDecryptKey = "75AEF0FA1B94B3C10D4F5B268F757F11";
+    private static final String authEncryptKey = "A4476C2062FFA58980DC8F79EB6A799E";
+    private static final String defaultMerchPassword = "Test@123";
+    private static final String statusCodeSuccess = "OTS0000";
+    private static final String statusCodePending = "OTS0551";
+    private static final String merchIdPrefix = "merchId";
+    private static final String encDataPrefix = "encData";
+    private static final String encDataSeparator = "\\&encData=";
+    private static final String merchIdSeparator = "\\&merchId=";
+    private static final String encDataParam = "encData=";
+    private static final String signatureKey = "KEY123657234";
+    private static final String paramMerchId = "merchId";
+    private static final ZoneId zoneId = ZoneId.of("Asia/Kolkata");
 
     private final String merchantHost;
     private final String merchantPathAtom;
@@ -68,7 +68,7 @@ public class NttdataGateway implements Gateway {
     }
 
     public ResponseParser decryptData(String encData) {
-        String decData = AuthEncryption.getAuthDecrypted(encData, AUTH_DECRYPT_KEY);
+        String decData = AuthEncryption.getAuthDecrypted(encData, authDecryptKey);
 
         try {
             return objectMapper.readValue(decData, ResponseParser.class);
@@ -85,7 +85,7 @@ public class NttdataGateway implements Gateway {
             String json = buildAuthRequestJson(transaction);
             log.info("Final JsonOutput----: {}", json);
 
-            String encryptedData = AuthEncryption.getAuthEncrypted(json, AUTH_ENCRYPT_KEY);
+            String encryptedData = AuthEncryption.getAuthEncrypted(json, authEncryptKey);
             log.info("EncryptedData------: {}", encryptedData);
 
             String atomTokenId = fetchAtomTokenId(encryptedData);
@@ -95,7 +95,7 @@ public class NttdataGateway implements Gateway {
 
             MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
             params.add("atomTokenId", atomTokenId);
-            params.add(PARAM_MERCH_ID, merchantId);
+            params.add(paramMerchId, merchantId);
             params.add("custEmail", transaction.getUser().getEmailId());
             params.add("custMobile", transaction.getUser().getMobileNumber());
             params.add("returnURL", getReturnUrl(transaction.getCallbackUrl(), redirectUrl));
@@ -114,9 +114,9 @@ public class NttdataGateway implements Gateway {
         merchDetails.setMerchId(merchantId);
         merchDetails.setMerchTxnId(transaction.getTxnId());
         merchDetails.setUserId("");
-        merchDetails.setPassword(DEFAULT_MERCH_PASSWORD);
+        merchDetails.setPassword(defaultMerchPassword);
         DateTimeFormatter myFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-        merchDetails.setMerchTxnDate(myFormat.format(LocalDateTime.now(ZONE_ID)));
+        merchDetails.setMerchTxnDate(myFormat.format(LocalDateTime.now(zoneId)));
         PayDetails payDetails = new PayDetails();
         payDetails.setAmount(transaction.getTxnAmount());
         payDetails.setCustAccNo(transaction.getConsumerCode());
@@ -156,7 +156,7 @@ public class NttdataGateway implements Gateway {
         try {
             String serverResp = AipayService.getAtomTokenId(merchantId, encryptedData, merchantPathAtom);
             log.info("serverResp Result------: {}", serverResp);
-            if (serverResp != null && serverResp.startsWith(MERCH_ID_PREFIX)) {
+            if (serverResp != null && serverResp.startsWith(merchIdPrefix)) {
                 return parseAtomTokenFromAuthResponse(serverResp);
             }
             throw new CustomException(null, "Auth API response is not Valid!! ");
@@ -169,10 +169,10 @@ public class NttdataGateway implements Gateway {
     }
 
     private String parseAtomTokenFromAuthResponse(String serverResp) {
-        String decryptResponse = serverResp.split(ENC_DATA_SEPARATOR)[1];
+        String decryptResponse = serverResp.split(encDataSeparator)[1];
         log.info("serrResp---: {}", decryptResponse);
 
-        String decryptedData = AuthEncryption.getAuthDecrypted(decryptResponse, AUTH_DECRYPT_KEY);
+        String decryptedData = AuthEncryption.getAuthDecrypted(decryptResponse, authDecryptKey);
         log.info("DecryptedData------: {}", decryptedData);
 
         ServerResponse serverResponse = new Gson().fromJson(decryptedData, ServerResponse.class);
@@ -189,7 +189,7 @@ public class NttdataGateway implements Gateway {
             String json = buildStatusRequestJson(currentStatus);
             log.info("Final JsonOutput----: {}", json);
 
-            String encryptedData = AuthEncryption.getAuthEncrypted(json, AUTH_ENCRYPT_KEY);
+            String encryptedData = AuthEncryption.getAuthEncrypted(json, authEncryptKey);
             log.info("EncryptedData------: {}", encryptedData);
 
             return fetchAndTransformStatus(currentStatus, encryptedData);
@@ -205,15 +205,15 @@ public class NttdataGateway implements Gateway {
         MerchDetails merchDetails = new MerchDetails();
         merchDetails.setMerchId(merchantId);
         merchDetails.setMerchTxnId(currentStatus.getTxnId());
-        merchDetails.setPassword(DEFAULT_MERCH_PASSWORD);
+        merchDetails.setPassword(defaultMerchPassword);
         DateTimeFormatter myFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd");
-        merchDetails.setMerchTxnDate(myFormat.format(LocalDateTime.now(ZONE_ID)));
+        merchDetails.setMerchTxnDate(myFormat.format(LocalDateTime.now(zoneId)));
         PayDetails payDetails = new PayDetails();
         payDetails.setAmount(currentStatus.getTxnAmount());
         payDetails.setTxnCurrency("INR");
-        String signature = merchantId + DEFAULT_MERCH_PASSWORD + currentStatus.getTxnId()
+        String signature = merchantId + defaultMerchPassword + currentStatus.getTxnId()
                 + currentStatus.getTxnAmount() + "INR" + "TXNVERIFICATION";
-        payDetails.setSignature(AtomSignature.generateSignature(SIGNATURE_KEY, signature));
+        payDetails.setSignature(AtomSignature.generateSignature(signatureKey, signature));
 
         HeadDetails headDetails = new HeadDetails();
         headDetails.setApi("TXNVERIFICATION");
@@ -235,9 +235,9 @@ public class NttdataGateway implements Gateway {
         try {
             String serverResp = AipayService.getTransactionStatus(merchantId, encryptedData, merchantPathStatus);
             log.info("serverResp Result------: {}", serverResp);
-            if (serverResp != null && serverResp.startsWith(ENC_DATA_PREFIX)) {
+            if (serverResp != null && serverResp.startsWith(encDataPrefix)) {
                 String decryptedData = parseDecryptedStatusPayload(serverResp);
-                if (!decryptedData.contains(STATUS_CODE_SUCCESS)) {
+                if (!decryptedData.contains(statusCodeSuccess)) {
                     throw new CustomException(null, "Response from Fetch API is " + decryptedData);
                 }
                 ResponseParser resp = objectMapper.readValue(decryptedData, ResponseParser.class);
@@ -253,11 +253,11 @@ public class NttdataGateway implements Gateway {
     }
 
     private String parseDecryptedStatusPayload(String serverResp) {
-        String decryptResponsee = serverResp.split(MERCH_ID_SEPARATOR)[0];
-        String decryptResponse = decryptResponsee.split(ENC_DATA_PARAM)[1];
+        String decryptResponsee = serverResp.split(merchIdSeparator)[0];
+        String decryptResponse = decryptResponsee.split(encDataParam)[1];
         log.info("serrResp---: {}", decryptResponse);
 
-        String decryptedData = AuthEncryption.getAuthDecrypted(decryptResponse, AUTH_DECRYPT_KEY);
+        String decryptedData = AuthEncryption.getAuthDecrypted(decryptResponse, authDecryptKey);
         log.info("DecryptedData------: {}", decryptedData);
         return decryptedData;
     }
@@ -269,7 +269,7 @@ public class NttdataGateway implements Gateway {
 
     @Override
     public String gatewayName() {
-        return GATEWAY_NAME;
+        return gatewayName;
     }
 
     @Override
@@ -281,7 +281,7 @@ public class NttdataGateway implements Gateway {
         Transaction.TxnStatusEnum status;
 
         if (resp != null && resp.getPayInstrument() != null) {
-            if (resp.getPayInstrument().get(0).getResponseDetails().getStatusCode().equals(STATUS_CODE_SUCCESS)) {
+            if (resp.getPayInstrument().get(0).getResponseDetails().getStatusCode().equals(statusCodeSuccess)) {
                 status = Transaction.TxnStatusEnum.SUCCESS;
 
                 return Transaction.builder()
@@ -296,7 +296,7 @@ public class NttdataGateway implements Gateway {
                         .build();
             } else {
                 if (resp.getPayInstrument().get(0).getResponseDetails().getStatusCode()
-                        .equalsIgnoreCase(STATUS_CODE_PENDING)) {
+                        .equalsIgnoreCase(statusCodePending)) {
                     status = Transaction.TxnStatusEnum.PENDING;
                 } else {
                     status = Transaction.TxnStatusEnum.FAILURE;
