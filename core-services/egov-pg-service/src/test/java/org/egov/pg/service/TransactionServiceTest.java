@@ -102,7 +102,7 @@ public class TransactionServiceTest {
 
         Transaction resp = transactionService.initiateTransaction(transactionRequest);
 
-        assertTrue(resp.getRedirectUrl().equalsIgnoreCase(redirectUrl));
+        assertEquals(redirectUrl, resp.getRedirectUrl());
 
     }
 
@@ -202,8 +202,8 @@ public class TransactionServiceTest {
         when(gatewayService.getLiveStatus(txnStatus, Collections.singletonMap("ORDERID", "PT_001"))).thenReturn(finalTxnStatus);
 
 
-        assertEquals(transactionService.updateTransaction(requestInfo, Collections.singletonMap
-                ("ORDERID", "PT_001")).get(0).getTxnStatus(), Transaction.TxnStatusEnum.SUCCESS);
+        assertEquals(Transaction.TxnStatusEnum.SUCCESS, transactionService.updateTransaction(requestInfo,
+                Collections.singletonMap("ORDERID", "PT_001")).get(0).getTxnStatus());
     }
 
     /**

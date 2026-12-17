@@ -12,6 +12,7 @@ import java.util.Optional;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.request.User;
 import org.egov.pg.config.AppProperties;
+import org.egov.pg.constants.PgConstants;
 import org.egov.pg.models.Bill;
 import org.egov.pg.models.BillDetail;
 import org.egov.pg.models.TaxAndPayment;
@@ -171,6 +172,59 @@ public class TransactionValidatorTest {
         when(transactionRepository.fetchTransactions(any(TransactionCriteria.class))).thenReturn(Collections.emptyList());
 
         validator.validateUpdateTxn(Collections.singletonMap("transactionId", "PB_PG_001"));
+    }
+
+    @Test
+    public void skipGatewayWhenAmountIsZero() {
+        Transaction zeroTxn = Transaction.builder().txnAmount("0").build();
+        org.junit.Assert.assertTrue(validator.skipGateway(zeroTxn));
+        org.junit.Assert.assertFalse(validator.skipGateway(txn));
+    }
+
+    @Test
+    public void shouldGenerateReceiptOnMatchingSuccessAmount() {
+        Transaction prev = Transaction.builder().txnAmount("100").txnStatus(Transaction.TxnStatusEnum.PENDING).build();
+        Transaction updated = Transaction.builder().txnAmount("100").txnStatus(Transaction.TxnStatusEnum.SUCCESS).build();
+
+        org.junit.Assert.assertTrue(validator.shouldGenerateReceipt(prev, updated));
+        org.junit.Assert.assertEquals(PgConstants.TXN_SUCCESS, updated.getTxnStatusMsg());
+    }
+
+    @Test
+    public void shouldNotGenerateReceiptWhenAmountMismatch() {
+        Transaction prev = Transaction.builder().txnAmount("100").txnStatus(Transaction.TxnStatusEnum.PENDING).build();
+        Transaction updated = Transaction.builder().txnAmount("50").txnStatus(Transaction.TxnStatusEnum.SUCCESS).build();
+
+        org.junit.Assert.assertFalse(validator.shouldGenerateReceipt(prev, updated));
+        org.junit.Assert.assertEquals(Transaction.TxnStatusEnum.FAILURE, updated.getTxnStatus());
+    }
+
+    @Test(expected = CustomException.class)
+    public void validateCreateTxnInvalidUserDetails() {
+        RequestInfo requestInfo = RequestInfo.builder().userInfo(null).build();
+        TransactionRequest transactionRequest = new TransactionRequest(requestInfo, txn);
+        validator.validateCreateTxn(transactionRequest);
+    }
+
+    @Test(expected = CustomException.class)
+    public void validateCreateTxnInvalidTxnAmount() {
+        User user = User.builder().userName("u").name("XYZ").uuid("uuid").tenantId("pb").mobileNumber("9999999999").build();
+        RequestInfo requestInfo = RequestInfo.builder().userInfo(user).build();
+        Transaction badAmountTxn = Transaction.builder()
+                .txnAmount("50")
+                .billId("ORDER0012")
+                .module("PT")
+                .productInfo("Property Tax Payment")
+                .gateway("ABCD123")
+                .consumerCode("PT-21055")
+                .taxAndPayments(txn.getTaxAndPayments())
+                .build();
+        TransactionRequest transactionRequest = new TransactionRequest(requestInfo, badAmountTxn);
+
+        when(transactionRepository.fetchTransactions(any(TransactionCriteria.class))).thenReturn(Collections.emptyList());
+        when(gatewayService.isGatewayActive(badAmountTxn.getGateway())).thenReturn(true);
+
+        validator.validateCreateTxn(transactionRequest);
     }
 
 }

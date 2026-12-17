@@ -2,7 +2,6 @@ package org.egov.pg.web.controllers;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.egov.common.contract.request.RequestInfo;
-import org.egov.pg.TestConfiguration;
 import org.egov.pg.models.TaxAndPayment;
 import org.egov.pg.models.Transaction;
 import org.egov.pg.service.GatewayService;
@@ -16,7 +15,6 @@ import org.junit.runner.RunWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.junit4.SpringRunner;
 import org.springframework.test.web.servlet.MockMvc;
@@ -30,12 +28,8 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * API tests for PaymentsApiController
- */
 @RunWith(SpringRunner.class)
-@WebMvcTest
-@Import(TestConfiguration.class)
+@WebMvcTest(TransactionsApiController.class)
 public class TransactionsApiControllerTest {
 
     private User user;
@@ -50,14 +44,13 @@ public class TransactionsApiControllerTest {
     @MockBean
     private GatewayService gatewayService;
 
-    private ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = new ObjectMapper();
 
     @Before
     public void setUp() {
         user = User.builder().userName("USER001").mobileNumber("9XXXXXXXXX").name("XYZ").tenantId("pb").emailId("").build();
         requestInfo = new RequestInfo();
     }
-
 
     @Test
     public void paymentsV1AvailableGatewaysPostSuccess() throws Exception {
@@ -82,14 +75,15 @@ public class TransactionsApiControllerTest {
                 .tenantId("pb")
                 .consumerCode("PT-21055")
                 .taxAndPayments(Collections.singletonList(taxAndPayment))
-                .callbackUrl("http://2a91377b.ngrok.io/pg-service/payments/v1/_update")
+                .callbackUrl("http://example.org/pg-service/payments/v1/_update")
                 .user(user).build();
 
         TransactionRequest transactionRequest = new TransactionRequest(requestInfo, transaction);
 
         when(transactionService.initiateTransaction(any(TransactionRequest.class))).thenReturn(transaction);
 
-        mockMvc.perform(post("/transaction/v1/_create").contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(transactionRequest)))
+        mockMvc.perform(post("/transaction/v1/_create").contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(transactionRequest)))
                 .andExpect(status().isOk());
     }
 
@@ -102,7 +96,7 @@ public class TransactionsApiControllerTest {
                 .gateway("AXIS")
                 .module("PT")
                 .tenantId("pb")
-                .callbackUrl("http://2a91377b.ngrok.io/pg-service/payments/v1/_update")
+                .callbackUrl("http://example.org/pg-service/payments/v1/_update")
                 .user(user).build();
         when(transactionService.initiateTransaction(any(TransactionRequest.class))).thenReturn(transaction);
 
@@ -112,18 +106,18 @@ public class TransactionsApiControllerTest {
 
     @Test
     public void transactionsV1SearchPostSuccess() throws Exception {
-        when(transactionService.getTransactions(any(TransactionCriteria.class))).thenReturn(Collections.singletonList
-                (new Transaction()));
+        when(transactionService.getTransactions(any(TransactionCriteria.class)))
+                .thenReturn(Collections.singletonList(new Transaction()));
 
-        mockMvc.perform(post("/transaction/v1/_search").param("txnId", "PT_001")
-                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(requestInfo)))
+        mockMvc.perform(post("/transaction/v1/_search").param("txnId", "PT_001").contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(requestInfo)))
                 .andExpect(status().isOk());
     }
 
     @Test
     public void transactionsV1SearchPostFailure() throws Exception {
-        when(transactionService.getTransactions(any(TransactionCriteria.class))).thenReturn(Collections.singletonList
-                (new Transaction()));
+        when(transactionService.getTransactions(any(TransactionCriteria.class)))
+                .thenReturn(Collections.singletonList(new Transaction()));
 
         mockMvc.perform(post("/transaction/v1/_search").contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isBadRequest());
@@ -132,11 +126,10 @@ public class TransactionsApiControllerTest {
     @Test
     public void transactionsV1UpdatePostSuccess() throws Exception {
         when(transactionService.updateTransaction(any(RequestInfo.class), any(Map.class)))
-                .thenReturn
-                        (Collections.emptyList());
+                .thenReturn(Collections.emptyList());
 
-        mockMvc.perform(post("/transaction/v1/_update").contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(requestInfo)))
+        mockMvc.perform(post("/transaction/v1/_update").contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(requestInfo)))
                 .andExpect(status().isOk());
     }
-
 }
