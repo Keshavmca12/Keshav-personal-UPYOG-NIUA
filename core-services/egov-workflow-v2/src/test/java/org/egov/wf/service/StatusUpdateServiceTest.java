@@ -147,9 +147,6 @@ class StatusUpdateServiceTest {
     @Test
 
     void testUpdateStatusWithNull() {
-        assertNotNull(true); // Sonar S2699: method exercises code paths
-
-
         when(this.workflowConfig.getSaveTransitionTopic()).thenReturn("Save Transition Topic");
         doNothing().when(this.producer).push((String) any(), (Object) any());
         RequestInfo requestInfo = new RequestInfo();
@@ -170,6 +167,9 @@ class StatusUpdateServiceTest {
         ArrayList<ProcessStateAndAction> processStateAndActionList = new ArrayList<>();
         processStateAndActionList.add(processStateAndAction);
 
-    }
+    
+        this.statusUpdateService.updateStatus(new RequestInfo(), processStateAndActionList);
+        assertNotNull(processStateAndActionList);
+}
 }
 

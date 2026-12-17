@@ -1,8 +1,8 @@
 package org.egov.wf.util;
 
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -41,8 +41,6 @@ class WorkflowUtilTest {
     @Test
 
     void testEnrichStatusesInSearchCriteria() {
-        assertNotNull(true); // Sonar S2699: method exercises code paths
-
         when(this.businessServiceRepository.getRoleTenantAndStatusMapping()).thenReturn(new HashMap<>());
         RequestInfo requestInfo = new RequestInfo();
         ProcessInstanceSearchCriteria processInstanceSearchCriteria = new ProcessInstanceSearchCriteria();
@@ -64,19 +62,23 @@ class WorkflowUtilTest {
         processInstanceSearchCriteria.setTenantId("42");
         processInstanceSearchCriteria.setTenantSpecifiStatus(new ArrayList<>());
         processInstanceSearchCriteria.setToDate(1L);
-         }
+        User user = new User();
+        user.setRoles(new ArrayList<>());
+        requestInfo.setUserInfo(user);
+        this.workflowUtil.enrichStatusesInSearchCriteria(requestInfo, processInstanceSearchCriteria);
+        verify(this.businessServiceRepository).getRoleTenantAndStatusMapping();
+    }
 
 
     @Test
 
     void TestEnrichStatusesInSearchCriteria() {
-        assertNotNull(true); // Sonar S2699: method exercises code paths
-
-
         when(this.businessServiceRepository.getRoleTenantAndStatusMapping()).thenReturn(new HashMap<>());
 
         RequestInfo requestInfo = new RequestInfo();
-        requestInfo.setUserInfo(new User());
+        User userWithRoles = new User();
+        userWithRoles.setRoles(new ArrayList<>());
+        requestInfo.setUserInfo(userWithRoles);
 
         ProcessInstanceSearchCriteria processInstanceSearchCriteria = new ProcessInstanceSearchCriteria();
         processInstanceSearchCriteria.setAssignee("Assignee");
@@ -97,7 +99,9 @@ class WorkflowUtilTest {
         processInstanceSearchCriteria.setTenantId("42");
         processInstanceSearchCriteria.setTenantSpecifiStatus(new ArrayList<>());
         processInstanceSearchCriteria.setToDate(1L);
-          }
+        this.workflowUtil.enrichStatusesInSearchCriteria(requestInfo, processInstanceSearchCriteria);
+        verify(this.businessServiceRepository).getRoleTenantAndStatusMapping();
+    }
 
 
     @Test
@@ -229,9 +233,6 @@ class WorkflowUtilTest {
     @Test
 
     void testEnrichStatusesInSearchCriteriaWithNull() {
-        assertNotNull(true); // Sonar S2699: method exercises code paths
-
-
         when(this.businessServiceRepository.getRoleTenantAndStatusMapping()).thenReturn(new HashMap<>());
 
         ArrayList<Role> roleList = new ArrayList<>();
@@ -261,6 +262,9 @@ class WorkflowUtilTest {
         processInstanceSearchCriteria.setTenantId("42");
         processInstanceSearchCriteria.setTenantSpecifiStatus(new ArrayList<>());
         processInstanceSearchCriteria.setToDate(1L);
-         }
+        assertThrows(NullPointerException.class,
+                () -> this.workflowUtil.enrichStatusesInSearchCriteria(requestInfo, processInstanceSearchCriteria));
+        verify(this.businessServiceRepository).getRoleTenantAndStatusMapping();
+    }
 }
 

@@ -76,6 +76,9 @@ class TransitionServiceTest {
 
         ArrayList<ProcessInstance> processInstanceList = new ArrayList<>();
         processInstanceList.add(new ProcessInstance());
+        assertThrows(Exception.class,
+                () -> this.transitionService.getProcessStateAndActions(processInstanceList, true));
+
 
     }
 
@@ -122,6 +125,9 @@ class TransitionServiceTest {
 
         ArrayList<ProcessInstance> processInstanceList1 = new ArrayList<>();
         processInstanceList1.add(new ProcessInstance());
+        assertThrows(Exception.class,
+                () -> this.transitionService.getProcessStateAndActions(processInstanceList1, true));
+
           }
 
 
@@ -193,6 +199,9 @@ class TransitionServiceTest {
 
         ArrayList<ProcessInstance> processInstanceList = new ArrayList<>();
         processInstanceList.add(new ProcessInstance());
+        assertThrows(Exception.class,
+                () -> this.transitionService.getProcessStateAndActions(processInstanceList, true));
+
            }
 
 
@@ -220,6 +229,9 @@ class TransitionServiceTest {
 
         ArrayList<ProcessInstance> processInstanceList = new ArrayList<>();
         processInstanceList.add(new ProcessInstance());
+        assertThrows(Exception.class,
+                () -> this.transitionService.getProcessStateAndActions(processInstanceList, true));
+
           }
 
 
@@ -245,6 +257,9 @@ class TransitionServiceTest {
 
         ArrayList<ProcessInstance> processInstanceList = new ArrayList<>();
         processInstanceList.add(null);
+        assertThrows(Exception.class,
+                () -> this.transitionService.getProcessStateAndActions(processInstanceList, true));
+
           }
 
 
@@ -272,6 +287,9 @@ class TransitionServiceTest {
         ArrayList<ProcessInstance> processInstanceList = new ArrayList<>();
         processInstanceList.add(new ProcessInstance());
         processInstanceList.add(null);
+        assertThrows(Exception.class,
+                () -> this.transitionService.getProcessStateAndActions(processInstanceList, true));
+
            }
 
 
@@ -300,6 +318,9 @@ class TransitionServiceTest {
 
         ArrayList<ProcessInstance> processInstanceList = new ArrayList<>();
         processInstanceList.add(new ProcessInstance());
+        assertThrows(Exception.class,
+                () -> this.transitionService.getProcessStateAndActions(processInstanceList, true));
+
         }
 }
 

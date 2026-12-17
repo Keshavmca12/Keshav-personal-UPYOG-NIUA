@@ -13,6 +13,8 @@ import org.egov.common.contract.response.ResponseInfo;
 import org.egov.wf.service.EscalationService;
 import org.egov.wf.util.ResponseInfoFactory;
 import org.egov.wf.web.models.RequestInfoWrapper;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -51,13 +53,16 @@ class EscalationControllerTest {
                 .post("/egov-wf/auto/{businessService}/_escalate", "Business Service")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(content);
-        MockMvcBuilders.standaloneSetup(this.escalationController)
+        var response = MockMvcBuilders.standaloneSetup(this.escalationController)
                 .build()
                 .perform(requestBuilder)
                 .andExpect(MockMvcResultMatchers.status().isOk())
                 .andExpect(MockMvcResultMatchers.content().contentType("application/json"))
                 .andExpect(MockMvcResultMatchers.content()
-                        .string("{\"apiId\":null,\"ver\":null,\"ts\":null,\"resMsgId\":null,\"msgId\":null,\"status\":null}"));
+                        .string("{\"apiId\":null,\"ver\":null,\"ts\":null,\"resMsgId\":null,\"msgId\":null,\"status\":null}"))
+                .andReturn()
+                .getResponse();
+        assertNotNull(response.getContentAsString());
     }
 
     @Test
@@ -74,12 +79,15 @@ class EscalationControllerTest {
                 .post("/egov-wf/auto/{businessService}/_test", "Business Service")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(content);
-        MockMvcBuilders.standaloneSetup(this.escalationController)
+        var response = MockMvcBuilders.standaloneSetup(this.escalationController)
                 .build()
                 .perform(requestBuilder)
                 .andExpect(MockMvcResultMatchers.status().isOk())
                 .andExpect(MockMvcResultMatchers.content().contentType("application/json"))
-                .andExpect(MockMvcResultMatchers.content().string("[]"));
+                .andExpect(MockMvcResultMatchers.content().string("[]"))
+                .andReturn()
+                .getResponse();
+        assertNotNull(response.getContentAsString());
     }
 }
 

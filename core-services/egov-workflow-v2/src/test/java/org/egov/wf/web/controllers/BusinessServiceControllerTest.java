@@ -13,6 +13,8 @@ import org.egov.wf.service.BusinessMasterService;
 import org.egov.wf.util.ResponseInfoFactory;
 import org.egov.wf.web.models.BusinessServiceRequest;
 import org.egov.wf.web.models.RequestInfoWrapper;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -55,7 +57,7 @@ class BusinessServiceControllerTest {
         MockHttpServletRequestBuilder requestBuilder = MockMvcRequestBuilders.post("/egov-wf/businessservice/_create")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(content);
-        MockMvcBuilders.standaloneSetup(this.businessServiceController)
+        var response = MockMvcBuilders.standaloneSetup(this.businessServiceController)
                 .build()
                 .perform(requestBuilder)
                 .andExpect(MockMvcResultMatchers.status().isOk())
@@ -63,7 +65,10 @@ class BusinessServiceControllerTest {
                 .andExpect(MockMvcResultMatchers.content()
                         .string(
                                 "{\"ResponseInfo\":{\"apiId\":null,\"ver\":null,\"ts\":null,\"resMsgId\":null,\"msgId\":null,\"status\":null},"
-                                        + "\"BusinessServices\":[]}"));
+                                        + "\"BusinessServices\":[]}"))
+                .andReturn()
+                .getResponse();
+        assertNotNull(response.getContentAsString());
     }
 
 
@@ -80,7 +85,7 @@ class BusinessServiceControllerTest {
         MockHttpServletRequestBuilder requestBuilder = MockMvcRequestBuilders.post("/egov-wf/businessservice/_update")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(content);
-        MockMvcBuilders.standaloneSetup(this.businessServiceController)
+        var response = MockMvcBuilders.standaloneSetup(this.businessServiceController)
                 .build()
                 .perform(requestBuilder)
                 .andExpect(MockMvcResultMatchers.status().isOk())
@@ -88,7 +93,10 @@ class BusinessServiceControllerTest {
                 .andExpect(MockMvcResultMatchers.content()
                         .string(
                                 "{\"ResponseInfo\":{\"apiId\":null,\"ver\":null,\"ts\":null,\"resMsgId\":null,\"msgId\":null,\"status\":null},"
-                                        + "\"BusinessServices\":[]}"));
+                                        + "\"BusinessServices\":[]}"))
+                .andReturn()
+                .getResponse();
+        assertNotNull(response.getContentAsString());
     }
 
 

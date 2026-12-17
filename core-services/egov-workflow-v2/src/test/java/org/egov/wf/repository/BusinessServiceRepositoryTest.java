@@ -1,5 +1,6 @@
 package org.egov.wf.repository;
 
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -95,8 +96,11 @@ class BusinessServiceRepositoryTest {
         ArrayList<String> stringList = new ArrayList<>();
         stringList.add("foo");
         ArrayList<String> stateUuids = new ArrayList<>();
-
-           }
+        assertTrue(this.businessServiceRepository
+                .getBusinessServices(new BusinessServiceSearchCriteria("42", stringList, stateUuids, new ArrayList<>()))
+                .isEmpty());
+        verify(this.mDMSService).getStateLevelMapping();
+    }
 
 
     @Test
@@ -112,7 +116,9 @@ class BusinessServiceRepositoryTest {
         ArrayList<String> stringList = new ArrayList<>();
         stringList.add("foo");
         ArrayList<String> stateUuids = new ArrayList<>();
-
+        assertNotNull(this.businessServiceRepository
+                .getBusinessServices(new BusinessServiceSearchCriteria("42", stringList, stateUuids, new ArrayList<>())));
+        verify(this.mDMSService).getStateLevelMapping();
     }
 
 
@@ -143,7 +149,8 @@ class BusinessServiceRepositoryTest {
         when(this.businessServiceQueryBuilder
                 .getBusinessServices((org.egov.wf.web.models.BusinessServiceSearchCriteria) any(), (List<Object>) any()))
                 .thenReturn("Business Services");
-
+        assertNotNull(this.businessServiceRepository.getRoleTenantAndStatusMapping());
+        verify(this.mDMSService).getStateLevelMapping();
     }
 
 
@@ -158,7 +165,8 @@ class BusinessServiceRepositoryTest {
         when(this.businessServiceQueryBuilder
                 .getBusinessServices((org.egov.wf.web.models.BusinessServiceSearchCriteria) any(), (List<Object>) any()))
                 .thenReturn("Business Services");
-
+        assertNotNull(this.businessServiceRepository.getRoleTenantAndStatusMapping());
+        verify(this.mDMSService).getStateLevelMapping();
     }
 }
 

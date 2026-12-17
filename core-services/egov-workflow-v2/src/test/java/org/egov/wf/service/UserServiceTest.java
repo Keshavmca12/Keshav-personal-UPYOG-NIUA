@@ -1,5 +1,6 @@
 package org.egov.wf.service;
 
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.anyBoolean;
@@ -84,7 +85,8 @@ class UserServiceTest {
                 .thenReturn(new LinkedHashMap<>());
         when(this.objectMapper.convertValue((Object) any(), (Class<Object>) any())).thenReturn("Convert Value");
         RequestInfo requestInfo = new RequestInfo();
-
+        assertThrows(CustomException.class, () -> this.userService.searchUser(requestInfo, new ArrayList<>()));
+        verify(this.serviceRequestRepository).fetchResult((StringBuilder) any(), (Object) any());
     }
 
     @Test
@@ -114,7 +116,8 @@ class UserServiceTest {
                 .thenReturn(new LinkedHashMap<>());
         when(this.objectMapper.convertValue((Object) any(), (Class<Object>) any())).thenReturn(null);
         RequestInfo requestInfo = new RequestInfo();
-
+        assertThrows(CustomException.class, () -> this.userService.searchUser(requestInfo, new ArrayList<>()));
+        verify(this.serviceRequestRepository).fetchResult((StringBuilder) any(), (Object) any());
     }
 
 
@@ -210,7 +213,8 @@ class UserServiceTest {
         userSearchRequest.setUserName("janedoe");
         userSearchRequest.setUserType("User Type");
         userSearchRequest.setUuid(new ArrayList<>());
-
+        assertThrows(CustomException.class, () -> this.userService.searchUserUuidsBasedOnRoleCodes(userSearchRequest));
+        verify(this.serviceRequestRepository).fetchResult((StringBuilder) any(), (Object) any());
     }
 
 
@@ -275,7 +279,8 @@ class UserServiceTest {
         userSearchRequest.setUserName("janedoe");
         userSearchRequest.setUserType("User Type");
         userSearchRequest.setUuid(new ArrayList<>());
-
+        assertThrows(CustomException.class, () -> this.userService.searchUserUuidsBasedOnRoleCodes(userSearchRequest));
+        verify(this.serviceRequestRepository).fetchResult((StringBuilder) any(), (Object) any());
     }
 
 
