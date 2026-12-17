@@ -17,5 +17,9 @@ public class AppPropertiesTest {
         assertNotNull(properties.getCollectionServiceHost());
         assertEquals("http://localhost:8098/", properties.getPgDetailHost());
         assertEquals("b405e4d0-99ec-41b1-92e7-2ebda0321e0d", properties.getEgovPgReconciliationSystemUserUuid());
+        assertNotNull(properties.getSaveTxnTopic());
+        assertNotNull(properties.getUserServiceHost());
+        assertNotNull(properties.getInternalMicroserviceRoleCode());
+        assertNotNull(properties.toString());
     }
 }

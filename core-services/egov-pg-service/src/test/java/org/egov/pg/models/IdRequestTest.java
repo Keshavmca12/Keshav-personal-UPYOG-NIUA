@@ -10,7 +10,11 @@ public class IdRequestTest {
 
     @Test
     public void testInstantiation() {
-        // minimal coverage
+        IdRequest idRequest = new IdRequest("pg.txnid", "pb", "PG_[SEQ]");
+        assertEquals("pg.txnid", idRequest.getIdName());
+        assertEquals("PG_[SEQ]", idRequest.getFormat());
+        assertEquals("pb", idRequest.getTenantId());
+        assertNotNull(idRequest.toString());
     }
 
 }

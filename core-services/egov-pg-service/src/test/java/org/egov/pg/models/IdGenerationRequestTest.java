@@ -10,7 +10,11 @@ public class IdGenerationRequestTest {
 
     @Test
     public void testInstantiation() {
-        // minimal coverage
+        IdRequest idRequest = new IdRequest("pg.txnid", "pb", "PG_[SEQ]");
+        IdGenerationRequest request = new IdGenerationRequest(new org.egov.common.contract.request.RequestInfo(),
+                java.util.Collections.singletonList(idRequest));
+        assertNotNull(request.getRequestInfo());
+        assertEquals(1, request.getIdRequests().size());
     }
 
 }

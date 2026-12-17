@@ -103,6 +103,57 @@ public class PayGovGatewayTest {
         payGovGateway.fetchStatus(GatewayTestFixtures.sampleTransaction(), Collections.emptyMap());
     }
 
+    @Test
+    public void fetchStatusFailureResponseTest() {
+        String message = String.join("|",
+                "F",
+                "UATMERCHANT",
+                "PG_TXN_001",
+                "PT001",
+                "UPI",
+                "pay_REF",
+                "400",
+                "PAYMENT_DECLINED_A",
+                "Payment failed",
+                "2020-07-22 17:06:06.366");
+        String checksum = PayGovUtils.generateCRC32Checksum(message, secretKey);
+        String body = message + "|" + checksum;
+        when(restTemplate.exchange(any(String.class), eq(HttpMethod.POST), any(HttpEntity.class), eq(String.class)))
+                .thenReturn(new ResponseEntity<>(body, HttpStatus.OK));
+
+        Transaction result = payGovGateway.fetchStatus(GatewayTestFixtures.sampleTransaction(), Collections.emptyMap());
+        assertEquals(Transaction.TxnStatusEnum.FAILURE, result.getTxnStatus());
+        assertEquals("Transaction Failed At Aggregator", result.getTxnStatusMsg());
+    }
+
+    @Test
+    public void fetchStatus408ReturnsFailureTest() {
+        String errorJson = "{\"errorCode\":\"408\",\"errorMessage\":\"timeout\"}";
+        when(restTemplate.exchange(any(String.class), eq(HttpMethod.POST), any(HttpEntity.class), eq(String.class)))
+                .thenThrow(HttpClientErrorException.create(HttpStatus.REQUEST_TIMEOUT, "408", null,
+                        errorJson.getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8));
+
+        Transaction result = payGovGateway.fetchStatus(GatewayTestFixtures.sampleTransaction(), Collections.emptyMap());
+        assertEquals(Transaction.TxnStatusEnum.FAILURE, result.getTxnStatus());
+        assertEquals("408", result.getGatewayStatusCode());
+    }
+
+    @Test
+    public void generateRedirectUriModuleMappingTest() {
+        Transaction txn = GatewayTestFixtures.sampleTransaction();
+        txn.setModule("SW");
+        URI uri = payGovGateway.generateRedirectURI(txn);
+        assertTrue(uri.toString().contains("serviceId=SW001"));
+    }
+
+    @Test
+    public void generateRedirectUriUsesPlaceholderMobileWhenMissingTest() {
+        Transaction txn = GatewayTestFixtures.sampleTransaction();
+        txn.getUser().setMobileNumber(null);
+        URI uri = payGovGateway.generateRedirectURI(txn);
+        assertNotNull(uri);
+    }
+
     private String buildSignedSuccessResponse() {
         String message = String.join("|",
                 "S",

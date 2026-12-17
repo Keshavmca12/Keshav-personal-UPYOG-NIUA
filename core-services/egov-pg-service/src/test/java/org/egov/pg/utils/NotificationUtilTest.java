@@ -125,4 +125,30 @@ public class NotificationUtilTest {
         when(mapper.convertValue(response, LinkedHashMap.class)).thenReturn(new LinkedHashMap<>(response));
         assertTrue(notificationUtil.getLocalizationMessages("pb", requestInfo, "egov-pg").contains("messages"));
     }
+
+    @Test
+    public void getLocalizationMessagesEmptyResponseTest() {
+        when(serviceCallRepository.fetchResult(anyString(), eq(requestInfo))).thenReturn(Optional.empty());
+        assertEquals("{}", notificationUtil.getLocalizationMessages("pb", requestInfo, "egov-pg"));
+    }
+
+    @Test
+    public void sendSMSSkipsEmptyListWhenEnabledTest() {
+        when(appProperties.getIsSMSEnable()).thenReturn(true);
+        notificationUtil.sendSMS(Collections.emptyList());
+        verify(producer, never()).push(anyString(), any());
+    }
+
+    @Test
+    public void getBusinessServiceReturnsNullWhenMissingTest() {
+        when(appProperties.getBillingServiceHost()).thenReturn("http://bill/");
+        when(appProperties.getBillingServiceSearchEndpoint()).thenReturn("bill/_search");
+        when(serviceCallRepository.fetchResult(anyString(), any())).thenReturn(Optional.empty());
+
+        org.egov.pg.web.models.TransactionRequest request = org.egov.pg.web.models.TransactionRequest.builder()
+                .requestInfo(requestInfo)
+                .transaction(org.egov.pg.models.Transaction.builder().tenantId("pb").billId("B1").build())
+                .build();
+        assertNull(notificationUtil.getBusinessService(request));
+    }
 }

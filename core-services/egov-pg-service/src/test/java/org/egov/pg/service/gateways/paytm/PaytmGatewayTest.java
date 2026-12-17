@@ -33,4 +33,5 @@ public class PaytmGatewayTest {
         assertEquals("ORDERID", paytmGateway.transactionIdKeyInResponse());
         org.junit.Assert.assertNull(paytmGateway.generateRedirectFormData(GatewayTestFixtures.sampleTransaction()));
     }
+
 }

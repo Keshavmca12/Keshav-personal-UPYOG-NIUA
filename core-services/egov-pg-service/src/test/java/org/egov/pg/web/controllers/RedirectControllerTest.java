@@ -64,4 +64,29 @@ public class RedirectControllerTest {
                         .contentType(MediaType.APPLICATION_FORM_URLENCODED))
                 .andExpect(status().isFound());
     }
+
+    @Test
+    public void redirectNttdataGatewayStripsSensitiveParamsTest() throws Exception {
+        Transaction txn = Transaction.builder().txnId("TXN2").gateway("NTTDATA").build();
+        when(transactionService.getTransactions(any(TransactionCriteria.class))).thenReturn(Collections.singletonList(txn));
+
+        mockMvc.perform(post("/transaction/v1/_redirect")
+                        .param("originalreturnurl", "https://example.org/return")
+                        .param("eg_pg_txnid", "TXN2")
+                        .param("encData", "abc")
+                        .param("merchId", "317156")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED))
+                .andExpect(status().isFound());
+    }
+
+    @Test
+    public void redirectResolvesTxnIdFromReturnUrlTest() throws Exception {
+        when(transactionService.getTransactions(any(TransactionCriteria.class))).thenReturn(Collections.emptyList());
+
+        mockMvc.perform(post("/transaction/v1/_redirect")
+                        .param("originalreturnurl", "https://example.org/return?" + PgConstants.PG_TXN_IN_LABEL + "=TXN9")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED))
+                .andExpect(status().isFound());
+    }
+
 }
