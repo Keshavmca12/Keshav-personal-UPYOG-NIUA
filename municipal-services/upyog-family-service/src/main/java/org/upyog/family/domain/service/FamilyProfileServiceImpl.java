@@ -302,7 +302,7 @@ public class FamilyProfileServiceImpl implements FamilyProfileService {
                 .map(FamilyMember::getUserUuid)
                 .filter(StringUtils::isNotBlank)
                 .distinct()
-                .collect(Collectors.toList());
+                .toList();
     }
 
     private FamilyDetail buildFamilyDetail(Family family,

@@ -10,7 +10,6 @@ import org.upyog.family.domain.service.config.FamilyConfigurationService;
 import org.upyog.family.domain.service.master.FamilyMasterDataService;
 import org.upyog.family.persistence.repository.FamilyRepository;
 import org.upyog.family.persistence.repository.FileStoreClient;
-import org.upyog.family.persistence.repository.RequesterDxClient;
 import org.upyog.family.persistence.repository.UserClient;
 import org.upyog.family.util.FamilyConstants;
 import org.upyog.family.web.contract.CitizenProfile;
@@ -41,7 +40,6 @@ public class JoinFamilyValidator {
 
     private final FamilyRepository familyRepository;
     private final FamilyMasterDataService masterDataService;
-    private final RequesterDxClient requesterDxClient;
     private final UserClient userClient;
     private final FamilyConfigurationService familyConfigurationService;
     private final FileStoreClient fileStoreClient;
@@ -52,7 +50,6 @@ public class JoinFamilyValidator {
      *
      * @param familyRepository repository for family persistence and query lookups
      * @param masterDataService service for MDMS relationship validation
-     * @param requesterDxClient client for validating consent tokens against DX requester
      * @param userClient client for user profile lookups and identity verification
      * @param familyConfigurationService service validating state family configuration policy
      * @param fileStoreClient client for verifying document existence in FileStore
@@ -60,13 +57,11 @@ public class JoinFamilyValidator {
     @Autowired
     public JoinFamilyValidator(FamilyRepository familyRepository,
                                FamilyMasterDataService masterDataService,
-                               RequesterDxClient requesterDxClient,
                                UserClient userClient,
                                @Autowired(required = false) FamilyConfigurationService familyConfigurationService,
                                FileStoreClient fileStoreClient) {
         this.familyRepository = familyRepository;
         this.masterDataService = masterDataService;
-        this.requesterDxClient = requesterDxClient;
         this.userClient = userClient;
         this.familyConfigurationService = familyConfigurationService;
         this.fileStoreClient = fileStoreClient;
@@ -78,16 +73,14 @@ public class JoinFamilyValidator {
      *
      * @param familyRepository repository for family persistence and query lookups
      * @param masterDataService service for MDMS relationship validation
-     * @param requesterDxClient client for validating consent tokens against DX requester
      * @param userClient client for user profile lookups and identity verification
      * @param familyConfigurationService service validating state family configuration policy
      */
     public JoinFamilyValidator(FamilyRepository familyRepository,
                                FamilyMasterDataService masterDataService,
-                               RequesterDxClient requesterDxClient,
                                UserClient userClient,
                                FamilyConfigurationService familyConfigurationService) {
-        this(familyRepository, masterDataService, requesterDxClient, userClient, familyConfigurationService, null);
+        this(familyRepository, masterDataService, userClient, familyConfigurationService, null);
     }
 
     /**
@@ -95,14 +88,12 @@ public class JoinFamilyValidator {
      *
      * @param familyRepository repository for family persistence and query lookups
      * @param masterDataService service for MDMS relationship validation
-     * @param requesterDxClient client for validating consent tokens against DX requester
      * @param userClient client for user profile lookups and identity verification
      */
     public JoinFamilyValidator(FamilyRepository familyRepository,
                                FamilyMasterDataService masterDataService,
-                               RequesterDxClient requesterDxClient,
                                UserClient userClient) {
-        this(familyRepository, masterDataService, requesterDxClient, userClient, null, null);
+        this(familyRepository, masterDataService, userClient, null, null);
     }
 
     /**
@@ -263,7 +254,10 @@ public class JoinFamilyValidator {
                     throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_UPYOG_PROPERTY_ID_MANDATORY);
                 }
                 // Validate OTP ownership authorization consent token for declared urban property (mandatory for URBAN)
-                /*String consentToken = StringUtils.isNotBlank(urban.getConsentToken()) ? urban.getConsentToken() : prop.getConsentToken();
+                String consentToken = prop.getConsentToken();
+                if (StringUtils.isNotBlank(urban.getConsentToken())) {
+                    consentToken = urban.getConsentToken();
+                }
                 if (StringUtils.isBlank(consentToken)) {
                     throw new CustomException(FamilyConstants.ERROR_PROPERTY_CONSENT_TOKEN_REQUIRED,
                             FamilyConstants.MSG_PROPERTY_CONSENT_TOKEN_REQUIRED + urban.getUpyogPropertyId());
@@ -276,7 +270,7 @@ public class JoinFamilyValidator {
                 if (!valid) {
                     throw new CustomException(FamilyConstants.ERROR_INVALID_PROPERTY_CONSENT_TOKEN,
                             FamilyConstants.MSG_INVALID_PROPERTY_CONSENT_TOKEN_PREFIX + urban.getUpyogPropertyId());
-                }*/
+                }
             } else {
                 throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
                         FamilyConstants.MSG_INVALID_LOCALITY_TYPE_PREFIX + prop.getLocalityType() + FamilyConstants.MSG_INVALID_LOCALITY_TYPE_SUFFIX);

@@ -55,8 +55,10 @@ public final class FamilyConstants {
      * @deprecated In accordance with MDMS taxonomy (#356), {@code HEAD} relationship is deactivated
      *             and {@code SELF} is used for Head of Family. Retained for backwards compatibility.
      */
-    @Deprecated
+    @Deprecated(since = "1.0.0", forRemoval = true)
     public static final String RELATIONSHIP_HEAD = "HEAD";
+    /** Legacy MDMS relationship code superseded by {@link #RELATIONSHIP_SELF}. */
+    public static final String RELATIONSHIP_HEAD_LEGACY = "HEAD";
     public static final String RELATIONSHIP_SPOUSE = "SPOUSE";
     public static final String RELATIONSHIP_SON = "SON";
     public static final String RELATIONSHIP_DAUGHTER = "DAUGHTER";
@@ -119,8 +121,8 @@ public final class FamilyConstants {
     public static final String MDMS_ACTIVE_FILTER = "[?(@.active==true)]";
 
     public static final String VOTER_ID_REGEX = "^[A-Z]{3}[0-9]{7}$";
-    public static final String AADHAAR_UIDAI_REGEX = "^[2-9][0-9]{11}$";
-    public static final String AADHAAR_TWELVE_DIGIT_REGEX = "^[0-9]{12}$";
+    public static final String AADHAAR_UIDAI_REGEX = "^[2-9]\\d{11}$";
+    public static final String AADHAAR_TWELVE_DIGIT_REGEX = "^\\d{12}$";
     public static final String AADHAAR_MASKED_PREFIX = "XXXXXXXX";
     public static final String MARITAL_STATUS_DIVORCED = "DIVORCED";
     public static final String MARITAL_STATUS_UNMARRIED = "UNMARRIED";

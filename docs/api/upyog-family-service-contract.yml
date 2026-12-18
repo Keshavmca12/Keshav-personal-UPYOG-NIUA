@@ -1,0 +1,103 @@
+swagger: "2.0"
+info:
+  version: 1.0.0
+  title: UPYOG Family Service
+  description: |
+    Family registry and household management APIs for UPYOG (create, search, members, assets, state sync).
+  contact:
+    name: UPYOG NUDM Team
+    email: "cdg-contact@niua.org"
+schemes:
+  - https
+basePath: /family
+x-api-id: org.upyog.family.service
+x-common-path: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml"
+paths:
+  /v1/family/_create:
+    post:
+      summary: Create family unit
+      description: Registers a new family with Head of Family and optional members. Requires RequestInfo in body.
+      tags:
+        - Family
+      responses:
+        "201":
+          description: Family created successfully
+        "400":
+          description: Validation or business rule failure
+          schema:
+            $ref: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/ErrorRes"
+  /v1/family/_search:
+    post:
+      summary: Search families
+      description: Search family records by criteria (familyId, member UUID, tenant, status).
+      tags:
+        - Family
+      responses:
+        "200":
+          description: Search results
+        "401":
+          description: Unauthorized
+  /v1/family/_update:
+    post:
+      summary: Update family
+      tags:
+        - Family
+      responses:
+        "200":
+          description: Family updated
+  /v1/family/_sendOtp:
+    post:
+      summary: Send OTP for family workflow
+      tags:
+        - Family OTP
+      responses:
+        "200":
+          description: OTP dispatched
+  /v1/family/_verifyOtp:
+    post:
+      summary: Verify OTP for family workflow
+      tags:
+        - Family OTP
+      responses:
+        "200":
+          description: OTP verified
+  /v1/member/_add:
+    post:
+      summary: Add family member
+      tags:
+        - Family Member
+      responses:
+        "200":
+          description: Member added
+  /v1/profile/_search:
+    post:
+      summary: Search citizen family profile
+      tags:
+        - Family Profile
+      responses:
+        "200":
+          description: Profile returned
+  /v1/dashboard/_get:
+    post:
+      summary: Family dashboard metrics
+      tags:
+        - Family Dashboard
+      responses:
+        "200":
+          description: Dashboard metrics
+  /health:
+    get:
+      summary: Health check
+      tags:
+        - Ops
+      responses:
+        "200":
+          description: Service UP
+  /info:
+    get:
+      summary: Build / version info
+      tags:
+        - Ops
+      responses:
+        "200":
+          description: Version metadata

@@ -301,7 +301,7 @@ public class StateFamilySyncServiceImpl implements StateFamilySyncService {
             // Identify eligible placeholder members awaiting citizen account linkage
             List<FamilyMember> placeholderMembers = existingFamily.getMembers() != null ? existingFamily.getMembers().stream()
                     .filter(m -> Boolean.TRUE.equals(m.getActive()) && (m.getUserUuid() == null || m.getUserUuid().startsWith(FamilyConstants.PREFIX_EXT)))
-                    .collect(Collectors.toList()) : new ArrayList<>();
+                    .toList() : new ArrayList<>();
 
             FamilyMember matchedMember = null;
             String targetMemberId = request.getSelectedMemberId() != null ? request.getSelectedMemberId() : (stagedMember != null ? stagedMember.getMemberId() : null);
@@ -468,7 +468,7 @@ public class StateFamilySyncServiceImpl implements StateFamilySyncService {
                         .name(sm.getName())
                         .mobileNumber(sm.getMobileNumber())
                         .gender(sm.getGender())
-                        .relationshipWithHead(StringUtils.isNotBlank(sm.getRelationshipWithHead()) && !FamilyConstants.RELATIONSHIP_HEAD.equalsIgnoreCase(sm.getRelationshipWithHead())
+                        .relationshipWithHead(StringUtils.isNotBlank(sm.getRelationshipWithHead()) && !FamilyConstants.RELATIONSHIP_HEAD_LEGACY.equalsIgnoreCase(sm.getRelationshipWithHead())
                                 ? sm.getRelationshipWithHead()
                                 : (isHead ? FamilyConstants.RELATIONSHIP_SELF : "MEMBER"))
                         .isHead(isHead)
