@@ -201,7 +201,7 @@ public class FamilyValidator {
         String headRelationship = headMember.getRelationshipWithHead();
         if (StringUtils.isNotBlank(headRelationship)) {
             String normalizedHeadRel = headRelationship.trim().toUpperCase();
-            if (!FamilyConstants.RELATIONSHIP_SELF.equals(normalizedHeadRel) && !FamilyConstants.RELATIONSHIP_HEAD.equals(normalizedHeadRel)) {
+            if (!FamilyConstants.RELATIONSHIP_SELF.equals(normalizedHeadRel) && !FamilyConstants.RELATIONSHIP_HEAD_LEGACY.equals(normalizedHeadRel)) {
                 log.warn("[UPYOG-FAMILY-VALIDATOR] Head of Family relationship should be 'SELF', got: {}", headRelationship);
             }
         }
@@ -373,7 +373,10 @@ public class FamilyValidator {
                     throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_UPYOG_PROPERTY_ID_MANDATORY);
                 }
                 // Validate OTP ownership authorization consent token for declared urban property (mandatory for URBAN)
-                /*String consentToken = StringUtils.isNotBlank(urban.getConsentToken()) ? urban.getConsentToken() : prop.getConsentToken();
+                String consentToken = prop.getConsentToken();
+                if (StringUtils.isNotBlank(urban.getConsentToken())) {
+                    consentToken = urban.getConsentToken();
+                }
                 if (StringUtils.isBlank(consentToken)) {
                     throw new CustomException(FamilyConstants.ERROR_PROPERTY_CONSENT_TOKEN_REQUIRED,
                             FamilyConstants.MSG_PROPERTY_CONSENT_TOKEN_REQUIRED + urban.getUpyogPropertyId());
@@ -386,7 +389,7 @@ public class FamilyValidator {
                 if (!valid) {
                     throw new CustomException(FamilyConstants.ERROR_INVALID_PROPERTY_CONSENT_TOKEN,
                             FamilyConstants.MSG_INVALID_PROPERTY_CONSENT_TOKEN_PREFIX + urban.getUpyogPropertyId());
-                }*/
+                }
                 declaredPropertyIds.add(urban.getUpyogPropertyId());
             } else {
                 throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_INVALID_LOCALITY_TYPE_PREFIX + prop.getLocalityType() + FamilyConstants.MSG_INVALID_LOCALITY_TYPE_SUFFIX);
@@ -528,7 +531,7 @@ public class FamilyValidator {
                 // Fix for PR Comment #12 (FamilyServiceImpl.java:394):
                 // HoF relationship was renamed from 'HEAD' to 'SELF' to match active MDMS taxonomy.
                 // Normalize legacy 'HEAD' to 'SELF' for HoF before MDMS validation so existing records/payloads do not fail.
-                if (Boolean.TRUE.equals(member.getIsHead()) && FamilyConstants.RELATIONSHIP_HEAD.equalsIgnoreCase(member.getRelationshipWithHead())) {
+                if (Boolean.TRUE.equals(member.getIsHead()) && FamilyConstants.RELATIONSHIP_HEAD_LEGACY.equalsIgnoreCase(member.getRelationshipWithHead())) {
                     log.info("[UPYOG-FAMILY-VALIDATOR] Normalizing legacy HoF relationship 'HEAD' to 'SELF' on update for userUuid: {}",
                             member.getUserUuid());
                     member.setRelationshipWithHead(FamilyConstants.RELATIONSHIP_SELF);
