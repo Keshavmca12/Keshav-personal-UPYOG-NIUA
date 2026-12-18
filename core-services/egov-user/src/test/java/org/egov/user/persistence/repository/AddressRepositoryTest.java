@@ -38,13 +38,13 @@ public class AddressRepositoryTest {
     private AddressRepository addressRepository;
 
     @BeforeEach
-    public void before() {
+    void before() {
         addressRepository = new AddressRepository(namedParameterJdbcTemplate, jdbcTemplate, addressQueryBuilder);
     }
 
     @Test
     @Sql(scripts = {"/sql/clearAddresses.sql", "/sql/clearUserRoles.sql", "/sql/clearUsers.sql", "/sql/createUsers.sql"})
-    public void test_should_save_new_address() {
+    void test_should_save_new_address() {
         final Address domainAddress = Address.builder()
                 .city("city")
                 .userId(1l)
@@ -65,7 +65,7 @@ public class AddressRepositoryTest {
 
     @Test
     @Sql(scripts = {"/sql/clearAddresses.sql", "/sql/clearUserRoles.sql", "/sql/clearUsers.sql", "/sql/createUsers.sql", "/sql/createAddresses.sql"})
-    public void test_should_return_addresses_for_given_user_id_and_tenant() {
+    void test_should_return_addresses_for_given_user_id_and_tenant() {
         final List<Address> actualAddresses = addressRepository.find(1L, "ap.public");
 
         assertNotNull(actualAddresses);
@@ -74,14 +74,14 @@ public class AddressRepositoryTest {
 
     @Test
     @Sql(scripts = {"/sql/clearAddresses.sql", "/sql/clearUserRoles.sql", "/sql/clearUsers.sql", "/sql/createUsers.sql", "/sql/createAddresses.sql"})
-    public void test_should_delete_all_associated_addresses() {
+    void test_should_delete_all_associated_addresses() {
         final List<Address> domainAddresses = Collections.emptyList();
         addressRepository.update(domainAddresses, 1L, "ap.public");
     }
 
     @Test
     @Sql(scripts = {"/sql/clearAddresses.sql", "/sql/clearUserRoles.sql", "/sql/clearUsers.sql", "/sql/createUsers.sql", "/sql/createAddresses.sql"})
-    public void test_should_delete_addresses_that_are_not_specified() {
+    void test_should_delete_addresses_that_are_not_specified() {
         final Address domainAddress1 = Address.builder()
                 .type(AddressType.CORRESPONDENCE)
                 .build();
@@ -91,7 +91,7 @@ public class AddressRepositoryTest {
 
     @Test
     @Sql(scripts = {"/sql/clearAddresses.sql", "/sql/clearUserRoles.sql", "/sql/clearUsers.sql", "/sql/createUsers.sql", "/sql/createAddresses.sql"})
-    public void test_should_save_new_addresses() {
+    void test_should_save_new_addresses() {
         final Address domainAddress1 = Address.builder()
                 .type(AddressType.CORRESPONDENCE)
                 .pinCode("pinCode")
@@ -111,7 +111,7 @@ public class AddressRepositoryTest {
 
     @Test
     @Sql(scripts = {"/sql/clearAddresses.sql", "/sql/clearUserRoles.sql", "/sql/clearUsers.sql", "/sql/createUsers.sql", "/sql/createAddresses.sql"})
-    public void test_should_update_existing_addresses() {
+    void test_should_update_existing_addresses() {
         final Address domainAddress1 = Address.builder()
                 .type(AddressType.PERMANENT)
                 .pinCode("pin2")

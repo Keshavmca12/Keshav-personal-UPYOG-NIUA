@@ -16,7 +16,7 @@ import static org.mockito.Mockito.when;
 public class UserTest {
 
 //    @Test(expected = InvalidUserCreateException.class)
-    public void testUserWithEmptyNameIsInvalid() throws Exception {
+    void testUserWithEmptyNameIsInvalid() throws Exception {
         User user = User.builder()
                 .mobileNumber("8899776655")
                 .username("foolan_devi")
@@ -30,7 +30,7 @@ public class UserTest {
     }
 
 //    @Test(expected = InvalidUserCreateException.class)
-    public void testUserWithEmptyUserNameIsInvalid() throws Exception {
+    void testUserWithEmptyUserNameIsInvalid() throws Exception {
         User user = User.builder()
                 .mobileNumber("8899776655")
                 .name("foolan")
@@ -44,7 +44,7 @@ public class UserTest {
     }
 
 //    @Test(expected = InvalidUserCreateException.class)
-    public void testUserWithEmptyMobileIsInvalid() throws Exception {
+    void testUserWithEmptyMobileIsInvalid() throws Exception {
         User user = User.builder()
                 .username("foolan_devi")
                 .name("foolan")
@@ -59,7 +59,7 @@ public class UserTest {
     }
 
 //    @Test(expected = InvalidUserCreateException.class)
-    public void testUserWithEmptyTypeIsInvalid() throws Exception {
+    void testUserWithEmptyTypeIsInvalid() throws Exception {
         User user = User.builder()
                 .username("foolan_devi")
                 .name("foolan")
@@ -73,7 +73,7 @@ public class UserTest {
     }
 
 //    @Test(expected = InvalidUserCreateException.class)
-    public void test_should_throw_exception_when_tenant_id_is_not_present() {
+    void test_should_throw_exception_when_tenant_id_is_not_present() {
         User user = User.builder()
                 .username("foolan_devi")
                 .name("foolan")
@@ -89,7 +89,7 @@ public class UserTest {
     }
 
 //    @Test(expected = InvalidUserCreateException.class)
-    public void test_should_throw_exception_when_roles_is_not_present() {
+    void test_should_throw_exception_when_roles_is_not_present() {
         User user = User.builder()
                 .username("foolan_devi")
                 .name("foolan")
@@ -106,7 +106,7 @@ public class UserTest {
     }
 
 //    @Test(expected = InvalidUserCreateException.class)
-    public void test_should_throw_exception_when_role_code_is_not_present() {
+    void test_should_throw_exception_when_role_code_is_not_present() {
         final Role role1 = Role.builder().code("roleCode1").build();
         final Role role2 = Role.builder().code(null).build();
 
@@ -126,7 +126,7 @@ public class UserTest {
     }
 
     @Test
-    public void test_should_return_true_when_user_id_is_not_present() {
+    void test_should_return_true_when_user_id_is_not_present() {
         User user = User.builder()
                 .id(null)
                 .build();
@@ -135,7 +135,7 @@ public class UserTest {
     }
 
     @Test
-    public void test_should_return_false_when_user_id_is_present() {
+    void test_should_return_false_when_user_id_is_present() {
         User user = User.builder()
                 .id(123L)
                 .build();
@@ -144,7 +144,7 @@ public class UserTest {
     }
 
 //    @Test(expected = InvalidUserCreateException.class)
-    public void test_should_throw_validation_exception_when_otp_reference_is_not_present_and_mandatory_flag_is_enabled() {
+    void test_should_throw_validation_exception_when_otp_reference_is_not_present_and_mandatory_flag_is_enabled() {
         User user = User.builder()
                 .otpReference(null)
                 .otpValidationMandatory(true)
@@ -154,7 +154,7 @@ public class UserTest {
     }
 
 //    @Test(expected = InvalidUserCreateException.class)
-    public void test_should_throw_validation_exception_when_permanent_address_is_not_valid() {
+    void test_should_throw_validation_exception_when_permanent_address_is_not_valid() {
         final Address permanentAddress = mock(Address.class);
         when(permanentAddress.isInvalid()).thenReturn(true);
         User user = User.builder()
@@ -166,7 +166,7 @@ public class UserTest {
     }
 
 //    @Test(expected = InvalidUserCreateException.class)
-    public void test_should_throw_validation_exception_when_correspondence_address_is_not_valid() {
+    void test_should_throw_validation_exception_when_correspondence_address_is_not_valid() {
         final Address correspondence = mock(Address.class);
         when(correspondence.isInvalid()).thenReturn(true);
         User user = User.builder()
@@ -178,7 +178,7 @@ public class UserTest {
     }
 
 //    @Test(expected = InvalidUserUpdateException.class)
-    public void test_should_throw_validation_exception_for_update_when_permanent_address_is_not_valid() {
+    void test_should_throw_validation_exception_for_update_when_permanent_address_is_not_valid() {
         final Address permanentAddress = mock(Address.class);
         when(permanentAddress.isInvalid()).thenReturn(true);
         User user = User.builder()
@@ -191,7 +191,7 @@ public class UserTest {
     }
 
 //    @Test(expected = InvalidUserUpdateException.class)
-    public void test_should_throw_validation_exception_for_update_when_correspondence_address_is_not_valid() {
+    void test_should_throw_validation_exception_for_update_when_correspondence_address_is_not_valid() {
         final Address correspondence = mock(Address.class);
         when(correspondence.isInvalid()).thenReturn(true);
         User user = User.builder()
@@ -204,7 +204,7 @@ public class UserTest {
     }
 
 //    @Test(expected = InvalidUserUpdateException.class)
-    public void test_should_throw_validation_exception_for_update_when_tenant_id_is_absent() {
+    void test_should_throw_validation_exception_for_update_when_tenant_id_is_absent() {
         User user = User.builder()
                 .tenantId(null)
                 .build();
@@ -215,7 +215,7 @@ public class UserTest {
     }
 
     @Test
-    public void test_should_return_true_when_otp_reference_is_not_present_and_mandatory_flag_is_enabled() {
+    void test_should_return_true_when_otp_reference_is_not_present_and_mandatory_flag_is_enabled() {
         User user = User.builder()
                 .otpReference(null)
                 .otpValidationMandatory(true)
@@ -225,7 +225,7 @@ public class UserTest {
     }
 
     @Test
-    public void test_should_return_false_when_otp_reference_is_not_present_and_mandatory_flag_is_false() {
+    void test_should_return_false_when_otp_reference_is_not_present_and_mandatory_flag_is_false() {
         User user = User.builder()
                 .otpReference(null)
                 .otpValidationMandatory(false)
@@ -235,7 +235,7 @@ public class UserTest {
     }
 
     @Test
-    public void test_should_return_false_when_otp_reference_is_present() {
+    void test_should_return_false_when_otp_reference_is_present() {
         User user = User.builder()
                 .otpReference("otpReference")
                 .build();
@@ -244,7 +244,7 @@ public class UserTest {
     }
 
     @Test
-    public void test_should_not_throw_exception_on_user_create_with_all_mandatory_fields() {
+    void test_should_not_throw_exception_on_user_create_with_all_mandatory_fields() {
         final Role role1 = Role.builder().code("roleCode1").build();
         User user = User.builder()
                 .username("foolan_devi")
@@ -271,7 +271,7 @@ public class UserTest {
     }
 
     @Test
-    public void test_should_return_false_when_logged_in_user_is_same_as_user_being_updated() {
+    void test_should_return_false_when_logged_in_user_is_same_as_user_being_updated() {
         User user = User.builder()
                 .id(1L)
                 .loggedInUserId(1L)
@@ -283,7 +283,7 @@ public class UserTest {
     }
 
     @Test
-    public void test_should_return_true_when_logged_in_user_is_different_from_user_being_updated() {
+    void test_should_return_true_when_logged_in_user_is_different_from_user_being_updated() {
         User user = User.builder()
                 .id(1L)
                 .loggedInUserId(2L)
@@ -293,7 +293,7 @@ public class UserTest {
     }
 
     @Test
-    public void test_should_override_to_citizen_role() {
+    void test_should_override_to_citizen_role() {
         User user = User.builder()
                 .id(1L)
                 .type(UserType.CITIZEN)
@@ -309,7 +309,7 @@ public class UserTest {
     }
 
     @Test
-    public void test_should_nullify_fields() {
+    void test_should_nullify_fields() {
         Role role1 = Role.builder().code("roleCode1").build();
         Role role2 = Role.builder().code("roleCode2").build();
         User user = User.builder()
@@ -332,7 +332,7 @@ public class UserTest {
     }
 
     @Test
-    public void test_should_map_from_user_to_otp_validation_request() {
+    void test_should_map_from_user_to_otp_validation_request() {
         final User user = User.builder()
                 .tenantId("tenantId")
                 .otpReference("otpReference")

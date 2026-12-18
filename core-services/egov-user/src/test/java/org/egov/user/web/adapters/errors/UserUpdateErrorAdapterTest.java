@@ -24,12 +24,12 @@ public class UserUpdateErrorAdapterTest {
     private UserUpdateErrorAdapter errorAdapter;
 
     @BeforeEach
-    public void before() {
+    void before() {
         errorAdapter = new UserUpdateErrorAdapter();
     }
 
 //    @Test
-    public void test_should_set_error_when_roles_missing() {
+    void test_should_set_error_when_roles_missing() {
         when(user.isTenantIdAbsent()).thenReturn(true);
 
         final ErrorResponse errorResponse = errorAdapter.adapt(user);
@@ -43,7 +43,7 @@ public class UserUpdateErrorAdapterTest {
     }
 
 //    @Test
-    public void test_should_not_set_errors_when_model_is_valid() {
+    void test_should_not_set_errors_when_model_is_valid() {
         final ErrorResponse errorResponse = errorAdapter.adapt(user);
 
         assertNotNull(errorResponse);
