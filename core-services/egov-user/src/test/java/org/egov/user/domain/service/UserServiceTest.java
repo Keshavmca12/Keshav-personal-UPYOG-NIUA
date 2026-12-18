@@ -32,9 +32,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.egov.user.domain.service.multiauth.TokenGenerationService;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.web.client.RestTemplate;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -76,6 +78,12 @@ class UserServiceTest {
     private AddressRepository addressRepository;
     @Mock
     private NotificationUtil notificationUtil;
+    @Mock
+    private RestTemplate restTemplate;
+    @Mock
+    private TokenGenerationService tokenGenerationService;
+    @Mock
+    private ObjectMapper objectMapper;
 
     private UserService userService;
     private UserConfiguration userConfiguration;
@@ -98,8 +106,8 @@ class UserServiceTest {
                 .addressMandatoryFieldsEnabled(true)
                 .build();
         userService = new UserService(userRepository, otpRepository, fileRepository, passwordEncoder,
-                encryptionDecryptionUtil, addressRepository, userConfiguration);
-        ReflectionTestUtils.setField(userService, "notificationUtil", notificationUtil);
+                encryptionDecryptionUtil, addressRepository, userConfiguration, restTemplate, notificationUtil,
+                tokenGenerationService, objectMapper);
         lenient().when(encryptionDecryptionUtil.encryptObject(any(), any(), any()))
                 .thenAnswer(invocation -> invocation.getArgument(0));
         lenient().when(encryptionDecryptionUtil.decryptObject(any(), any(), any(), nullable(RequestInfo.class)))

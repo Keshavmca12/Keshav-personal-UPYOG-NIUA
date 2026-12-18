@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.*;
 public class NonLoggedInUserUpdatePasswordRequestTest {
 
     @Test
-    public void test_should_not_throw_exception_when_all_mandatory_fields_are_present() {
+    void test_should_not_throw_exception_when_all_mandatory_fields_are_present() {
         final NonLoggedInUserUpdatePasswordRequest request = NonLoggedInUserUpdatePasswordRequest.builder()
                 .tenantId("tenant")
                 .newPassword("newPassword")
@@ -27,7 +27,7 @@ public class NonLoggedInUserUpdatePasswordRequestTest {
     }
 
 //    @Test(expected = InvalidNonLoggedInUserUpdatePasswordRequestException.class)
-    public void test_should_throw_exception_when_tenant_id_is_not_present() {
+    void test_should_throw_exception_when_tenant_id_is_not_present() {
         final NonLoggedInUserUpdatePasswordRequest request = NonLoggedInUserUpdatePasswordRequest.builder()
                 .tenantId(null)
                 .newPassword("newPassword")
@@ -39,7 +39,7 @@ public class NonLoggedInUserUpdatePasswordRequestTest {
     }
 
     @Test
-    public void test_should_return_true_when_tenant_is_not_present() {
+    void test_should_return_true_when_tenant_is_not_present() {
         final NonLoggedInUserUpdatePasswordRequest request = NonLoggedInUserUpdatePasswordRequest.builder()
                 .tenantId(null)
                 .newPassword("newPassword")
@@ -51,7 +51,7 @@ public class NonLoggedInUserUpdatePasswordRequestTest {
     }
 
 //    @Test(expected = InvalidNonLoggedInUserUpdatePasswordRequestException.class)
-    public void test_should_throw_exception_when_new_password_is_not_present() {
+    void test_should_throw_exception_when_new_password_is_not_present() {
         final NonLoggedInUserUpdatePasswordRequest request = NonLoggedInUserUpdatePasswordRequest.builder()
                 .tenantId("tenantId")
                 .newPassword(null)
@@ -63,7 +63,7 @@ public class NonLoggedInUserUpdatePasswordRequestTest {
     }
 
     @Test
-    public void test_should_return_true_when_new_password_is_not_present() {
+    void test_should_return_true_when_new_password_is_not_present() {
         final NonLoggedInUserUpdatePasswordRequest request = NonLoggedInUserUpdatePasswordRequest.builder()
                 .tenantId("tenantId")
                 .newPassword(null)
@@ -75,7 +75,7 @@ public class NonLoggedInUserUpdatePasswordRequestTest {
     }
 
 //    @Test(expected = InvalidNonLoggedInUserUpdatePasswordRequestException.class)
-    public void test_should_throw_exception_when_mobile_number_is_not_present() {
+    void test_should_throw_exception_when_mobile_number_is_not_present() {
         final NonLoggedInUserUpdatePasswordRequest request = NonLoggedInUserUpdatePasswordRequest.builder()
                 .tenantId("tenantId")
                 .newPassword("newPassword")
@@ -87,7 +87,7 @@ public class NonLoggedInUserUpdatePasswordRequestTest {
     }
 
     @Test
-    public void test_should_return_true_when_mobile_number_is_not_present() {
+    void test_should_return_true_when_mobile_number_is_not_present() {
         final NonLoggedInUserUpdatePasswordRequest request = NonLoggedInUserUpdatePasswordRequest.builder()
                 .tenantId("tenantId")
                 .newPassword("newPassword")
@@ -99,7 +99,7 @@ public class NonLoggedInUserUpdatePasswordRequestTest {
     }
 
 //    @Test(expected = InvalidNonLoggedInUserUpdatePasswordRequestException.class)
-    public void test_should_throw_exception_when_otp_reference_is_not_present() {
+    void test_should_throw_exception_when_otp_reference_is_not_present() {
         final NonLoggedInUserUpdatePasswordRequest request = NonLoggedInUserUpdatePasswordRequest.builder()
                 .tenantId("tenantId")
                 .newPassword("newPassword")
@@ -111,7 +111,7 @@ public class NonLoggedInUserUpdatePasswordRequestTest {
     }
 
     @Test
-    public void test_should_return_true_when_otp_reference_is_not_present() {
+    void test_should_return_true_when_otp_reference_is_not_present() {
         final NonLoggedInUserUpdatePasswordRequest request = NonLoggedInUserUpdatePasswordRequest.builder()
                 .tenantId("tenantId")
                 .newPassword("newPassword")
@@ -123,7 +123,7 @@ public class NonLoggedInUserUpdatePasswordRequestTest {
     }
 
     @Test
-    public void test_equality_should_return_true_when_both_instances_have_same_field_values() {
+    void test_equality_should_return_true_when_both_instances_have_same_field_values() {
         final NonLoggedInUserUpdatePasswordRequest request1 = NonLoggedInUserUpdatePasswordRequest.builder()
                 .tenantId("tenantId")
                 .newPassword("newPassword")
@@ -142,7 +142,7 @@ public class NonLoggedInUserUpdatePasswordRequestTest {
     }
 
     @Test
-    public void test_hash_code_should_be_same_when_both_instances_have_same_field_values() {
+    void test_hash_code_should_be_same_when_both_instances_have_same_field_values() {
         final NonLoggedInUserUpdatePasswordRequest request1 = NonLoggedInUserUpdatePasswordRequest.builder()
                 .tenantId("tenantId")
                 .newPassword("newPassword")
@@ -161,7 +161,7 @@ public class NonLoggedInUserUpdatePasswordRequestTest {
     }
 
     @Test
-    public void test_equality_should_return_false_when_both_instances_have_different_field_values() {
+    void test_equality_should_return_false_when_both_instances_have_different_field_values() {
         final NonLoggedInUserUpdatePasswordRequest request1 = NonLoggedInUserUpdatePasswordRequest.builder()
                 .tenantId("tenantId1")
                 .newPassword("newPassword1")
@@ -180,7 +180,7 @@ public class NonLoggedInUserUpdatePasswordRequestTest {
     }
 
     @Test
-    public void test_hash_code_should_be_different_when_both_instances_have_different_field_values() {
+    void test_hash_code_should_be_different_when_both_instances_have_different_field_values() {
         final NonLoggedInUserUpdatePasswordRequest request1 = NonLoggedInUserUpdatePasswordRequest.builder()
                 .tenantId("tenantId1")
                 .newPassword("newPassword1")

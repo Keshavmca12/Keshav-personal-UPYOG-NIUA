@@ -24,12 +24,12 @@ public class UserRequestErrorAdapterTest {
     private UserRequestErrorAdapter errorAdapter;
 
     @BeforeEach
-    public void before() {
+    void before() {
         errorAdapter = new UserRequestErrorAdapter();
     }
 
 //    @Test
-    public void test_should_set_error_when_roles_missing() {
+    void test_should_set_error_when_roles_missing() {
         when(user.isRolesAbsent()).thenReturn(true);
 
         final ErrorResponse errorResponse = errorAdapter.adapt(user);
@@ -43,7 +43,7 @@ public class UserRequestErrorAdapterTest {
     }
 
 //    @Test
-    public void test_should_set_error_when_tenant_is_missing() {
+    void test_should_set_error_when_tenant_is_missing() {
         when(user.isTenantIdAbsent()).thenReturn(true);
 
         final ErrorResponse errorResponse = errorAdapter.adapt(user);
@@ -57,7 +57,7 @@ public class UserRequestErrorAdapterTest {
     }
 
 //    @Test
-    public void test_should_set_error_when_otp_reference_is_missing() {
+    void test_should_set_error_when_otp_reference_is_missing() {
         when(user.isOtpReferenceAbsent()).thenReturn(true);
 
         final ErrorResponse errorResponse = errorAdapter.adapt(user);
@@ -71,7 +71,7 @@ public class UserRequestErrorAdapterTest {
     }
 
 //    @Test
-    public void test_should_set_error_when_correspondence_address_is_invalid() {
+    void test_should_set_error_when_correspondence_address_is_invalid() {
         when(user.isCorrespondenceAddressInvalid()).thenReturn(true);
 
         final ErrorResponse errorResponse = errorAdapter.adapt(user);
@@ -85,7 +85,7 @@ public class UserRequestErrorAdapterTest {
     }
 
 //    @Test
-    public void test_should_set_error_when_permanent_address_is_invalid() {
+    void test_should_set_error_when_permanent_address_is_invalid() {
         when(user.isPermanentAddressInvalid()).thenReturn(true);
 
         final ErrorResponse errorResponse = errorAdapter.adapt(user);
@@ -99,7 +99,7 @@ public class UserRequestErrorAdapterTest {
     }
 
 //    @Test
-    public void test_should_not_set_errors_when_model_is_valid() {
+    void test_should_not_set_errors_when_model_is_valid() {
         final ErrorResponse errorResponse = errorAdapter.adapt(user);
 
         assertNotNull(errorResponse);

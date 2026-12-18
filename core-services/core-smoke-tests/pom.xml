@@ -25,7 +25,7 @@
         <jackson.version>2.18.2</jackson.version>
         <snakeyaml.version>2.3</snakeyaml.version>
         <!-- Default skips every test. -Psmoke is required to execute @Tag("smoke"). -->
-        <surefire.excludedGroups>smoke</surefire.excludedGroups>
+        <surefire.excludedGroups>smoke,offline</surefire.excludedGroups>
         <surefire.groups></surefire.groups>
         <skipTests>true</skipTests>
         <skipITs>true</skipITs>
@@ -121,12 +121,21 @@
 
     <profiles>
         <profile>
+            <id>offline</id>
+            <properties>
+                <skipTests>false</skipTests>
+                <skipITs>true</skipITs>
+                <surefire.groups>offline</surefire.groups>
+                <surefire.excludedGroups>smoke</surefire.excludedGroups>
+            </properties>
+        </profile>
+        <profile>
             <id>smoke</id>
             <properties>
                 <skipTests>false</skipTests>
                 <skipITs>false</skipITs>
                 <surefire.groups>smoke</surefire.groups>
-                <surefire.excludedGroups></surefire.excludedGroups>
+                <surefire.excludedGroups>offline</surefire.excludedGroups>
             </properties>
         </profile>
     </profiles>
