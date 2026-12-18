@@ -84,7 +84,7 @@ public class LoggedInUserUpdatePasswordRequestTest {
         updatePassword.validate();
     }
 
-//    @Test(expected = InvalidLoggedInUserUpdatePasswordRequestException.class)
+@Test
     void test_validate_should_throw_exception_when_user_id_is_not_present() {
         final LoggedInUserUpdatePasswordRequest updatePassword = LoggedInUserUpdatePasswordRequest.builder()
                 .existingPassword("existingPassword")
@@ -92,10 +92,10 @@ public class LoggedInUserUpdatePasswordRequestTest {
                 .userName(null)
                 .build();
 
-        updatePassword.validate();
+        assertThrows(InvalidLoggedInUserUpdatePasswordRequestException.class, updatePassword::validate);
     }
 
-//    @Test(expected = InvalidLoggedInUserUpdatePasswordRequestException.class)
+@Test
     void test_validate_should_throw_exception_when_old_password_is_not_present() {
         final LoggedInUserUpdatePasswordRequest updatePassword = LoggedInUserUpdatePasswordRequest.builder()
                 .existingPassword(null)
@@ -103,10 +103,10 @@ public class LoggedInUserUpdatePasswordRequestTest {
                 .userName("xya")
                 .build();
 
-        updatePassword.validate();
+        assertThrows(InvalidLoggedInUserUpdatePasswordRequestException.class, updatePassword::validate);
     }
 
-//    @Test(expected = InvalidLoggedInUserUpdatePasswordRequestException.class)
+@Test
     void test_validate_should_throw_exception_when_new_password_is_not_present() {
         final LoggedInUserUpdatePasswordRequest updatePassword = LoggedInUserUpdatePasswordRequest.builder()
                 .existingPassword("existingPassword")
@@ -114,7 +114,7 @@ public class LoggedInUserUpdatePasswordRequestTest {
                 .userName("xyz")
                 .build();
 
-        updatePassword.validate();
+        assertThrows(InvalidLoggedInUserUpdatePasswordRequestException.class, updatePassword::validate);
     }
 
 }
