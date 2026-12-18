@@ -7,23 +7,27 @@ import org.egov.tracer.config.ObjectMapperFactory;
 import org.egov.tracer.config.TracerProperties;
 import org.egov.tracer.model.ErrorDetailDTO;
 import org.egov.tracer.model.ErrorQueueContract;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
+
 import java.util.List;
 
 @Component
 @Slf4j
 public class ErrorQueueProducer {
 
-    @Autowired
-    private KafkaTemplate<String, Object> kafkaTemplate;
+    private final KafkaTemplate<String, Object> kafkaTemplate;
+    private final TracerProperties tracerProperties;
+    private final ObjectMapperFactory objectMapperFactory;
 
-    @Autowired
-    private TracerProperties tracerProperties;
-
-    @Autowired
-    private ObjectMapperFactory objectMapperFactory;
+    public ErrorQueueProducer(
+            KafkaTemplate<String, Object> kafkaTemplate,
+            TracerProperties tracerProperties,
+            ObjectMapperFactory objectMapperFactory) {
+        this.kafkaTemplate = kafkaTemplate;
+        this.tracerProperties = tracerProperties;
+        this.objectMapperFactory = objectMapperFactory;
+    }
 
     public void sendMessage(ErrorQueueContract errorQueueContract) {
         try {
