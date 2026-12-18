@@ -9,12 +9,11 @@ import java.nio.file.Paths;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Collectors;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import org.yaml.snakeyaml.Yaml;
 
-public class GatewayContractSmokeTest {
+class GatewayContractSmokeTest {
 
 	private static final Set<String> DOCUMENTED_PATHS = Set.of(
 			"/health",
@@ -23,7 +22,7 @@ public class GatewayContractSmokeTest {
 
 	@Test
 	@SuppressWarnings("unchecked")
-	public void contractYamlIsWellFormedAndHealthPathsDocumented() throws Exception {
+	void contractYamlIsWellFormedAndHealthPathsDocumented() throws Exception {
 		Path contractPath = Paths.get("..", "docs", "gateway-contract.yml").normalize();
 		assertThat(Files.exists(contractPath)).isTrue();
 
@@ -44,7 +43,7 @@ public class GatewayContractSmokeTest {
 
 	@Test
 	@SuppressWarnings("unchecked")
-	public void contractDocumentsPrometheusPath() throws Exception {
+	void contractDocumentsPrometheusPath() throws Exception {
 		Path contractPath = Paths.get("..", "docs", "gateway-contract.yml").normalize();
 		Yaml yaml = new Yaml();
 		Map<String, Object> document;
@@ -58,5 +57,4 @@ public class GatewayContractSmokeTest {
 		assertThat(get.get("summary")).isNotNull();
 		assertThat(responses).containsKey("200");
 	}
-
 }

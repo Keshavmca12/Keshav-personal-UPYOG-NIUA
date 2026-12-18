@@ -11,10 +11,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import org.yaml.snakeyaml.Yaml;
 
-public class AccessControlContractSmokeTest {
+class AccessControlContractSmokeTest {
 
 	private static final String CONTEXT_PATH = "/access";
 	private static final Set<String> IMPLEMENTED_SUFFIXES = Set.of(
@@ -33,7 +33,7 @@ public class AccessControlContractSmokeTest {
 
 	@Test
 	@SuppressWarnings("unchecked")
-	public void contractYamlIsWellFormedAndCorePathsDocumented() throws Exception {
+	void contractYamlIsWellFormedAndCorePathsDocumented() throws Exception {
 		Path contractPath = Paths.get("..", "docs", "access-control-contract.yml").normalize();
 		assertThat(Files.exists(contractPath)).isTrue();
 
@@ -71,7 +71,7 @@ public class AccessControlContractSmokeTest {
 
 	@Test
 	@SuppressWarnings("unchecked")
-	public void contractDocumentsStandardActionCreatePath() throws Exception {
+	void contractDocumentsStandardActionCreatePath() throws Exception {
 		Path contractPath = Paths.get("..", "docs", "access-control-contract.yml").normalize();
 		Yaml yaml = new Yaml();
 		Map<String, Object> document;

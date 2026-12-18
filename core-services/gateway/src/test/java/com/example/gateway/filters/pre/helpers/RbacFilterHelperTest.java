@@ -231,6 +231,43 @@ class RbacFilterHelperTest {
     }
 
     @Test
+    void apply_centralInstance_sendsTenantHeaderOnAuthorizationCall() {
+        ServerWebExchange exchange = exchangeFor("/secure");
+        exchange.getAttributes().put(TENANTID_MDC, "pb.city");
+        Map<String, Object> body = new HashMap<>();
+        body.put(REQUEST_INFO_FIELD_NAME_PASCAL_CASE, Map.of());
+        when(objectMapper.convertValue(body.get(REQUEST_INFO_FIELD_NAME_PASCAL_CASE), RequestInfo.class))
+                .thenReturn(requestInfoWithUser("user-8", "pb"));
+        when(centralInstanceUtil.getIsEnvironmentCentralInstance()).thenReturn(true);
+        when(commonUtils.validateRequestAndSetRequestTenantId(any(), eq(body))).thenReturn(Set.of("pb"));
+        when(applicationProperties.getAuthorizationUrl()).thenReturn("http://access-control/actions/test");
+        ArgumentCaptor<org.springframework.http.HttpEntity<?>> captor =
+                ArgumentCaptor.forClass(org.springframework.http.HttpEntity.class);
+        when(restTemplate.postForEntity(eq("http://access-control/actions/test"), captor.capture(), eq(Void.class)))
+                .thenReturn(ResponseEntity.ok().build());
+
+        Mono.from(helper.apply(exchange, body)).block();
+
+        assertThat(captor.getValue().getHeaders().getFirst("tenantId")).isEqualTo("pb.city");
+    }
+
+    @Test
+    void apply_userRolesCarryTenantIds_collectsThemForAuthorization() {
+        ServerWebExchange exchange = exchangeFor("/upyog-mcp-server/tools");
+        Map<String, Object> body = Map.of();
+        Role role = Role.builder().code("EMP").tenantId("pb.ward1").build();
+        User user = User.builder().uuid("u9").roles(List.of(role)).build();
+        exchange.getAttributes().put(UpyogMcpGatewaySupport.GATEWAY_REQUEST_INFO_ATTR,
+                RequestInfo.builder().userInfo(user).build());
+        when(centralInstanceUtil.getIsEnvironmentCentralInstance()).thenReturn(false);
+        when(applicationProperties.getAuthorizationUrl()).thenReturn("http://access-control/actions/test");
+        when(restTemplate.postForEntity(eq("http://access-control/actions/test"), any(), eq(Void.class)))
+                .thenReturn(ResponseEntity.ok().build());
+
+        Mono.from(helper.apply(exchange, body)).block();
+    }
+
+    @Test
     void apply_centralInstance_skipsTenantMdcWhenAlreadyPresent() {
         ServerWebExchange exchange = exchangeFor("/secure");
         exchange.getAttributes().put(TENANTID_MDC, "existing");

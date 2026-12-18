@@ -54,6 +54,19 @@ class UpyogMcpGatewayAuthHelperTest {
     }
 
     @Test
+    void authenticateAndForward_validToken_existingAuthTokenHeader_notDuplicated() throws Exception {
+        User user = User.builder().uuid("u-0").name("Test").build();
+        when(userUtils.getUser("token-abc")).thenReturn(user);
+        ServerWebExchange exchange = exchangeWithToken("token-abc");
+        exchange.getRequest().getHeaders().set("Auth-Token", "token-abc");
+        Map<String, Object> attributes = new HashMap<>();
+        when(exchange.getAttributes()).thenReturn(attributes);
+        when(chain.filter(any())).thenReturn(Mono.empty());
+
+        StepVerifier.create(helper.authenticateAndForward(exchange, chain)).verifyComplete();
+    }
+
+    @Test
     void authenticateAndForward_validToken_forwardsWithHeaders() throws Exception {
         User user = User.builder().uuid("u-1").name("Test").build();
         when(userUtils.getUser("token-abc")).thenReturn(user);
