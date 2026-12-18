@@ -416,4 +416,10 @@ public final class FamilyConstants {
     public static final String MSG_USER_CLIENT_UNAVAILABLE_FOR_CONSENT = "User verification client is unavailable for validating property consent";
     public static final String MSG_CITIZEN_NOT_HEAD_OF_FAMILY = "Citizen is not verified as Head of Family or does not have an active family record";
     public static final String MSG_MEMBER_ID_REQUIRED_FOR_HYDRATION = "Every family member must have a valid memberId for member detail lookup.";
+    public static final String MSG_AADHAAR_NUMBER_MANDATORY = "Aadhaar number is mandatory";
+    public static final String MSG_AUTHENTICATED_CALLER_REQUIRED = "Authenticated caller info is required";
+    public static final String MSG_INVALID_AADHAAR_FORMAT = "Invalid Aadhaar number format. Expected 12 digits.";
+    public static final String DEFAULT_STATE_LEVEL_TENANT = "pg";
+    public static final String MSG_CITIZEN_VERIFIED_AS_HOF = "Citizen is verified as Head of Family";
+    public static final String MSG_APPLICANT_ALREADY_IN_ACTIVE_FAMILY_PREFIX = "Applicant already belongs to active family: ";
 }
