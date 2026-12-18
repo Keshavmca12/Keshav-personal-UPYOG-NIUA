@@ -3,108 +3,50 @@ package org.egov.user.web.adapters.errors;
 import org.egov.common.contract.response.ErrorField;
 import org.egov.common.contract.response.ErrorResponse;
 import org.egov.user.domain.model.User;
-import org.mockito.Mock;
-import org.springframework.boot.test.context.SpringBootTest;
+import org.egov.user.domain.model.enums.UserType;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
 
-import static org.mockito.Mockito.when;
+import static org.assertj.core.api.Assertions.assertThat;
 
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import static org.junit.jupiter.api.Assertions.*;
+@ExtendWith(MockitoExtension.class)
+class UserRequestErrorAdapterTest {
 
-@SpringBootTest
-public class UserRequestErrorAdapterTest {
+    private final UserRequestErrorAdapter errorAdapter = new UserRequestErrorAdapter();
 
-    @Mock
-    private User user;
+    @Test
+    void adapt_missingRoles_reportsRolesMandatory() {
+        User user = User.builder()
+                .username("alice")
+                .name("Alice")
+                .mobileNumber("9876543210")
+                .tenantId("pb")
+                .type(UserType.CITIZEN)
+                .build();
 
-    private UserRequestErrorAdapter errorAdapter;
+        ErrorResponse errorResponse = errorAdapter.adapt(user);
 
-    @BeforeEach
-    void before() {
-        errorAdapter = new UserRequestErrorAdapter();
+        List<ErrorField> errorFields = errorResponse.getError().getFields();
+        assertThat(errorFields).anyMatch(field ->
+                "core-user.ROLES_MANDATORY".equals(field.getCode()) && "roles".equals(field.getField()));
     }
 
-//    @Test
-    void test_should_set_error_when_roles_missing() {
-        when(user.isRolesAbsent()).thenReturn(true);
+    @Test
+    void adapt_missingTenant_reportsTenantMandatory() {
+        User user = User.builder()
+                .username("alice")
+                .name("Alice")
+                .mobileNumber("9876543210")
+                .type(UserType.CITIZEN)
+                .roles(java.util.Set.of(org.egov.user.domain.model.Role.builder().code("CITIZEN").build()))
+                .build();
 
-        final ErrorResponse errorResponse = errorAdapter.adapt(user);
+        ErrorResponse errorResponse = errorAdapter.adapt(user);
 
-        assertNotNull(errorResponse);
-        final List<ErrorField> errorFields = errorResponse.getError().getFields();
-        assertEquals(1, errorFields.size());
-        assertEquals("core-user.ROLES_MANDATORY", errorFields.get(0).getCode());
-        assertEquals("roles", errorFields.get(0).getField());
-        assertEquals("Role(s) is required", errorFields.get(0).getMessage());
+        assertThat(errorResponse.getError().getFields())
+                .anyMatch(field -> "core-user.TENANT_MANDATORY".equals(field.getCode()));
     }
-
-//    @Test
-    void test_should_set_error_when_tenant_is_missing() {
-        when(user.isTenantIdAbsent()).thenReturn(true);
-
-        final ErrorResponse errorResponse = errorAdapter.adapt(user);
-
-        assertNotNull(errorResponse);
-        final List<ErrorField> errorFields = errorResponse.getError().getFields();
-        assertEquals(1, errorFields.size());
-        assertEquals("core-user.TENANT_MANDATORY", errorFields.get(0).getCode());
-        assertEquals("tenantId", errorFields.get(0).getField());
-        assertEquals("Tenant is required", errorFields.get(0).getMessage());
-    }
-
-//    @Test
-    void test_should_set_error_when_otp_reference_is_missing() {
-        when(user.isOtpReferenceAbsent()).thenReturn(true);
-
-        final ErrorResponse errorResponse = errorAdapter.adapt(user);
-
-        assertNotNull(errorResponse);
-        final List<ErrorField> errorFields = errorResponse.getError().getFields();
-        assertEquals(1, errorFields.size());
-        assertEquals("core-user.OTP_REFERENCE_MANDATORY", errorFields.get(0).getCode());
-        assertEquals("user.OtpReference", errorFields.get(0).getField());
-        assertEquals("OTP Reference is required", errorFields.get(0).getMessage());
-    }
-
-//    @Test
-    void test_should_set_error_when_correspondence_address_is_invalid() {
-        when(user.isCorrespondenceAddressInvalid()).thenReturn(true);
-
-        final ErrorResponse errorResponse = errorAdapter.adapt(user);
-
-        assertNotNull(errorResponse);
-        final List<ErrorField> errorFields = errorResponse.getError().getFields();
-        assertEquals(1, errorFields.size());
-        assertEquals("core-user.CORRESPONDENCE_ADDRESS_INVALID", errorFields.get(0).getCode());
-        assertEquals("user.correspondenceAddress", errorFields.get(0).getField());
-        assertEquals("City max length (300), Address max length (300), PinCode max length(10)", errorFields.get(0).getMessage());
-    }
-
-//    @Test
-    void test_should_set_error_when_permanent_address_is_invalid() {
-        when(user.isPermanentAddressInvalid()).thenReturn(true);
-
-        final ErrorResponse errorResponse = errorAdapter.adapt(user);
-
-        assertNotNull(errorResponse);
-        final List<ErrorField> errorFields = errorResponse.getError().getFields();
-        assertEquals(1, errorFields.size());
-        assertEquals("core-user.PERMANENT_ADDRESS_INVALID", errorFields.get(0).getCode());
-        assertEquals("user.permanentAddress", errorFields.get(0).getField());
-        assertEquals("City max length (300), Address max length (300), PinCode max length(10)", errorFields.get(0).getMessage());
-    }
-
-//    @Test
-    void test_should_not_set_errors_when_model_is_valid() {
-        final ErrorResponse errorResponse = errorAdapter.adapt(user);
-
-        assertNotNull(errorResponse);
-        final List<ErrorField> errorFields = errorResponse.getError().getFields();
-        assertEquals(0, errorFields.size());
-    }
-
 }

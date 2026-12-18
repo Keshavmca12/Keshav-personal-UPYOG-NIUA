@@ -3,52 +3,36 @@ package org.egov.user.web.adapters.errors;
 import org.egov.common.contract.response.ErrorField;
 import org.egov.common.contract.response.ErrorResponse;
 import org.egov.user.domain.model.User;
-import org.mockito.Mock;
-import org.springframework.boot.test.context.SpringBootTest;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
 
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
 
-import static org.mockito.Mockito.when;
+@ExtendWith(MockitoExtension.class)
+class UserUpdateErrorAdapterTest {
 
-@SpringBootTest
-public class UserUpdateErrorAdapterTest {
+    private final UserUpdateErrorAdapter errorAdapter = new UserUpdateErrorAdapter();
 
-    @Mock
-    private User user;
+    @Test
+    void adapt_missingTenant_reportsTenantMandatory() {
+        User user = User.builder().username("alice").build();
 
-    private UserUpdateErrorAdapter errorAdapter;
+        ErrorResponse errorResponse = errorAdapter.adapt(user);
 
-    @BeforeEach
-    void before() {
-        errorAdapter = new UserUpdateErrorAdapter();
+        List<ErrorField> errorFields = errorResponse.getError().getFields();
+        assertThat(errorFields).anyMatch(field ->
+                "core-user.TENANT_MANDATORY".equals(field.getCode()) && "tenantId".equals(field.getField()));
     }
 
-//    @Test
-    void test_should_set_error_when_roles_missing() {
-        when(user.isTenantIdAbsent()).thenReturn(true);
+    @Test
+    void adapt_validUser_returnsNoFieldErrors() {
+        User user = User.builder().username("alice").tenantId("pb").build();
 
-        final ErrorResponse errorResponse = errorAdapter.adapt(user);
+        ErrorResponse errorResponse = errorAdapter.adapt(user);
 
-        assertNotNull(errorResponse);
-        final List<ErrorField> errorFields = errorResponse.getError().getFields();
-        assertEquals(1, errorFields.size());
-        assertEquals("core-user.TENANT_MANDATORY", errorFields.get(0).getCode());
-        assertEquals("tenantId", errorFields.get(0).getField());
-        assertEquals("Tenant is required", errorFields.get(0).getMessage());
+        assertThat(errorResponse.getError().getFields()).isEmpty();
     }
-
-//    @Test
-    void test_should_not_set_errors_when_model_is_valid() {
-        final ErrorResponse errorResponse = errorAdapter.adapt(user);
-
-        assertNotNull(errorResponse);
-        final List<ErrorField> errorFields = errorResponse.getError().getFields();
-        assertEquals(0, errorFields.size());
-    }
-
 }
