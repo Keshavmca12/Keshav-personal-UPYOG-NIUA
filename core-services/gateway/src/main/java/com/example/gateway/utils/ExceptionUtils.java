@@ -18,102 +18,138 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import static com.example.gateway.constants.GatewayConstants.REQUEST_INFO_FIELD_NAME_PASCAL_CASE;
+public final class ExceptionUtils {
 
-public class ExceptionUtils {
+    private static final Logger LOGGER = LoggerFactory.getLogger(ExceptionUtils.class);
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+    private static final String INVALID_ACCESS_TOKEN = "InvalidAccessTokenException";
 
-    private static final Logger logger = LoggerFactory.getLogger(ExceptionUtils.class);
+    private ExceptionUtils() {
+    }
 
-    public static Mono<Void> raiseErrorFilterException(ServerWebExchange exchange , Throwable e) {
-
+    public static Mono<Void> raiseErrorFilterException(ServerWebExchange exchange, Throwable e) {
         try {
             if (e == null) {
-                HttpStatus status = (HttpStatus) exchange.getResponse().getStatusCode();
-                if (status == HttpStatus.NOT_FOUND) {
-                    return _setExceptionBody(exchange,HttpStatus.NOT_FOUND, getErrorInfoObject("ResourceNotFoundException",
-                            "The resource - " + exchange.getRequest().getPath() + " not found", null));
-                } else if (status == HttpStatus.BAD_REQUEST) {
-                    String existingResponse = exchange.getResponse().toString();
-                    if (existingResponse != null && existingResponse.contains("InvalidAccessTokenException"))
-                        return _setExceptionBody(exchange,HttpStatus.UNAUTHORIZED, existingResponse);
-                }
-                return null;
+                return handleNullCause(exchange);
             }
-
-            while ((e instanceof NotFoundException || e instanceof ResponseStatusException) && e.getCause() != null)
-                e = e.getCause();
-
-            String exceptionName = e.getClass().getSimpleName();
-            String exceptionMessage = e.getMessage();
-
-            if (exceptionName.equalsIgnoreCase("HttpHostConnectException") ||
-                    exceptionName.equalsIgnoreCase("ResourceAccessException")) {
-                return _setExceptionBody(exchange,HttpStatus.BAD_GATEWAY, getErrorInfoObject(exceptionName, "The backend service is unreachable", null));
-            } else if (exceptionName.equalsIgnoreCase("NullPointerException")) {
-                e.printStackTrace();
-                return _setExceptionBody(exchange,HttpStatus.INTERNAL_SERVER_ERROR, getErrorInfoObject(exceptionName, exceptionMessage, exceptionMessage));
-            } else if (exceptionName.equalsIgnoreCase("HttpClientErrorException")) {
-                String existingResponse = ((HttpClientErrorException) e).getResponseBodyAsString();
-                if (existingResponse.contains("InvalidAccessTokenException"))
-                    return _setExceptionBody(exchange,HttpStatus.UNAUTHORIZED, existingResponse);
-                else
-                    return _setExceptionBody(exchange,(HttpStatus) ((HttpClientErrorException) e).getStatusCode(), existingResponse);
-            } else if (exceptionName.equalsIgnoreCase("InvalidAccessTokenException")) {
-                return _setExceptionBody(exchange,HttpStatus.UNAUTHORIZED, getErrorInfoObject(exceptionName, exceptionMessage, exceptionMessage));
-            } else if (exceptionName.equalsIgnoreCase("RateLimitExceededException")) {
-                return _setExceptionBody(exchange,HttpStatus.TOO_MANY_REQUESTS, getErrorInfoObject(exceptionName, "Rate limit exceeded", null));
-            } else if (exceptionName.equalsIgnoreCase("JsonParseException")) {
-                return _setExceptionBody(exchange,HttpStatus.BAD_REQUEST, getErrorInfoObject(exceptionName, "Bad request", null));
-            } else if (exceptionName.equalsIgnoreCase("CustomException")) {
-                CustomException ce = (CustomException) e;
-//                HttpStatus.valueOf(ce.getCode());
-                return _setExceptionBody(exchange,HttpStatus.valueOf(401), getErrorInfoObject(exceptionName, exceptionMessage, exceptionMessage));
-            } else {
-                return _setExceptionBody(exchange,HttpStatus.INTERNAL_SERVER_ERROR, getErrorInfoObject(exceptionName, exceptionMessage, exceptionMessage));
-            }
+            return handleThrowable(exchange, unwrapNestedGatewayExceptions(e));
         } catch (Exception e1) {
-            logger.error("Exception while raising error filter exception: " + e1.getMessage());
+            LOGGER.error("Exception while raising error filter exception: {}", e1.getMessage());
         }
         return null;
     }
 
-    private static Mono<Void> _setExceptionBody(ServerWebExchange exchange , HttpStatus status, Object body) throws JsonProcessingException {
-        exchange.getResponse().setStatusCode(status);
-        return exchange.getResponse().writeWith(Mono.just(exchange.getResponse()
-                .bufferFactory().wrap(getObjectJSONString(body).getBytes())));
-
+    private static Throwable unwrapNestedGatewayExceptions(Throwable e) {
+        Throwable current = e;
+        while ((current instanceof NotFoundException || current instanceof ResponseStatusException)
+                && current.getCause() != null) {
+            current = current.getCause();
+        }
+        return current;
     }
 
-    private static String getObjectJSONString(Object obj) throws JsonProcessingException {
-        return new ObjectMapper().writeValueAsString(obj);
+    private static Mono<Void> handleNullCause(ServerWebExchange exchange) throws JsonProcessingException {
+        HttpStatus status = (HttpStatus) exchange.getResponse().getStatusCode();
+        if (status == HttpStatus.NOT_FOUND) {
+            return setExceptionBody(exchange, HttpStatus.NOT_FOUND,
+                    getErrorInfoObject("ResourceNotFoundException",
+                            "The resource - " + exchange.getRequest().getPath() + " not found", null));
+        }
+        if (status == HttpStatus.BAD_REQUEST) {
+            String existingResponse = exchange.getResponse().toString();
+            if (existingResponse != null && existingResponse.contains(INVALID_ACCESS_TOKEN)) {
+                return setExceptionBody(exchange, HttpStatus.UNAUTHORIZED, existingResponse);
+            }
+        }
+        return null;
+    }
+
+    private static Mono<Void> handleThrowable(ServerWebExchange exchange, Throwable e) throws JsonProcessingException {
+        String exceptionName = e.getClass().getSimpleName();
+        String exceptionMessage = e.getMessage();
+
+        if (isBackendUnreachable(exceptionName)) {
+            return setExceptionBody(exchange, HttpStatus.BAD_GATEWAY,
+                    getErrorInfoObject(exceptionName, "The backend service is unreachable", null));
+        }
+        if ("NullPointerException".equalsIgnoreCase(exceptionName)) {
+            return setExceptionBody(exchange, HttpStatus.INTERNAL_SERVER_ERROR,
+                    getErrorInfoObject(exceptionName, exceptionMessage, exceptionMessage));
+        }
+        if (e instanceof HttpClientErrorException httpError) {
+            return handleHttpClientError(exchange, httpError);
+        }
+        if (INVALID_ACCESS_TOKEN.equalsIgnoreCase(exceptionName)) {
+            return setExceptionBody(exchange, HttpStatus.UNAUTHORIZED,
+                    getErrorInfoObject(exceptionName, exceptionMessage, exceptionMessage));
+        }
+        if ("RateLimitExceededException".equalsIgnoreCase(exceptionName)) {
+            return setExceptionBody(exchange, HttpStatus.TOO_MANY_REQUESTS,
+                    getErrorInfoObject(exceptionName, "Rate limit exceeded", null));
+        }
+        if ("JsonParseException".equalsIgnoreCase(exceptionName)) {
+            return setExceptionBody(exchange, HttpStatus.BAD_REQUEST,
+                    getErrorInfoObject(exceptionName, "Bad request", null));
+        }
+        if (e instanceof CustomException) {
+            return setExceptionBody(exchange, HttpStatus.UNAUTHORIZED,
+                    getErrorInfoObject(exceptionName, exceptionMessage, exceptionMessage));
+        }
+        return setExceptionBody(exchange, HttpStatus.INTERNAL_SERVER_ERROR,
+                getErrorInfoObject(exceptionName, exceptionMessage, exceptionMessage));
+    }
+
+    private static boolean isBackendUnreachable(String exceptionName) {
+        return "HttpHostConnectException".equalsIgnoreCase(exceptionName)
+                || "ResourceAccessException".equalsIgnoreCase(exceptionName);
+    }
+
+    private static Mono<Void> handleHttpClientError(ServerWebExchange exchange, HttpClientErrorException e)
+            throws JsonProcessingException {
+        String existingResponse = e.getResponseBodyAsString();
+        if (existingResponse.contains(INVALID_ACCESS_TOKEN)) {
+            return setExceptionBody(exchange, HttpStatus.UNAUTHORIZED, existingResponse);
+        }
+        return setExceptionBody(exchange, (HttpStatus) e.getStatusCode(), existingResponse);
+    }
+
+    private static Mono<Void> setExceptionBody(ServerWebExchange exchange, HttpStatus status, Object body)
+            throws JsonProcessingException {
+        exchange.getResponse().setStatusCode(status);
+        return exchange.getResponse().writeWith(Mono.just(exchange.getResponse()
+                .bufferFactory().wrap(getObjectJsonString(body).getBytes())));
+    }
+
+    private static String getObjectJsonString(Object obj) throws JsonProcessingException {
+        return OBJECT_MAPPER.writeValueAsString(obj);
     }
 
     private static HashMap<String, Object> getErrorInfoObject(String code, String message, String description) {
-        String errorTemplate = "{\n" +
-                "    \"ResponseInfo\": null,\n" +
-                "    \"Errors\": [\n" +
-                "        {\n" +
-                "            \"code\": \"Exception\",\n" +
-                "            \"message\": null,\n" +
-                "            \"description\": null,\n" +
-                "            \"params\": null\n" +
-                "        }\n" +
-                "    ]\n" +
-                "}";
-        ObjectMapper objectMapper = new ObjectMapper();
+        String errorTemplate = """
+                {
+                    "ResponseInfo": null,
+                    "Errors": [
+                        {
+                            "code": "Exception",
+                            "message": null,
+                            "description": null,
+                            "params": null
+                        }
+                    ]
+                }""";
         try {
-            HashMap<String, Object> errorInfo = objectMapper.readValue(errorTemplate, new TypeReference<HashMap<String, Object>>() {
-            });
+            HashMap<String, Object> errorInfo = OBJECT_MAPPER.readValue(errorTemplate,
+                    new TypeReference<HashMap<String, Object>>() {
+                    });
             HashMap<String, Object> error = (HashMap<String, Object>) ((List<Object>) errorInfo.get("Errors")).get(0);
             error.put("code", code);
             error.put("message", message);
             error.put("description", description);
             return errorInfo;
-        } catch (IOException e) {
-            logger.error("IO Exception while getting errorInfo object: " + e.getMessage());
+        } catch (IOException ex) {
+            LOGGER.error("IO Exception while getting errorInfo object: {}", ex.getMessage());
         }
-
-        return null;
+        return new HashMap<>();
     }
 
 }

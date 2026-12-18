@@ -12,8 +12,11 @@ import org.egov.common.contract.request.User;
 import org.springframework.http.MediaType;
 import org.springframework.web.server.ServerWebExchange;
 
-import java.text.SimpleDateFormat;
-import java.util.*;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
+import java.util.Map;
 
 import static com.example.gateway.constants.GatewayConstants.*;
 
@@ -24,12 +27,12 @@ import static com.example.gateway.constants.GatewayConstants.*;
 @AllArgsConstructor
 @Slf4j
 public class EventLogRequest {
-    private static final ObjectMapper objectMapper = new ObjectMapper();
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+    private static final DateTimeFormatter TIMESTAMP_FORMAT =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'").withZone(ZoneOffset.UTC);
 
     Object requestBody;
-
     Object responseBody;
-
     String method;
     String referer;
     String url;
@@ -37,58 +40,55 @@ public class EventLogRequest {
     String queryParams;
     Integer uid;
     String username;
-
     int statusCode;
-
     String timestamp;
     String userType;
     Long requestDuration;
-
     String correlationId;
     String userTenantId;
     String userId;
-
     String tenantId;
 
-    public static Object getResponseBody(Map body) {
-        System.out.println(body);
+    public static Object getResponseBody(Map<String, Object> body) {
+        log.trace("Event log response body keys: {}", body != null ? body.keySet() : null);
         return body;
     }
 
-    private static Boolean isJsonResponse(ServerWebExchange exchange) {
+    private static boolean isJsonResponse(ServerWebExchange exchange) {
         MediaType contentType = exchange.getResponse().getHeaders().getContentType();
         return contentType != null && contentType.includes(MediaType.APPLICATION_JSON);
     }
 
-    public static EventLogRequest fromRequestContext(ServerWebExchange exchange, Map body, RequestCaptureCriteria criteria) {
+    public static EventLogRequest fromRequestContext(ServerWebExchange exchange, Map<String, Object> body, RequestCaptureCriteria criteria) {
 
         Object reqBody = null;
         if (criteria.isCaptureInputBody()) {
             reqBody = body.get(CURRENT_REQUEST_SANITIZED_BODY_STR);
-
             if (body == null) {
                 reqBody = exchange.getRequest().getBody().toString();
             }
         }
 
-
         String referer = exchange.getRequest().getHeaders().getFirst("referer");
         String method = exchange.getRequest().getMethod().toString();
-        Long startTime = exchange.getAttribute("CURRENT_REQUEST_START_TIME");
         Long endTime = System.currentTimeMillis();
+        Long startTime = exchange.getAttribute(CURRENT_REQUEST_START_TIME);
+        if (startTime == null) {
+            startTime = exchange.getAttribute("CURRENT_REQUEST_START_TIME");
+        }
+        if (startTime == null) {
+            startTime = endTime;
+        }
         exchange.getAttributes().put(CURRENT_REQUEST_END_TIME, endTime);
 
         Object responseBody = null;
         int statusCode = exchange.getResponse().getStatusCode().value();
-        boolean isErrorStatusCode = !(statusCode >= 200 && statusCode < 300);
-        if (
-                criteria.isCaptureOutputBody() ||
-                        (criteria.isCaptureOutputBodyOnlyForError() && isErrorStatusCode)
-        ) {
+        boolean isErrorStatusCode = statusCode < 200 || statusCode >= 300;
+        if (criteria.isCaptureOutputBody() || (criteria.isCaptureOutputBodyOnlyForError() && isErrorStatusCode)) {
             try {
                 responseBody = getResponseBody(body);
                 if (isJsonResponse(exchange)) {
-                    responseBody = objectMapper.readValue((String) responseBody,
+                    responseBody = OBJECT_MAPPER.readValue((String) responseBody,
                             new TypeReference<HashMap<String, Object>>() {
                             });
                 }
@@ -97,7 +97,7 @@ public class EventLogRequest {
             }
         }
 
-        RequestInfo requestInfo = objectMapper.convertValue(body.get(REQUEST_INFO_FIELD_NAME_PASCAL_CASE), RequestInfo.class);
+        RequestInfo requestInfo = OBJECT_MAPPER.convertValue(body.get(REQUEST_INFO_FIELD_NAME_PASCAL_CASE), RequestInfo.class);
         User user = requestInfo.getUserInfo();
 
         String uuid = "";
@@ -114,11 +114,7 @@ public class EventLogRequest {
             userId = Math.toIntExact(user.getId());
         }
 
-        SimpleDateFormat formatter = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US);
-        Date date = new Date(startTime);
-        formatter.setTimeZone(TimeZone.getTimeZone("UTC"));
-
-        EventLogRequest req = EventLogRequest.builder()
+        return EventLogRequest.builder()
                 .requestBody(body)
                 .method(method)
                 .referer(referer)
@@ -129,13 +125,11 @@ public class EventLogRequest {
                 .queryParams(exchange.getRequest().getQueryParams().toString())
                 .correlationId(exchange.getAttribute(CORRELATION_ID_KEY))
                 .statusCode(statusCode)
-                .timestamp(formatter.format(date))
+                .timestamp(TIMESTAMP_FORMAT.format(Instant.ofEpochMilli(startTime)))
                 .requestDuration(endTime - startTime)
                 .userId(uuid)
                 .userTenantId(userTenantId)
                 .tenantId(exchange.getAttribute(CURRENT_REQUEST_TENANTID))
                 .url(exchange.getRequest().getURI().toString()).build();
-
-        return req;
     }
 }

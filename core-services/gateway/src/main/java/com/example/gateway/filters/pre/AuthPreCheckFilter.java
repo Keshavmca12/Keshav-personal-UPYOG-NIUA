@@ -1,6 +1,7 @@
 package com.example.gateway.filters.pre;
 
 import com.example.gateway.config.ApplicationProperties;
+import com.example.gateway.config.GatewayFilterTypes;
 import com.example.gateway.filters.pre.helpers.AuthPreCheckFilterHelper;
 import com.example.gateway.utils.UpyogMcpGatewaySupport;
 import lombok.extern.slf4j.Slf4j;
@@ -65,7 +66,8 @@ public class AuthPreCheckFilter implements GlobalFilter, Ordered {
 
 
             return modifyRequestBodyFilter.apply(new ModifyRequestBodyGatewayFilterFactory.Config()
-                            .setRewriteFunction(Map.class, Map.class, authPreCheckFilterHelper))
+                            .setRewriteFunction(GatewayFilterTypes.STRING_OBJECT_MAP,
+                                    GatewayFilterTypes.STRING_OBJECT_MAP, authPreCheckFilterHelper))
                             .filter(exchange, chain);
         }
     }

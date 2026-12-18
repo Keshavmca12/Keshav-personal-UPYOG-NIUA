@@ -78,6 +78,28 @@ class RbacPreCheckFilterTest {
     }
 
     @Test
+    void filter_anonymousEndpoint_disablesRbac() {
+        when(requestPath.value()).thenReturn("/anonymous");
+        HashMap<String, Object> attributes = new HashMap<>();
+        when(exchange.getAttributes()).thenReturn(attributes);
+
+        filter.filter(exchange, chain).block();
+
+        assertThat(attributes.get(RBAC_BOOLEAN_FLAG_NAME)).isEqualTo(false);
+    }
+
+    @Test
+    void filter_mixedModeEndpoint_disablesRbac() {
+        when(requestPath.value()).thenReturn("/mixed");
+        HashMap<String, Object> attributes = new HashMap<>();
+        when(exchange.getAttributes()).thenReturn(attributes);
+
+        filter.filter(exchange, chain).block();
+
+        assertThat(attributes.get(RBAC_BOOLEAN_FLAG_NAME)).isEqualTo(false);
+    }
+
+    @Test
     void filter_protectedEndpoint_enablesRbac() {
         when(requestPath.value()).thenReturn("/protected");
         HashMap<String, Object> attributes = new HashMap<>();

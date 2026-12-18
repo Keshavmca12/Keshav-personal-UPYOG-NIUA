@@ -2,7 +2,6 @@ package com.example.gateway.filters.pre.helpers;
 
 import com.example.gateway.config.ApplicationProperties;
 import com.example.gateway.utils.CommonUtils;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.egov.common.utils.MultiStateInstanceUtil;
 import org.egov.tracer.model.CustomException;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,8 +44,7 @@ class CorrelationIdFilterHelperTest {
 
     @BeforeEach
     void setUp() {
-        helper = new CorrelationIdFilterHelper(
-                applicationProperties, centralInstanceUtil, new ObjectMapper(), commonUtils);
+        helper = new CorrelationIdFilterHelper(applicationProperties, centralInstanceUtil, commonUtils);
     }
 
     @Test
@@ -78,6 +76,8 @@ class CorrelationIdFilterHelperTest {
         when(applicationProperties.getOpenEndpointsWhitelist()).thenReturn(List.of("/open-endpoint"));
         when(applicationProperties.getMixedModeEndpointsWhitelist()).thenReturn(List.of());
         when(centralInstanceUtil.getIsEnvironmentCentralInstance()).thenReturn(true);
+        when(commonUtils.getTenantIdsFromRequest(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(Set.of("pg"));
         when(commonUtils.getLowLevelTenantIdFromSet(Set.of("pg"))).thenReturn("pg");
 
         Mono.from(helper.apply(exchange, Map.of())).block();
@@ -86,17 +86,46 @@ class CorrelationIdFilterHelperTest {
     }
 
     @Test
-    void apply_centralMixedEndpoint_resolvesTenantFromBody() {
+    void apply_centralMixedEndpointWithTenant_setsTenantMdc() {
         ServerWebExchange exchange = exchangeFor("/mixed-endpoint");
-        Map<String, Object> body = Map.of("tenantId", "pg.cityb");
+        Map<String, Object> body = Map.of("tenantId", "pg.citya");
         when(applicationProperties.getOpenEndpointsWhitelist()).thenReturn(List.of());
         when(applicationProperties.getMixedModeEndpointsWhitelist()).thenReturn(List.of("/mixed-endpoint"));
         when(centralInstanceUtil.getIsEnvironmentCentralInstance()).thenReturn(true);
-        when(commonUtils.getLowLevelTenantIdFromSet(Set.of("pg.cityb"))).thenReturn("pg.cityb");
+        when(commonUtils.getTenantIdsFromRequest(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(body)))
+                .thenReturn(Set.of("pg.citya"));
+        when(commonUtils.getLowLevelTenantIdFromSet(Set.of("pg.citya"))).thenReturn("pg.citya");
 
         Mono.from(helper.apply(exchange, body)).block();
 
-        assertThat(exchange.getAttributes()).containsEntry(TENANTID_MDC, "pg.cityb");
+        assertThat(exchange.getAttributes()).containsEntry(TENANTID_MDC, "pg.citya");
+    }
+
+    @Test
+    void apply_centralOpenEndpointMissingTenant_throws() {
+        ServerWebExchange exchange = exchangeFor("/open-endpoint");
+        when(applicationProperties.getOpenEndpointsWhitelist()).thenReturn(List.of("/open-endpoint"));
+        when(applicationProperties.getMixedModeEndpointsWhitelist()).thenReturn(List.of());
+        when(centralInstanceUtil.getIsEnvironmentCentralInstance()).thenReturn(true);
+        when(commonUtils.getTenantIdsFromRequest(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(Set.of());
+
+        assertThatThrownBy(() -> Mono.from(helper.apply(exchange, Map.of())).block())
+                .isInstanceOf(CustomException.class)
+                .hasMessageContaining("No tenantId");
+    }
+
+    @Test
+    void apply_oauthTokenPath_skipsCentralTenantLogic() {
+        ServerWebExchange exchange = exchangeFor("/user/oauth/token");
+        when(applicationProperties.getOpenEndpointsWhitelist()).thenReturn(List.of("/user/oauth/token"));
+        when(applicationProperties.getMixedModeEndpointsWhitelist()).thenReturn(List.of());
+        when(centralInstanceUtil.getIsEnvironmentCentralInstance()).thenReturn(true);
+
+        Mono.from(helper.apply(exchange, Map.of())).block();
+
+        assertThat(exchange.getAttributes()).doesNotContainKey(TENANTID_MDC);
+        assertThat(exchange.getAttributes()).containsKey(CORRELATION_ID_KEY);
     }
 
     @Test
@@ -106,6 +135,8 @@ class CorrelationIdFilterHelperTest {
         when(applicationProperties.getOpenEndpointsWhitelist()).thenReturn(List.of("/open-endpoint"));
         when(applicationProperties.getMixedModeEndpointsWhitelist()).thenReturn(List.of());
         when(centralInstanceUtil.getIsEnvironmentCentralInstance()).thenReturn(true);
+        when(commonUtils.getTenantIdsFromRequest(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(body)))
+                .thenReturn(Set.of("pg.citya"));
         when(commonUtils.getLowLevelTenantIdFromSet(Set.of("pg.citya"))).thenReturn("pg.citya");
 
         Mono.from(helper.apply(exchange, body)).block();

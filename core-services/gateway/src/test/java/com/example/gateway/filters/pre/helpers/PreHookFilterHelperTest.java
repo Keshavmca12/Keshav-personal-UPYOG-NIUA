@@ -4,12 +4,13 @@ import com.example.gateway.utils.URLProvider;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.egov.tracer.model.CustomException;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.web.client.HttpClientErrorException;
@@ -18,9 +19,7 @@ import org.springframework.web.client.RestTemplate;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
-import java.lang.reflect.Field;
 import java.net.URI;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -31,6 +30,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
 class PreHookFilterHelperTest {
 
     private static final String REQUEST_URI = "http://localhost:8080/billing-service/bill/v2/_create";
@@ -43,6 +43,9 @@ class PreHookFilterHelperTest {
     private ObjectMapper objectMapper;
 
     @Mock
+    private URLProvider urlProvider;
+
+    @Mock
     private ServerWebExchange exchange;
 
     @Mock
@@ -51,16 +54,11 @@ class PreHookFilterHelperTest {
     private PreHookFilterHelper helper;
 
     @BeforeEach
-    void setUp() throws Exception {
-        helper = new PreHookFilterHelper(restTemplate, objectMapper);
-        setStaticPreHooksMap(Map.of(REQUEST_URI, PRE_HOOK_URL));
+    void setUp() {
+        helper = new PreHookFilterHelper(restTemplate, objectMapper, urlProvider);
+        when(urlProvider.getUrlPreHooksMap()).thenReturn(Map.of(REQUEST_URI, PRE_HOOK_URL));
         when(exchange.getRequest()).thenReturn(request);
         when(request.getURI()).thenReturn(URI.create(REQUEST_URI));
-    }
-
-    @AfterEach
-    void tearDown() throws Exception {
-        setStaticPreHooksMap(null);
     }
 
     @Test
@@ -130,11 +128,5 @@ class PreHookFilterHelperTest {
                     assertThat(exception.getCode()).isEqualTo("PRE_HOOK_ERROR");
                     assertThat(exception.getMessage()).contains("downstream unavailable");
                 });
-    }
-
-    private static void setStaticPreHooksMap(Map<String, String> map) throws Exception {
-        Field field = URLProvider.class.getDeclaredField("urlPreHooksMap");
-        field.setAccessible(true);
-        field.set(null, map == null ? null : Collections.unmodifiableMap(map));
     }
 }
