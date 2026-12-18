@@ -1,8 +1,13 @@
 package com.example.gateway.utils;
 
-import java.io.IOException;
-import java.util.*;
-import java.util.stream.Collectors;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 
 import org.egov.tracer.model.CustomException;
 import org.springframework.http.HttpHeaders;
@@ -22,7 +27,7 @@ import static com.example.gateway.constants.GatewayConstants.*;
 @Component
 public class CommonUtils {
 
-    private ObjectMapper objectMapper;
+    private final ObjectMapper objectMapper;
 
     public CommonUtils(ObjectMapper objectMapper) {
         this.objectMapper = objectMapper;
@@ -44,30 +49,14 @@ public class CommonUtils {
     }
 
 
-    public static boolean isCustomAsyncUri(String requestPath, List<String> configuredUris) {
-        if (requestPath == null || configuredUris == null || configuredUris.isEmpty()) {
-            return false;
-        }
-        for (String configuredUri : configuredUris) {
-            if (configuredUri != null && requestPath.equals(configuredUri.trim())) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     public static String getRequestContentType(ServerHttpRequest serverHttpRequest) {
         List<String> contentTypeHeaders = serverHttpRequest.getHeaders().get(HttpHeaders.CONTENT_TYPE);
-
-        // Wrap the list in an Optional
         Optional<List<String>> contentTypeOptional = Optional.ofNullable(contentTypeHeaders);
 
-        // If the Optional is empty, return an empty string
         if (contentTypeOptional.isEmpty()) {
             return "";
         }
 
-        // Get the first content type header, convert it to lowercase, and return it
         return contentTypeOptional.get().stream()
                 .findFirst()
                 .map(String::toLowerCase)
@@ -91,82 +80,63 @@ public class CommonUtils {
     }
 
 
-    public Set<String> validateRequestAndSetRequestTenantId(ServerWebExchange exchange , Map body) {
-
+    public Set<String> validateRequestAndSetRequestTenantId(ServerWebExchange exchange, Map<String, Object> body) {
         return getTenantIdsFromRequest(exchange.getRequest(), body);
     }
 
-    public Set<String> getTenantIdsFromRequest(ServerHttpRequest request, Map body) throws CustomException {
+    public Set<String> getTenantIdsFromRequest(ServerHttpRequest request, Map<String, Object> body) throws CustomException {
 
         Set<String> tenantIds = new HashSet<>();
 
         if (CommonUtils.isRequestBodyCompatible(request)) {
-
             try {
-                ObjectNode requestBody = objectMapper.convertValue(body, ObjectNode.class);
-                /*
-                 * Removing RequestInfo before extracting tenantId because
-                 * if tenantId is not present in the actual payload after RequestInfo,
-                 * the gateway sets default hardcoded tenantId as "pg".
-                 *
-                 * Since RequestInfo also contains tenantId inside userInfo,
-                 * findValues("tenantId") was picking tenantIds from RequestInfo.
-                 *
-                 * Example:
-                 * 1. If request payload contains tenantId = "pg.citya",
-                 *    the request tenantId matches the user role tenantId
-                 *    and API authorization works correctly with 200 response.
-                 *
-                 * 2. If tenantId is not present in the actual payload,
-                 *    the gateway falls back to default tenantId "pg".
-                 *    During authorization, access-control validates
-                 *    role tenantId "pg.citya" against request tenantId "pg".
-                 *
-                 *    Since both tenantIds do not match,
-                 *    the API fails with 401 Unauthorized (no body).
-                 */
-                if (requestBody.has(REQUEST_INFO_FIELD_NAME_PASCAL_CASE))
-                    requestBody.remove(REQUEST_INFO_FIELD_NAME_PASCAL_CASE);
-
-                else if (requestBody.has(REQUEST_INFO_FIELD_NAME_CAMEL_CASE))
-                    requestBody.remove(REQUEST_INFO_FIELD_NAME_CAMEL_CASE);
-
-                List<String> tenants = new LinkedList<>();
-
-                for (JsonNode node : requestBody.findValues(REQUEST_TENANT_ID_KEY)) {
-                    if (node.getNodeType() == JsonNodeType.ARRAY) {
-                        node.elements().forEachRemaining(n -> tenants.add(n.asText()));
-                    } else if (node.getNodeType() == JsonNodeType.STRING) {
-                        tenants.add(node.asText());
-                    }
-                }
-
-                if (!tenants.isEmpty()) {
-                    tenants.forEach(tenant -> {
-                        if (tenant != null && !tenant.equalsIgnoreCase("null"))
-                            tenantIds.add(tenant);
-                    });
-                    
-                } else {
-                    setTenantIdsFromQueryParams(request.getQueryParams(), tenantIds);
-                }
-
+                extractTenantIdsFromJsonBody(request, body, tenantIds);
             } catch (Exception e) {
                 CustomException customException = new CustomException("REQUEST_PARSE_FAILED", "Failed to parse request at API gateway");
                 customException.setCode(HttpStatus.UNAUTHORIZED.toString());
                 throw customException;
             }
-        }
-        else {
+        } else {
             setTenantIdsFromQueryParams(request.getQueryParams(), tenantIds);
         }
 
         return tenantIds;
     }
+
+    private void extractTenantIdsFromJsonBody(ServerHttpRequest request, Map<String, Object> body, Set<String> tenantIds) {
+        ObjectNode requestBody = objectMapper.convertValue(body, ObjectNode.class);
+        if (requestBody.has(REQUEST_INFO_FIELD_NAME_PASCAL_CASE)) {
+            requestBody.remove(REQUEST_INFO_FIELD_NAME_PASCAL_CASE);
+        } else if (requestBody.has(REQUEST_INFO_FIELD_NAME_CAMEL_CASE)) {
+            requestBody.remove(REQUEST_INFO_FIELD_NAME_CAMEL_CASE);
+        }
+
+        List<String> tenants = collectTenantValues(requestBody);
+        if (!tenants.isEmpty()) {
+            tenants.stream()
+                    .filter(tenant -> tenant != null && !tenant.equalsIgnoreCase("null"))
+                    .forEach(tenantIds::add);
+        } else {
+            setTenantIdsFromQueryParams(request.getQueryParams(), tenantIds);
+        }
+    }
+
+    private static List<String> collectTenantValues(ObjectNode requestBody) {
+        List<String> tenants = new LinkedList<>();
+        for (JsonNode node : requestBody.findValues(REQUEST_TENANT_ID_KEY)) {
+            if (node.getNodeType() == JsonNodeType.ARRAY) {
+                node.elements().forEachRemaining(n -> tenants.add(n.asText()));
+            } else if (node.getNodeType() == JsonNodeType.STRING) {
+                tenants.add(node.asText());
+            }
+        }
+        return tenants;
+    }
+
     public void setTenantIdsFromQueryParams(MultiValueMap<String, String> queryParams, Set<String> tenantIds) throws CustomException {
 
         if (!CollectionUtils.isEmpty(queryParams) && queryParams.containsKey(REQUEST_TENANT_ID_KEY)
-                && queryParams.get(REQUEST_TENANT_ID_KEY).size() > 0) {
+                && !queryParams.get(REQUEST_TENANT_ID_KEY).isEmpty()) {
             String tenantId = queryParams.get(REQUEST_TENANT_ID_KEY).get(0);
             if (tenantId.contains(",")) {
                 tenantIds.addAll(Arrays.asList(tenantId.split(",")));
@@ -175,7 +145,6 @@ public class CommonUtils {
             }
         } else {
         	tenantIds.add("pg");
-            //throw new CustomException("TENANT_ID_MANDATORY", "TenantId is mandatory in URL for non json requests");
         }
 
     }

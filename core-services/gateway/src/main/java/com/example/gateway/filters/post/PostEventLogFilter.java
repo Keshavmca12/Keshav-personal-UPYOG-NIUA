@@ -2,7 +2,6 @@ package com.example.gateway.filters.post;
 
 import com.example.gateway.utils.EventLoggerUtil;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
@@ -20,34 +19,36 @@ import java.util.Map;
 public class PostEventLogFilter implements GlobalFilter , Ordered {
 
     @Value("${eventlog.enabled:false}")
-    Boolean eventLogEnabled;
+    private boolean eventLogEnabled;
 
     @Value("${eventlog.topic}")
-    String eventLogSuccessTopic;
+    private String eventLogSuccessTopic;
 
     @Value("#{'${eventlog.urls.whitelist}'.split(',')}")
     private List<String> urlsWhiteList;
 
-    @Autowired
-    private EventLoggerUtil eventLoggerUtil;
+    private final EventLoggerUtil eventLoggerUtil;
+    private final ModifyResponseBodyGatewayFilterFactory modifyResponseBodyGatewayFilter;
 
-    @Autowired
-    private ModifyResponseBodyGatewayFilterFactory modifyResponseBodyGatewayFilter;
+    public PostEventLogFilter(EventLoggerUtil eventLoggerUtil,
+                              ModifyResponseBodyGatewayFilterFactory modifyResponseBodyGatewayFilter) {
+        this.eventLoggerUtil = eventLoggerUtil;
+        this.modifyResponseBodyGatewayFilter = modifyResponseBodyGatewayFilter;
+    }
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
 
         String requestURL = exchange.getRequest().getURI().toString();
-        Boolean toLog = urlsWhiteList.stream().anyMatch(url -> requestURL.startsWith(url)) || urlsWhiteList.isEmpty();
+        boolean toLog = urlsWhiteList.stream().anyMatch(requestURL::startsWith) || urlsWhiteList.isEmpty();
 
        return modifyResponseBodyGatewayFilter.apply(new ModifyResponseBodyGatewayFilterFactory
                 .Config()
-                .setRewriteFunction(Map.class,Map.class,
+                .setRewriteFunction(Map.class, Map.class,
                 (exchange1, body) -> {
-
-                    if(eventLogEnabled && toLog)
-                        eventLoggerUtil.logCurrentRequest(exchange1,body,eventLogSuccessTopic);
-
+                    if (eventLogEnabled && toLog) {
+                        eventLoggerUtil.logCurrentRequest(exchange1, body, eventLogSuccessTopic);
+                    }
                     return Mono.just(body);
                 }
                 )).filter(exchange, chain);

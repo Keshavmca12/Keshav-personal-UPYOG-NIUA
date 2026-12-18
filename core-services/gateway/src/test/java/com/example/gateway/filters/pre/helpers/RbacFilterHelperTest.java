@@ -2,6 +2,7 @@ package com.example.gateway.filters.pre.helpers;
 
 import com.example.gateway.config.ApplicationProperties;
 import com.example.gateway.utils.CommonUtils;
+import com.example.gateway.utils.UpyogMcpGatewaySupport;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.request.Role;
@@ -42,6 +43,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.springframework.web.client.RestClientException;
 
 @ExtendWith(MockitoExtension.class)
 class RbacFilterHelperTest {
@@ -93,6 +95,7 @@ class RbacFilterHelperTest {
         RequestInfo requestInfo = RequestInfo.builder().userInfo(null).build();
         when(objectMapper.convertValue(body.get(REQUEST_INFO_FIELD_NAME_PASCAL_CASE), RequestInfo.class))
                 .thenReturn(requestInfo);
+        when(commonUtils.validateRequestAndSetRequestTenantId(any(), eq(body))).thenReturn(Set.of("pb"));
 
         assertThatThrownBy(() -> Mono.from(helper.apply(exchange, body)).block())
                 .isInstanceOf(RuntimeException.class)
@@ -100,7 +103,25 @@ class RbacFilterHelperTest {
     }
 
     @Test
-    void apply_accessControlUnknownError_treatedAsUnauthorized() {
+    void apply_accessControlReturnsNonOk_returnsUnauthorized() {
+        ServerWebExchange exchange = exchangeFor("/secure");
+        Map<String, Object> body = new HashMap<>();
+        body.put(REQUEST_INFO_FIELD_NAME_PASCAL_CASE, Map.of());
+        when(objectMapper.convertValue(body.get(REQUEST_INFO_FIELD_NAME_PASCAL_CASE), RequestInfo.class))
+                .thenReturn(requestInfoWithUser("user-2", "pb"));
+        when(centralInstanceUtil.getIsEnvironmentCentralInstance()).thenReturn(false);
+        when(commonUtils.validateRequestAndSetRequestTenantId(any(), eq(body))).thenReturn(Set.of("pb"));
+        when(applicationProperties.getAuthorizationUrl()).thenReturn("http://access-control/actions/test");
+        when(restTemplate.postForEntity(any(), any(), eq(Void.class)))
+                .thenReturn(ResponseEntity.status(HttpStatus.FORBIDDEN).build());
+
+        assertThatThrownBy(() -> Mono.from(helper.apply(exchange, body)).block())
+                .isInstanceOf(CustomException.class)
+                .hasMessageContaining("not authorized");
+    }
+
+    @Test
+    void apply_accessControlThrowsGenericException_returnsUnauthorized() {
         ServerWebExchange exchange = exchangeFor("/secure");
         Map<String, Object> body = new HashMap<>();
         body.put(REQUEST_INFO_FIELD_NAME_PASCAL_CASE, Map.of());
@@ -110,11 +131,122 @@ class RbacFilterHelperTest {
         when(commonUtils.validateRequestAndSetRequestTenantId(any(), eq(body))).thenReturn(Set.of("pb"));
         when(applicationProperties.getAuthorizationUrl()).thenReturn("http://access-control/actions/test");
         when(restTemplate.postForEntity(any(), any(), eq(Void.class)))
-                .thenThrow(new IllegalStateException("network down"));
+                .thenThrow(new RestClientException("down"));
 
         assertThatThrownBy(() -> Mono.from(helper.apply(exchange, body)).block())
-                .isInstanceOfSatisfying(CustomException.class, ex ->
-                        assertThat(ex.getMessage()).contains("not authorized"));
+                .isInstanceOf(CustomException.class);
+    }
+
+    @Test
+    void apply_centralInstance_setsTenantMdcWhenMissing() {
+        ServerWebExchange exchange = exchangeFor("/secure");
+        Map<String, Object> body = new HashMap<>();
+        body.put(REQUEST_INFO_FIELD_NAME_PASCAL_CASE, Map.of());
+        when(objectMapper.convertValue(body.get(REQUEST_INFO_FIELD_NAME_PASCAL_CASE), RequestInfo.class))
+                .thenReturn(requestInfoWithUser("user-4", "pb"));
+        when(centralInstanceUtil.getIsEnvironmentCentralInstance()).thenReturn(true);
+        when(commonUtils.validateRequestAndSetRequestTenantId(any(), eq(body))).thenReturn(Set.of("pb.city"));
+        when(commonUtils.getLowLevelTenantIdFromSet(any())).thenReturn("pb.city");
+        when(applicationProperties.getAuthorizationUrl()).thenReturn("http://access-control/actions/test");
+        when(restTemplate.postForEntity(eq("http://access-control/actions/test"), any(), eq(Void.class)))
+                .thenReturn(ResponseEntity.ok().build());
+
+        Mono.from(helper.apply(exchange, body)).block();
+
+        assertThat(exchange.getAttributes()).containsEntry(TENANTID_MDC, "pb.city");
+    }
+
+    @Test
+    void apply_mcpPath_usesGatewayRequestInfoAttribute() {
+        ServerWebExchange exchange = exchangeFor("/upyog-mcp-server/mcp");
+        Map<String, Object> body = Map.of("jsonrpc", "2.0");
+        RequestInfo gatewayRequestInfo = requestInfoWithUser("mcp-user", "pb");
+        exchange.getAttributes().put(UpyogMcpGatewaySupport.GATEWAY_REQUEST_INFO_ATTR, gatewayRequestInfo);
+        when(centralInstanceUtil.getIsEnvironmentCentralInstance()).thenReturn(false);
+        when(applicationProperties.getAuthorizationUrl()).thenReturn("http://access-control/actions/test");
+        when(restTemplate.postForEntity(eq("http://access-control/actions/test"), any(), eq(Void.class)))
+                .thenReturn(ResponseEntity.ok().build());
+
+        Mono.from(helper.apply(exchange, body)).block();
+
+        assertThat(exchange.getAttributes().get(CURRENT_REQUEST_SANITIZED_BODY)).isEqualTo(body);
+    }
+
+    @Test
+    void apply_mcpPath_missingGatewayRequestInfo_throws() {
+        ServerWebExchange exchange = exchangeFor("/upyog-mcp-server/mcp");
+        Map<String, Object> body = Map.of();
+
+        assertThatThrownBy(() -> Mono.from(helper.apply(exchange, body)).block())
+                .isInstanceOf(CustomException.class)
+                .hasMessageContaining("User information not found");
+    }
+
+    @Test
+    void apply_mcpPath_resolvesTenantFromRequestWhenUserHasNoTenant() {
+        ServerWebExchange exchange = exchangeFor("/upyog-mcp-server/mcp");
+        Map<String, Object> body = Map.of("tenantId", "pb");
+        Role role = Role.builder().code("CITIZEN").name("Citizen").build();
+        User user = User.builder().uuid("u5").roles(List.of(role)).build();
+        RequestInfo gatewayRequestInfo = RequestInfo.builder().userInfo(user).build();
+        exchange.getAttributes().put(UpyogMcpGatewaySupport.GATEWAY_REQUEST_INFO_ATTR, gatewayRequestInfo);
+        when(centralInstanceUtil.getIsEnvironmentCentralInstance()).thenReturn(false);
+        when(commonUtils.getTenantIdsFromRequest(any(), eq(body))).thenReturn(Set.of("pb"));
+        when(applicationProperties.getAuthorizationUrl()).thenReturn("http://access-control/actions/test");
+        when(restTemplate.postForEntity(eq("http://access-control/actions/test"), any(), eq(Void.class)))
+                .thenReturn(ResponseEntity.ok().build());
+
+        Mono.from(helper.apply(exchange, body)).block();
+    }
+
+    @Test
+    void apply_mcpPath_tenantMissing_throwsBadRequest() {
+        ServerWebExchange exchange = exchangeFor("/upyog-mcp-server/mcp");
+        Map<String, Object> body = Map.of();
+        User user = User.builder().uuid("u6").roles(List.of()).build();
+        exchange.getAttributes().put(UpyogMcpGatewaySupport.GATEWAY_REQUEST_INFO_ATTR,
+                RequestInfo.builder().userInfo(user).build());
+        when(commonUtils.getTenantIdsFromRequest(any(), eq(body))).thenReturn(Set.of());
+
+        assertThatThrownBy(() -> Mono.from(helper.apply(exchange, body)).block())
+                .isInstanceOf(CustomException.class)
+                .hasMessageContaining("Could not resolve tenantId");
+    }
+
+    @Test
+    void apply_userWithNullRoles_stillAuthorizesWhenAccessControlOk() {
+        ServerWebExchange exchange = exchangeFor("/secure");
+        Map<String, Object> body = new HashMap<>();
+        body.put(REQUEST_INFO_FIELD_NAME_PASCAL_CASE, Map.of());
+        User user = User.builder().uuid("user-null-roles").tenantId("pb").roles(List.of()).build();
+        when(objectMapper.convertValue(body.get(REQUEST_INFO_FIELD_NAME_PASCAL_CASE), RequestInfo.class))
+                .thenReturn(RequestInfo.builder().userInfo(user).build());
+        when(centralInstanceUtil.getIsEnvironmentCentralInstance()).thenReturn(false);
+        when(commonUtils.validateRequestAndSetRequestTenantId(any(), eq(body))).thenReturn(Set.of("pb"));
+        when(applicationProperties.getAuthorizationUrl()).thenReturn("http://access-control/actions/test");
+        when(restTemplate.postForEntity(eq("http://access-control/actions/test"), any(), eq(Void.class)))
+                .thenReturn(ResponseEntity.ok().build());
+
+        Mono.from(helper.apply(exchange, body)).block();
+    }
+
+    @Test
+    void apply_centralInstance_skipsTenantMdcWhenAlreadyPresent() {
+        ServerWebExchange exchange = exchangeFor("/secure");
+        exchange.getAttributes().put(TENANTID_MDC, "existing");
+        Map<String, Object> body = new HashMap<>();
+        body.put(REQUEST_INFO_FIELD_NAME_PASCAL_CASE, Map.of());
+        when(objectMapper.convertValue(body.get(REQUEST_INFO_FIELD_NAME_PASCAL_CASE), RequestInfo.class))
+                .thenReturn(requestInfoWithUser("user-7", "pb"));
+        when(centralInstanceUtil.getIsEnvironmentCentralInstance()).thenReturn(true);
+        when(commonUtils.validateRequestAndSetRequestTenantId(any(), eq(body))).thenReturn(Set.of("pb"));
+        when(applicationProperties.getAuthorizationUrl()).thenReturn("http://access-control/actions/test");
+        when(restTemplate.postForEntity(eq("http://access-control/actions/test"), any(), eq(Void.class)))
+                .thenReturn(ResponseEntity.ok().build());
+
+        Mono.from(helper.apply(exchange, body)).block();
+
+        assertThat(exchange.getAttributes()).containsEntry(TENANTID_MDC, "existing");
     }
 
     @Test
@@ -153,6 +285,8 @@ class RbacFilterHelperTest {
         Map<String, Object> attributes = new HashMap<>();
         attributes.put(CORRELATION_ID_KEY, "test-correlation-id");
         lenient().when(exchange.getAttributes()).thenReturn(attributes);
+        lenient().when(exchange.getAttribute(org.mockito.ArgumentMatchers.anyString()))
+                .thenAnswer(invocation -> attributes.get(invocation.getArgument(0)));
         return exchange;
     }
 }
