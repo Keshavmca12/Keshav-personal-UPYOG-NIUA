@@ -22,6 +22,9 @@ import org.egov.access.persistence.repository.rowmapper.ActionValidationRowMappe
 import org.egov.access.persistence.repository.rowmapper.RoleRowMapper;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.jdbc.Sql;
@@ -35,6 +38,20 @@ public class BaseRepositoryTest {
 	private BaseRepository baseRepository;
 
 	@Test
+	@Sql(scripts = { "/sql/clearRole.sql", "/sql/insertRoleData.sql" })
+	public void testRoleFinderLogsWhenDebugEnabled() {
+		Logger logger = (Logger) LoggerFactory.getLogger(BaseRepository.class);
+		Level previous = logger.getLevel();
+		logger.setLevel(Level.DEBUG);
+		try {
+			RoleSearchCriteria roleSearchCriteria = RoleSearchCriteria.builder().codes(Arrays.asList("CITIZEN")).build();
+			baseRepository.run(new RoleFinderQueryBuilder(roleSearchCriteria), new RoleRowMapper());
+		} finally {
+			logger.setLevel(previous);
+		}
+	}
+
+	@Test
 	@Sql(scripts = { "/sql/clearAction.sql", "/sql/clearRole.sql", "/sql/insertActionData.sql",
 			"/sql/insertRoleData.sql" })
 	public void testActionValidationWhenAllowed() {
@@ -44,21 +61,24 @@ public class BaseRepositoryTest {
 
 		ValidateActionQueryBuilder queryBuilder = new ValidateActionQueryBuilder(criteria);
 
-		List<Object> validations = baseRepository.run(queryBuilder, new ActionValidationRowMapper());
+		List<ActionValidation> validations = baseRepository.run(queryBuilder, new ActionValidationRowMapper());
 
-		ActionValidation validation = (ActionValidation) validations.get(0);
-		assert (validation.isAllowed());
+		ActionValidation validation = validations.get(0);
+		org.junit.Assert.assertTrue(validation.isAllowed());
 	}
 
+	@Test
+	@Sql(scripts = { "/sql/clearAction.sql", "/sql/clearRole.sql", "/sql/insertActionData.sql",
+			"/sql/insertRoleData.sql" })
 	public void testActionValidationWhenNotAllowed() {
 		ValidateActionCriteria criteria = ValidateActionCriteria.builder().roleNames(Arrays.asList("Employee"))
 				.tenantId("ap.public").actionUrl("/pgr/receivingmode").build();
 
 		ValidateActionQueryBuilder queryBuilder = new ValidateActionQueryBuilder(criteria);
 
-		List<Object> validations = baseRepository.run(queryBuilder, new ActionValidationRowMapper());
+		List<ActionValidation> validations = baseRepository.run(queryBuilder, new ActionValidationRowMapper());
 
-		ActionValidation validation = (ActionValidation) validations.get(0);
+		ActionValidation validation = validations.get(0);
 		assertFalse(validation.isAllowed());
 	}
 
@@ -68,7 +88,7 @@ public class BaseRepositoryTest {
 		RoleSearchCriteria roleSearchCriteria = RoleSearchCriteria.builder().codes(Arrays.asList("CITIZEN", "EMPLOYEE"))
 				.build();
 		RoleFinderQueryBuilder queryBuilder = new RoleFinderQueryBuilder(roleSearchCriteria);
-		List<Role> roles = (List<Role>) (List<?>) baseRepository.run(queryBuilder, new RoleRowMapper());
+		List<Role> roles = baseRepository.run(queryBuilder, new RoleRowMapper());
 		assertEquals(2, roles.size());
 		assertEquals("Citizen", roles.get(0).getName());
 		assertEquals("Citizen who can raise complaint", roles.get(0).getDescription());
@@ -79,7 +99,7 @@ public class BaseRepositoryTest {
 	public void testRoleFinderWhenNoCodesAreGiven() throws Exception {
 		RoleSearchCriteria roleSearchCriteria = RoleSearchCriteria.builder().build();
 		RoleFinderQueryBuilder queryBuilder = new RoleFinderQueryBuilder(roleSearchCriteria);
-		List<Role> roles = (List<Role>) (List<?>) baseRepository.run(queryBuilder, new RoleRowMapper());
+		List<Role> roles = baseRepository.run(queryBuilder, new RoleRowMapper());
 		assertEquals(3, roles.size());
 		assertEquals("Citizen", roles.get(0).getName());
 		assertEquals("Employee", roles.get(1).getName());
@@ -92,7 +112,7 @@ public class BaseRepositoryTest {
 		ActionSearchCriteria actionSearchCriteria = ActionSearchCriteria.builder().tenantId("ap.public")
 				.roleCodes(Arrays.asList("CITIZEN", "SUPERUSER")).build();
 		ActionFinderQueryBuilder queryBuilder = new ActionFinderQueryBuilder(actionSearchCriteria);
-		List<Action> actions = (List<Action>) (List<?>) baseRepository.run(queryBuilder, new ActionRowMapper());
+		List<Action> actions = baseRepository.run(queryBuilder, new ActionRowMapper());
 		assertEquals(8, actions.size());
 		assertEquals(Long.valueOf(3), actions.get(0).getId());
 		assertEquals("Get ComplaintType by type,count and tenantId", actions.get(0).getName());
