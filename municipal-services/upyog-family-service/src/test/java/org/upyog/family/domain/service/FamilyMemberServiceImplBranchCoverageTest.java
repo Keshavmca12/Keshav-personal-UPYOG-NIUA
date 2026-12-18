@@ -30,9 +30,11 @@ import org.upyog.family.web.contract.Family;
 import org.upyog.family.web.contract.FamilyMember;
 import org.upyog.family.web.contract.JoinFamilyRequest;
 import org.upyog.family.web.contract.LeaveFamilyRequest;
+import org.upyog.family.web.contract.UserDocument;
 import org.upyog.family.web.contract.UserIncomeDetail;
 import org.upyog.family.web.contract.UserProperty;
 import org.upyog.family.web.contract.UserVehicleDetail;
+import org.upyog.family.domain.model.ExitReason;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -243,6 +245,263 @@ class FamilyMemberServiceImplBranchCoverageTest {
     memberService.addMember(request);
     verify(memberAssetService, never()).persistMemberAssets(anyList(), anyString(), any());
   }
+
+    @Test
+    void addMember_enrichesFieldsFromCitizenProfileAndRequest() {
+        CitizenProfile profile = CitizenProfile.builder()
+                .name("FromProfile")
+                .mobileNumber("9000000001")
+                .gender("FEMALE")
+                .dob(1_700_000_000_000L)
+                .photo("photo-url")
+                .uuid("profile-uuid")
+                .build();
+        FamilyMember newMember = FamilyMember.builder()
+                .citizenDetails(profile)
+                .build();
+        AddMemberRequest request = AddMemberRequest.builder()
+                .requestInfo(requestInfo)
+                .familyId("FAM-1")
+                .tenantId("pg.citya")
+                .userUuid("request-uuid")
+                .relationshipWithHead("DAUGHTER")
+                .member(newMember)
+                .build();
+        Family result = memberService.addMember(request);
+        FamilyMember added = result.getMembers().get(1);
+        assertEquals("FromProfile", added.getName());
+        assertEquals("9000000001", added.getMobileNumber());
+        assertEquals("FEMALE", added.getGender());
+        assertEquals("profile-uuid", added.getUserUuid());
+        assertEquals("DAUGHTER", added.getRelationshipWithHead());
+    }
+
+    @Test
+    void addMember_linksExistingMobileProfileWithoutRemoteCreate() {
+        FamilyMember newMember = FamilyMember.builder().mobileNumber("9876543210").name("Linked").build();
+        AddMemberRequest request = AddMemberRequest.builder()
+                .requestInfo(requestInfo)
+                .familyId("FAM-1")
+                .tenantId("pg.citya")
+                .member(newMember)
+                .build();
+        when(userClient.searchUsersByMobile(eq("9876543210"), anyString(), any()))
+                .thenReturn(List.of(CitizenProfile.builder().uuid("existing-uuid").build()));
+        when(familyRepository.findActiveFamilyIdsByMemberUuid("existing-uuid")).thenReturn(Collections.emptyList());
+        memberService.addMember(request);
+        verify(userClient, never()).createCitizenProfile(any(), any());
+        verify(userClient).searchUsersByUuids(anyList(), eq(requestInfo));
+    }
+
+    @Test
+    void addMember_rejectsDuplicateActiveMemberInSameFamily() {
+        activeFamily.getMembers().add(FamilyMember.builder().userUuid("dup").active(true).build());
+        FamilyMember newMember = FamilyMember.builder().mobileNumber("9876543210").build();
+        when(userClient.searchUsersByMobile(anyString(), anyString(), any()))
+                .thenReturn(List.of(CitizenProfile.builder().uuid("dup").build()));
+        when(familyRepository.findActiveFamilyIdsByMemberUuid("dup")).thenReturn(Collections.emptyList());
+        assertThrows(CustomException.class, () -> memberService.addMember(AddMemberRequest.builder()
+                .requestInfo(requestInfo)
+                .familyId("FAM-1")
+                .tenantId("pg.citya")
+                .member(newMember)
+                .build()));
+    }
+
+    @Test
+    void addMember_rejectsMemberActiveInOtherFamily() {
+        FamilyMember newMember = FamilyMember.builder().mobileNumber("9876543210").build();
+        when(userClient.searchUsersByMobile(anyString(), anyString(), any()))
+                .thenReturn(List.of(CitizenProfile.builder().uuid("other-fam-user").build()));
+        when(familyRepository.findActiveFamilyIdsByMemberUuid("other-fam-user")).thenReturn(List.of("FAM-OTHER"));
+        assertThrows(CustomException.class, () -> memberService.addMember(AddMemberRequest.builder()
+                .requestInfo(requestInfo)
+                .familyId("FAM-1")
+                .tenantId("pg.citya")
+                .member(newMember)
+                .build()));
+    }
+
+    @Test
+    void addMember_createCitizenFailureThrows() {
+        when(userClient.searchUsersByMobile(anyString(), anyString(), any())).thenReturn(Collections.emptyList());
+        when(userClient.createCitizenProfile(any(), any())).thenReturn(CitizenProfile.builder().build());
+        assertThrows(CustomException.class, () -> memberService.addMember(AddMemberRequest.builder()
+                .requestInfo(requestInfo)
+                .familyId("FAM-1")
+                .tenantId("pg.citya")
+                .member(FamilyMember.builder().mobileNumber("9876543210").build())
+                .build()));
+    }
+
+    @Test
+    void addMember_verifiedViaMemberFlagWithoutConsentToken() {
+        FamilyMember newMember = FamilyMember.builder()
+                .userUuid("verified-member")
+                .isVerified(true)
+                .build();
+        memberService.addMember(AddMemberRequest.builder()
+                .requestInfo(requestInfo)
+                .familyId("FAM-1")
+                .tenantId("pg.citya")
+                .member(newMember)
+                .build());
+        assertTrue(activeFamily.getMembers().stream()
+                .anyMatch(m -> "verified-member".equals(m.getUserUuid()) && Boolean.TRUE.equals(m.getIsVerified())));
+    }
+
+    @Test
+    void joinFamily_buildJoinedMemberDetailBranches() {
+        FamilyMember details = FamilyMember.builder()
+                .residingInIndia(true)
+                .maritalStatus("MARRIED")
+                .isVoterInState(true)
+                .voterIdNumber("V123")
+                .bankDetails(List.of())
+                .educationalDetails(List.of())
+                .build();
+        JoinFamilyRequest request = JoinFamilyRequest.builder()
+                .requestInfo(requestInfo)
+                .familyId("FAM-1")
+                .tenantId("pg.citya")
+                .applicantUserUuid("joiner-1")
+                .relationshipWithHead("SON")
+                .txnId("DX-TOKEN-LONG-ENOUGH-123456")
+                .member(details)
+                .citizenDetails(CitizenProfile.builder().name("Joiner").build())
+                .vehicles(List.of(UserVehicleDetail.builder().vehicleNumber("DL09XX9999").build()))
+                .build();
+        memberService.joinFamily(request);
+        FamilyMember joined = activeFamily.getMembers().stream()
+                .filter(m -> "joiner-1".equals(m.getUserUuid())).findFirst().orElseThrow();
+        assertEquals("MARRIED", joined.getMaritalStatus());
+        assertEquals(MemberStatus.JOINED, joined.getStatus());
+        assertEquals(1, joined.getVehicles().size());
+    }
+
+    @Test
+    void leaveFamily_appliesExitDateAndCreatesAuditDetails() {
+        activeFamily.getMembers().add(FamilyMember.builder().userUuid("leaver2").active(true).build());
+        Long exitDate = 9_999_999_999L;
+        LeaveFamilyRequest request = LeaveFamilyRequest.builder()
+                .requestInfo(requestInfo)
+                .familyId("FAM-1")
+                .tenantId("pg.citya")
+                .memberUserUuid("leaver2")
+                .exitReason(ExitReason.RELOCATION)
+                .exitDate(exitDate)
+                .build();
+        memberService.leaveFamily(request);
+        FamilyMember leaver = activeFamily.getMembers().stream()
+                .filter(m -> "leaver2".equals(m.getUserUuid())).findFirst().orElseThrow();
+        assertEquals(exitDate, leaver.getExitDate());
+        assertNotNull(leaver.getAuditDetails());
+    }
+
+    @Test
+    void enrichCitizenDemographics_noOpForEmptyInput() {
+        ReflectionTestUtils.invokeMethod(memberService, "enrichCitizenDemographics", (List<Family>) null, requestInfo);
+        ReflectionTestUtils.invokeMethod(memberService, "enrichCitizenDemographics", Collections.emptyList(), requestInfo);
+        Family blankMembers = Family.builder().familyId("F2").members(new ArrayList<>()).build();
+        ReflectionTestUtils.invokeMethod(memberService, "enrichCitizenDemographics", List.of(blankMembers), requestInfo);
+        verify(memberAssetService, never()).enrichFamilyMemberAssets(anyList(), any());
+    }
+
+    @Test
+    void hasDeclaredAssets_coversVehiclesDocumentsAndSpecialAbility() {
+        FamilyMember vehicles = FamilyMember.builder()
+                .vehicles(List.of(UserVehicleDetail.builder().vehicleNumber("X").build()))
+                .build();
+        assertTrue(bool(ReflectionTestUtils.invokeMethod(memberService, "hasDeclaredAssets", vehicles)));
+        FamilyMember docs = FamilyMember.builder()
+                .citizenDetails(CitizenProfile.builder()
+                        .documents(List.of(UserDocument.builder().filestoreId("f").build()))
+                        .build())
+                .build();
+        assertTrue(bool(ReflectionTestUtils.invokeMethod(memberService, "hasDeclaredAssets", docs)));
+        FamilyMember speciallyAbled = FamilyMember.builder()
+                .citizenDetails(CitizenProfile.builder().isSpeciallyAbled(true).build())
+                .build();
+        assertTrue(bool(ReflectionTestUtils.invokeMethod(memberService, "hasDeclaredAssets", speciallyAbled)));
+    }
+
+    @Test
+    void addMember_partialCitizenProfileOnlyFillsMissingDemographics() {
+        CitizenProfile profile = CitizenProfile.builder()
+                .name("OnlyName")
+                .build();
+        FamilyMember newMember = FamilyMember.builder()
+                .userUuid("prefilled-uuid")
+                .mobileNumber("9111111111")
+                .gender("MALE")
+                .citizenDetails(profile)
+                .build();
+        AddMemberRequest request = AddMemberRequest.builder()
+                .requestInfo(requestInfo)
+                .familyId("FAM-1")
+                .tenantId("pg.citya")
+                .member(newMember)
+                .build();
+        memberService.addMember(request);
+        FamilyMember added = activeFamily.getMembers().get(1);
+        assertEquals("OnlyName", added.getName());
+        assertEquals("9111111111", added.getMobileNumber());
+    }
+
+    @Test
+    void addMember_usesSystemActorWhenRequestInfoMissing() {
+        FamilyMember newMember = FamilyMember.builder().userUuid("sys-member").build();
+        memberService.addMember(AddMemberRequest.builder()
+                .familyId("FAM-1")
+                .tenantId("pg.citya")
+                .member(newMember)
+                .build());
+        assertEquals(FamilyConstants.SYSTEM_USER, activeFamily.getMembers().get(1).getAuditDetails().getCreatedBy());
+    }
+
+    @Test
+    void addMember_initializesNullMemberListOnFamily() {
+        activeFamily.setMembers(null);
+        FamilyMember newMember = FamilyMember.builder().userUuid("first-member").build();
+        memberService.addMember(AddMemberRequest.builder()
+                .requestInfo(requestInfo)
+                .familyId("FAM-1")
+                .tenantId("pg.citya")
+                .member(newMember)
+                .build());
+        assertEquals(1, activeFamily.getMembers().size());
+    }
+
+    @Test
+    void joinFamily_withoutAssetsSkipsAssetPersist() {
+        activeFamily.setMembers(null);
+        JoinFamilyRequest request = JoinFamilyRequest.builder()
+                .requestInfo(requestInfo)
+                .familyId("FAM-1")
+                .tenantId("pg.citya")
+                .applicantUserUuid("join-light")
+                .relationshipWithHead("SON")
+                .txnId("TXN")
+                .build();
+        memberService.joinFamily(request);
+        verify(memberAssetService, never()).persistMemberAssets(anyList(), anyString(), any());
+        assertEquals(1, activeFamily.getMembers().size());
+    }
+
+    @Test
+    void serviceWithoutAssetService_skipsAssetEnrichment() {
+        FamilyMemberServiceImpl bare = new FamilyMemberServiceImpl(
+                familyRepository, addMemberValidator, joinFamilyValidator, leaveFamilyValidator,
+                userClient, kafkaProducer, configuration);
+        FamilyMember newMember = FamilyMember.builder().userUuid("no-asset").build();
+        bare.addMember(AddMemberRequest.builder()
+                .requestInfo(requestInfo)
+                .familyId("FAM-1")
+                .tenantId("pg.citya")
+                .member(newMember)
+                .build());
+        verify(memberAssetService, never()).persistMemberAssets(anyList(), anyString(), any());
+    }
 
     private static boolean bool(Object result) {
         return Boolean.TRUE.equals(result);
