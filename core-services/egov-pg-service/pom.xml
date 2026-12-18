@@ -337,9 +337,6 @@
                       <minimum>${jacoco.branch.coverage.ratio}</minimum>
                     </limit>
                   </limits>
-                  <excludes>
-                    <exclude>org.egov.pg.Main</exclude>
-                  </excludes>
                 </rule>
               </rules>
             </configuration>

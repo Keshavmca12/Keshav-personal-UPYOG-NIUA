@@ -36,15 +36,15 @@ The TypeScript declaration generator runs at **`prepare-package`** (after tests)
 | Line    | `jacoco.line.coverage.ratio` (default **1.0**)   | 100% per class |
 | Branch  | `jacoco.branch.coverage.ratio` (default **1.0**) | 100% per class |
 
-`org.egov.pg.Main` is excluded from the check rule (Spring Boot bootstrap only).
+`org.egov.pg.Main` is included in the JaCoCo class gate (`MainTest` mocks `SpringApplication.run`).
 
-Latest `mvn clean verify -DforkCount=1`: **1146** tests, all coverage checks met.
+Latest `mvn clean verify -DforkCount=1`: **1148** tests, all coverage checks met (module line **100%**, branch **100%**, including `Main`).
 
 ## Coverage gaps (intentional / hard to test in E2E)
 
-JaCoCo gates every production class except `Main`. These areas still need real integrations or merchant sandboxes for full confidence:
+JaCoCo enforces **100% per class** on all production types. These areas still need real integrations or merchant sandboxes for full confidence beyond unit coverage:
 
-- **`org.egov.pg.Main`** — application entrypoint; excluded from JaCoCo gate.
+- **`org.egov.pg.Main`** — bootstrap is covered via `MainTest` (mocked `SpringApplication.run`); no full Spring context in unit tests.
 - **Lombok-generated `equals` / `hashCode` branches** on large collection DTOs — covered by reflective/parameterized tests for JaCoCo; edge cases in production graphs may still differ.
 - **Paytm gateway** — paths that call Paytm checksum libraries and live redirect URLs without a full merchant sandbox.
 - **NTT / Atom crypto** (`AtomEncryption`, `AuthEncryption`, `Hex`, `NttdataUtils`) — provider-specific cipher branches and failure modes; critical paths have unit tests with fixed vectors.
