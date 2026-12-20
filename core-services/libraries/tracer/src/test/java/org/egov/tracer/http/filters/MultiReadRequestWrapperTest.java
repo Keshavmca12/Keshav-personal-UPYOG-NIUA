@@ -51,4 +51,14 @@ class MultiReadRequestWrapperTest {
         stream.setReadListener(listener);
         verifyNoInteractions(listener);
     }
+
+    @Test
+    void isFinishedFalseWhenNoBytesAvailable() throws IOException {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setContent(new byte[0]);
+        MultiReadRequestWrapper wrapper = new MultiReadRequestWrapper(request);
+        MultiReadRequestWrapper.CachedServletInputStream stream =
+                (MultiReadRequestWrapper.CachedServletInputStream) wrapper.getInputStream();
+        assertFalse(stream.isFinished());
+    }
 }

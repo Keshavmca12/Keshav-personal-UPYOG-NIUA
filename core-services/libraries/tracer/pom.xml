@@ -24,8 +24,8 @@
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
     <java.version>17</java.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <jacoco.line.coverage>0.99</jacoco.line.coverage>
-    <jacoco.branch.coverage>0.72</jacoco.branch.coverage>
+    <jacoco.line.coverage>1.00</jacoco.line.coverage>
+    <jacoco.branch.coverage>1.00</jacoco.branch.coverage>
   </properties>
   <dependencies>
     <dependency>

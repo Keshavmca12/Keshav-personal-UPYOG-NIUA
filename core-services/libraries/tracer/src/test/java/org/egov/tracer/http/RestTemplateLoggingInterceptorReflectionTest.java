@@ -38,6 +38,10 @@ class RestTemplateLoggingInterceptorReflectionTest {
         textRequest.getHeaders().setContentType(MediaType.TEXT_PLAIN);
         logResponse.invoke(interceptor, response, textRequest);
 
+        props.setRestTemplateDetailedLoggingEnabled(false);
+        RestTemplateLoggingInterceptor plain = new RestTemplateLoggingInterceptor(props);
+        logResponse.invoke(plain, response, jsonRequest);
+
         Method getBodyString = RestTemplateLoggingInterceptor.class.getDeclaredMethod(
                 "getBodyString", ClientHttpResponse.class);
         getBodyString.setAccessible(true);
