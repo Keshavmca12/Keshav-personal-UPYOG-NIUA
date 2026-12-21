@@ -733,4 +733,60 @@ class UserServiceTest {
                 .roles(Set.of(Role.builder().code("CITIZEN").build()))
                 .build();
     }
+
+    @Test
+    void isCallerCitizen_citizenInDatabase_returnsTrue() {
+        when(userRepository.findAll(any())).thenReturn(Collections.singletonList(
+                storedUser("alice", UserType.CITIZEN)));
+
+        assertThat(userService.isCallerCitizen(RequestInfo.builder()
+                .userInfo(org.egov.common.contract.request.User.builder().uuid("uuid-1").type("EMPLOYEE").build())
+                .build())).isTrue();
+    }
+
+    @Test
+    void isCallerCitizen_noDbUser_fallsBackToTokenType() {
+        when(userRepository.findAll(any())).thenReturn(Collections.emptyList());
+
+        assertThat(userService.isCallerCitizen(RequestInfo.builder()
+                .userInfo(org.egov.common.contract.request.User.builder().uuid("missing").type("CITIZEN").build())
+                .build())).isTrue();
+    }
+
+    @Test
+    void resetFailedLoginAttempts_authUserAccount_resetsByUuid() {
+        userService.resetFailedLoginAttempts(
+                org.egov.user.web.contract.auth.User.builder().uuid("uuid-actor").build());
+
+        verify(userRepository).resetFailedLoginAttemptsForUser("uuid-actor");
+    }
+
+    @Test
+    void updateAddress_validRequest_softUpdatesAddress() {
+        userConfiguration.setAddressMandatoryFieldsEnabled(false);
+        Address existing = Address.builder()
+                .id(10L)
+                .userId(5L)
+                .tenantId("pb")
+                .city("Old City")
+                .build();
+        Address update = Address.builder()
+                .id(10L)
+                .userId(5L)
+                .tenantId("pb")
+                .city("New City")
+                .build();
+        Address saved = Address.builder().id(11L).userId(5L).tenantId("pb").city("New City").build();
+        when(addressRepository.getAddressV2(any())).thenReturn(Collections.singletonList(existing));
+        when(encryptionDecryptionUtil.encryptObject(any(Address.class), anyString(), eq(Address.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(addressRepository.createAddressV2(any(), eq(5L), eq("pb"))).thenReturn(saved);
+        when(encryptionDecryptionUtil.decryptObject(eq(saved), anyString(), eq(Address.class), eq(null)))
+                .thenReturn(saved);
+
+        Address result = userService.updateAddress(update);
+
+        assertThat(result.getCity()).isEqualTo("New City");
+        verify(addressRepository).updateAddressV2(10L, 5L, org.egov.user.domain.service.utils.UserConstants.ADDRESS_INACTIVE_STATUS);
+    }
 }
