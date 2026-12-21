@@ -12,6 +12,6 @@ Issues intentionally not fixed because they would break the public JSON/API cont
 | java:S5804 | `SecureUser` constructor | Standard Spring `UsernameNotFoundException` on missing principal. |
 | java:S6437 | Hardcoded passwords in security test configuration | Dev-only OAuth client fixtures; rotate via deployment secrets separately. |
 
-## JaCoCo instrumentation exclusions (`pom.xml`)
+## JaCoCo (`pom.xml`)
 
-The verify goal enforces **100% line and branch** coverage on all non-excluded bytecode. Repositories, OAuth server, multiauth/address/document orchestration, profile controllers, and Lombok-heavy identity DTOs stay excluded (see `jacoco-maven-plugin` `<excludes>`). They are covered indirectly via controller/unit tests and offline smoke contract checks documented under `core-services/core-smoke-tests`.
+The verify goal enforces **100% line and branch** on the **full module bundle** (no class/package instrumentation excludes). Remaining uncovered bytecode is tracked via `mvn clean test jacoco:report` and closed with Mockito-based unit tests (mock JDBC/Kafka/HTTP), documented in PR #27.
