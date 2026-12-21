@@ -201,7 +201,7 @@ public class FamilyValidator {
         String headRelationship = headMember.getRelationshipWithHead();
         if (StringUtils.isNotBlank(headRelationship)) {
             String normalizedHeadRel = headRelationship.trim().toUpperCase();
-            if (!FamilyConstants.RELATIONSHIP_SELF.equals(normalizedHeadRel) && !FamilyConstants.RELATIONSHIP_HEAD_LEGACY.equals(normalizedHeadRel)) {
+            if (!FamilyConstants.RELATIONSHIP_SELF.equals(normalizedHeadRel) && !FamilyConstants.RELATIONSHIP_HEAD.equals(normalizedHeadRel)) {
                 log.warn("[UPYOG-FAMILY-VALIDATOR] Head of Family relationship should be 'SELF', got: {}", headRelationship);
             }
         }
@@ -531,7 +531,7 @@ public class FamilyValidator {
                 // Fix for PR Comment #12 (FamilyServiceImpl.java:394):
                 // HoF relationship was renamed from 'HEAD' to 'SELF' to match active MDMS taxonomy.
                 // Normalize legacy 'HEAD' to 'SELF' for HoF before MDMS validation so existing records/payloads do not fail.
-                if (Boolean.TRUE.equals(member.getIsHead()) && FamilyConstants.RELATIONSHIP_HEAD_LEGACY.equalsIgnoreCase(member.getRelationshipWithHead())) {
+                if (Boolean.TRUE.equals(member.getIsHead()) && FamilyConstants.RELATIONSHIP_HEAD.equalsIgnoreCase(member.getRelationshipWithHead())) {
                     log.info("[UPYOG-FAMILY-VALIDATOR] Normalizing legacy HoF relationship 'HEAD' to 'SELF' on update for userUuid: {}",
                             member.getUserUuid());
                     member.setRelationshipWithHead(FamilyConstants.RELATIONSHIP_SELF);

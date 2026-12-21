@@ -57,8 +57,7 @@ public final class FamilyConstants {
      */
     @Deprecated(since = "1.0.0", forRemoval = true)
     public static final String RELATIONSHIP_HEAD = "HEAD";
-    /** Legacy MDMS relationship code superseded by {@link #RELATIONSHIP_SELF}. */
-    public static final String RELATIONSHIP_HEAD_LEGACY = "HEAD";
+    public static final String RELATIONSHIP_MEMBER = "MEMBER";
     public static final String RELATIONSHIP_SPOUSE = "SPOUSE";
     public static final String RELATIONSHIP_SON = "SON";
     public static final String RELATIONSHIP_DAUGHTER = "DAUGHTER";
