@@ -20,6 +20,11 @@ public class ErrorQueueProducer {
     private final TracerProperties tracerProperties;
     private final ObjectMapperFactory objectMapperFactory;
 
+    /**
+     * @param kafkaTemplate        template used to publish tracer error payloads
+     * @param tracerProperties     tracer configuration including the errors topic name
+     * @param objectMapperFactory  factory for serializing error detail DTOs
+     */
     public ErrorQueueProducer(
             KafkaTemplate<String, Object> kafkaTemplate,
             TracerProperties tracerProperties,

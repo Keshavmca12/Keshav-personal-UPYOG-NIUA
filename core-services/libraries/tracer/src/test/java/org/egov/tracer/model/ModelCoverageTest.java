@@ -29,6 +29,18 @@ class ModelCoverageTest {
     }
 
     @Test
+    void customExceptionSetters() {
+        CustomException ex = new CustomException();
+        ex.setCode("GATEWAY");
+        ex.setMessage("gateway message");
+        Map<String, String> errors = Map.of("field", "invalid");
+        ex.setErrors(errors);
+        assertEquals("GATEWAY", ex.getCode());
+        assertEquals("gateway message", ex.getMessage());
+        assertEquals(errors, ex.getErrors());
+    }
+
+    @Test
     void serviceCallException() {
         ServiceCallException ex = new ServiceCallException("{\"Errors\":[]}");
         assertEquals("{\"Errors\":[]}", ex.getError());

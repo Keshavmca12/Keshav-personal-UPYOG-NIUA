@@ -62,6 +62,10 @@ public class ExceptionAdvise {
     private final ErrorQueueProducer errorQueueProducer;
     private final TracerProperties tracerProperties;
 
+    /**
+     * @param errorQueueProducer publishes structured error payloads to Kafka when enabled
+     * @param tracerProperties   tracer feature flags and error-publishing settings
+     */
     public ExceptionAdvise(ErrorQueueProducer errorQueueProducer, TracerProperties tracerProperties) {
         this.errorQueueProducer = errorQueueProducer;
         this.tracerProperties = tracerProperties;
@@ -96,6 +100,11 @@ public class ExceptionAdvise {
         return new ResponseEntity<>(errorRes, HttpStatus.BAD_REQUEST);
     }
 
+    /**
+     * Maps known exception types to {@link ErrorRes} entries or an early HTTP response.
+     *
+     * @return a response to return immediately, or empty when the caller should continue default handling
+     */
     private Optional<ResponseEntity<Object>> handleTypedException(
             HttpServletRequest request,
             Exception ex,
@@ -156,6 +165,9 @@ public class ExceptionAdvise {
         return Optional.empty();
     }
 
+    /**
+     * Forwards {@link ServiceCallException} errors to the client as the original downstream JSON body.
+     */
     private Optional<ResponseEntity<Object>> handleServiceCallException(
             HttpServletRequest request,
             Exception ex,
@@ -172,6 +184,9 @@ public class ExceptionAdvise {
         return Optional.of(new ResponseEntity<>(linkedHashMap, HttpStatus.BAD_REQUEST));
     }
 
+    /**
+     * Converts Jackson JSON parse/mapping failures into tracer {@link Error} entries.
+     */
     private void populateJsonReadErrors(HttpMessageNotReadableException ex, List<Error> errors) {
         Error err = new Error();
         String message = ex.getMessage();
@@ -198,6 +213,9 @@ public class ExceptionAdvise {
         errors.add(err);
     }
 
+    /**
+     * Builds a user-facing message for {@link JsonMappingException} causes when field/type hints are present.
+     */
     private String resolveJsonMappingMessage(String message) {
         Matcher fieldMatcher = JSON_MAPPING_FIELD_PATTERN.matcher(message);
         if (fieldMatcher.find()) {
@@ -209,6 +227,9 @@ public class ExceptionAdvise {
         return "Failed to deserialize certain JSON fields";
     }
 
+    /**
+     * Adds a generic server error when no more specific mapping was produced.
+     */
     private void applyDefaultErrorIfNeeded(HttpServletRequest request, Exception ex, ErrorRes errorRes) {
         if (errorRes.getErrors() == null || errorRes.getErrors().isEmpty()) {
             String exceptionName = ex.getClass().getSimpleName();
@@ -221,6 +242,9 @@ public class ExceptionAdvise {
         }
     }
 
+    /**
+     * Optionally attaches a full stack trace to the first error when {@code tracer.errors.provideExceptionInDetails} is enabled.
+     */
     private void enrichErrorDescriptions(Exception ex, ErrorRes errorRes) {
         if (provideExceptionInDetails && errorRes.getErrors() != null && !errorRes.getErrors().isEmpty()) {
             StringWriter sw = new StringWriter();
@@ -231,6 +255,9 @@ public class ExceptionAdvise {
         }
     }
 
+    /**
+     * Reads the cached request body when the request was wrapped by {@link MultiReadRequestWrapper}.
+     */
     private static String readRequestBody(HttpServletRequest request) {
         try {
             if (request instanceof MultiReadRequestWrapper) {
@@ -341,6 +368,9 @@ public class ExceptionAdvise {
         publishToErrorQueue(body, ex, source, errorRes, isJsonContentType);
     }
 
+    /**
+     * Builds and sends an {@link ErrorQueueContract} when error publishing is enabled in tracer properties.
+     */
     private void publishToErrorQueue(
             String body, Exception ex, String source, ErrorRes errorRes, boolean isJsonContentType) {
         if (!tracerProperties.isErrorsPublish()) {

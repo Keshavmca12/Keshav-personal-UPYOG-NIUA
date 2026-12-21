@@ -39,6 +39,16 @@ public class RestTemplateLoggingInterceptor implements ClientHttpRequestIntercep
         this.tracerProperties = tracerProperties;
     }
 
+    /**
+     * Intercepts outbound RestTemplate calls to propagate correlation and tenant headers from MDC
+     * and to log request/response details when enabled in {@link TracerProperties}.
+     *
+     * @param request   outbound HTTP request
+     * @param body      request body bytes
+     * @param execution executes the underlying HTTP call
+     * @return the HTTP response from the downstream service
+     * @throws IOException if the exchange fails
+     */
     @Override
     public ClientHttpResponse intercept(HttpRequest request, byte[] body, ClientHttpRequestExecution execution)
             throws IOException {

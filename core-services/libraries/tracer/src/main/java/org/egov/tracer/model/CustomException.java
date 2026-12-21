@@ -1,34 +1,50 @@
 package org.egov.tracer.model;
 
 import lombok.Getter;
+import lombok.Setter;
 
 import java.util.Map;
 
+/**
+ * Application exception with an optional error code, message, and field-level error map.
+ * Exposes Lombok-generated setters so downstream services (for example API gateway) can
+ * populate fields after construction.
+ */
+@Setter
 @Getter
 public class CustomException extends RuntimeException {
 
     private static final long serialVersionUID = 8859144435338793971L;
 
-    private final String code;
-    private final String message;
-    private final Map<String, String> errors;
+    private String code;
+    private String message;
+    private Map<String, String> errors;
 
+    /** Creates an empty exception; use setters to populate fields. */
     public CustomException() {
-        this(null, null, null);
+        super();
     }
 
+    /**
+     * Creates an exception with the given code and message.
+     *
+     * @param code    application-specific error code
+     * @param message human-readable error message
+     */
     public CustomException(String code, String message) {
-        this(code, message, null);
-    }
-
-    public CustomException(Map<String, String> errors) {
-        this(null, errors != null ? errors.toString() : null, errors);
-    }
-
-    private CustomException(String code, String message, Map<String, String> errors) {
-        super(message);
+        super();
         this.code = code;
         this.message = message;
+    }
+
+    /**
+     * Creates an exception from a map of error keys to messages.
+     *
+     * @param errors map of errors; {@link #message} is derived from {@link Map#toString()} when non-null
+     */
+    public CustomException(Map<String, String> errors) {
+        super();
+        this.message = errors != null ? errors.toString() : null;
         this.errors = errors;
     }
 }

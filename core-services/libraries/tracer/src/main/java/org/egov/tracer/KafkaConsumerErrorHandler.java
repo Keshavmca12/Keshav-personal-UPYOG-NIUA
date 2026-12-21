@@ -21,6 +21,9 @@ public class KafkaConsumerErrorHandler extends DefaultErrorHandler {
     @Value("${tracer.errorsPublish}")
     private boolean sendErrorsToKafka;
 
+    /**
+     * @param exceptionAdvise tracer error handler used to publish consumer failures when configured
+     */
     public KafkaConsumerErrorHandler(ExceptionAdvise exceptionAdvise) {
         this.exceptionAdvise = exceptionAdvise;
     }

@@ -12,6 +12,9 @@ public class ServiceCallException extends RuntimeException {
     private static final long serialVersionUID = 1L;
     private final String error;
 
+    /**
+     * Creates an exception with no downstream error payload (for frameworks that require a no-arg constructor).
+     */
     public ServiceCallException() {
         this.error = null;
     }
