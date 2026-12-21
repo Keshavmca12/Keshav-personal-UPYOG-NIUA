@@ -25,6 +25,8 @@ public class TransactionQueryBuilderTest {
 
         String query = TransactionQueryBuilder.getPaymentSearchQueryByCreatedTimeRange(criteria, params);
 
+        assertTrue(query.contains("dump.txn_response"));
+        assertTrue(query.contains("LEFT JOIN eg_pg_transactions_dump dump"));
         assertTrue(query.contains("WHERE"));
         assertTrue(query.contains("pg.tenant_id = ?"));
         assertTrue(query.contains("order by pg.created_time desc"));

@@ -203,6 +203,75 @@ public class RedirectControllerReflectionTest {
         form.add("originalreturnurl", "https://example.org/paygov");
         HttpHeaders headers = invokeBuildRedirectHeaders(form, "https://example.org/paygov", "TXN", "PAYGOV");
         assertNotNull(headers.getLocation());
+        String location = headers.getLocation().toString();
+        assertTrue(location.startsWith("https://example.org/paygov"));
+        assertTrue(location.contains("eg_pg_txnid=TXN"));
+        assertEquals(1, location.split("eg_pg_txnid=").length - 1);
+    }
+
+    @Test
+    public void resolveTxnIdFromIciciMerchantTxnNoTest() throws Exception {
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        form.add("merchantTxnNo", "ICICI_TXN_1");
+        assertEquals("ICICI_TXN_1", invokeResolveTxnId(form, null, null, null));
+    }
+
+    @Test
+    public void buildRedirectHeadersIciciAppendsTxnIdAndStripsGatewayFieldsTest() throws Exception {
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        form.add("secureHash", "hash");
+        form.add("merchantId", "mid");
+        form.add("merchantTxnNo", "ICICI_TXN");
+        HttpHeaders headers = invokeBuildRedirectHeaders(form, "https://example.org/icici/callback", "ICICI_TXN",
+                "ICICI");
+        assertNotNull(headers.getLocation());
+        String location = headers.getLocation().toString();
+        assertTrue(location.contains("eg_pg_txnid=ICICI_TXN"));
+        assertTrue(!location.contains("secureHash"));
+        assertTrue(!location.contains("merchantTxnNo"));
+    }
+
+    @Test
+    public void buildRedirectHeadersIciciUsesDefaultWhenReturnUrlMissingTest() throws Exception {
+        HttpHeaders headers = invokeBuildRedirectHeaders(new LinkedMultiValueMap<>(), null, "ICICI_TXN", "ICICI");
+        assertNotNull(headers.getLocation());
+        assertTrue(headers.getLocation().toString().contains("citizen"));
+    }
+
+    @Test
+    public void buildRedirectHeadersIciciSkipsTxnAppendWhenAlreadyPresentTest() throws Exception {
+        String returnUrl = "https://example.org/icici?eg_pg_txnid=ALREADY";
+        HttpHeaders headers = invokeBuildRedirectHeaders(new LinkedMultiValueMap<>(), returnUrl, "ICICI_TXN", "icici");
+        assertEquals(returnUrl, headers.getLocation().toString());
+    }
+
+    @Test
+    public void buildRedirectHeadersIciciKeepsReturnUrlWhenTxnIdMissingTest() throws Exception {
+        String returnUrl = "https://example.org/icici/callback";
+        HttpHeaders headers = invokeBuildRedirectHeaders(new LinkedMultiValueMap<>(), returnUrl, null, "ICICI");
+        assertEquals(returnUrl, headers.getLocation().toString());
+    }
+
+    @Test
+    public void buildRedirectHeadersIciciUsesQuestionMarkWhenReturnUrlHasNoQueryTest() throws Exception {
+        String returnUrl = "https://example.org/icici/callback";
+        HttpHeaders headers = invokeBuildRedirectHeaders(new LinkedMultiValueMap<>(), returnUrl, "TXN_Q", "ICICI");
+        assertEquals("https://example.org/icici/callback?eg_pg_txnid=TXN_Q", headers.getLocation().toString());
+    }
+
+    @Test
+    public void buildRedirectHeadersIciciUsesAmpersandWhenReturnUrlHasQueryTest() throws Exception {
+        String returnUrl = "https://example.org/icici/callback?foo=1";
+        HttpHeaders headers = invokeBuildRedirectHeaders(new LinkedMultiValueMap<>(), returnUrl, "TXN_A", "ICICI");
+        assertEquals("https://example.org/icici/callback?foo=1&eg_pg_txnid=TXN_A", headers.getLocation().toString());
+    }
+
+    @Test
+    public void buildRedirectHeadersPaygovOmitsTxnIdWhenTxnIdNullTest() throws Exception {
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        HttpHeaders headers = invokeBuildRedirectHeaders(form, "https://example.org/paygov", null, "PAYGOV");
+        assertNotNull(headers.getLocation());
+        assertTrue(!headers.getLocation().toString().contains("eg_pg_txnid"));
     }
 
     @Test

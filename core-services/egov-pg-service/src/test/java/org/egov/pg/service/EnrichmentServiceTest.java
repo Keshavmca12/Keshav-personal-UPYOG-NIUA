@@ -25,8 +25,6 @@ import org.egov.pg.web.models.TransactionCriteria;
 import org.egov.tracer.model.CustomException;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnitRunner;
-import org.springframework.test.util.ReflectionTestUtils;
-
 import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.HashMap;
@@ -57,8 +55,8 @@ public class EnrichmentServiceTest {
     @Before
     public void setUp() {
         objectMapper = new ObjectMapper();
-        enrichmentService = new EnrichmentService(idGenService, bankAccountRepository, objectMapper, userService);
-        ReflectionTestUtils.setField(enrichmentService, "transactionRepository", transactionRepository);
+        enrichmentService = new EnrichmentService(idGenService, bankAccountRepository, objectMapper, userService,
+                transactionRepository);
     }
 
     @Test

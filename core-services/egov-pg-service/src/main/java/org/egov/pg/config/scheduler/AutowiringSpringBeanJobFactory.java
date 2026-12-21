@@ -13,6 +13,7 @@ public final class AutowiringSpringBeanJobFactory extends SpringBeanJobFactory i
 
     @Override
     public void setApplicationContext(final ApplicationContext context) {
+        super.setApplicationContext(context);
         beanFactory = context.getAutowireCapableBeanFactory();
     }
 

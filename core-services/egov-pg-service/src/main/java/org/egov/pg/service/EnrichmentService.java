@@ -58,12 +58,12 @@ public class EnrichmentService {
     private TransactionRepository transactionRepository;
 
     EnrichmentService(IdGenService idGenService, BankAccountRepository bankAccountRepository, ObjectMapper objectMapper,
-            UserService userService) {
+            UserService userService, TransactionRepository transactionRepository) {
         this.idGenService = idGenService;
         this.bankAccountRepository = bankAccountRepository;
         this.objectMapper = objectMapper;
         this.userService = userService;
-        this.transactionRepository=transactionRepository;
+        this.transactionRepository = transactionRepository;
     }
 
     void enrichCreateTransaction(TransactionRequest transactionRequest) {

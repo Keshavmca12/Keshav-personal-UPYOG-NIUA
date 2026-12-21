@@ -48,7 +48,7 @@ import lombok.extern.slf4j.Slf4j;
 public class PayGovGateway implements Gateway {
 
     private static final String unableToFetchStatusFromPayGovGateway = "Unable to fetch status from PayGov gateway";
-    private static final String unableToFetchStatus = "unableToFetchStatus";
+    private static final String unableToFetchStatus = "UNABLE_TO_FETCH_STATUS";
     private static final String gatewayName = "paygov";
     private static final String txInputLogPrefix = "tx input ";
     private static final String fieldSeparator = "|";
@@ -324,7 +324,7 @@ public class PayGovGateway implements Gateway {
             String requestmsg =fieldSeparator+ paygovMerchantId +fieldSeparator+currentStatus.getTxnId();
             params.add(requestMsgKey, requestmsg);
             HttpEntity<MultiValueMap<String, String>> entity = new HttpEntity<>(params, headers);
-            log.debug("Auth Info : "+ authStr);
+            log.debug("Calling PayGov status API for txnId={}", currentStatus.getTxnId());
             log.debug("requestmsg : "+ requestmsg);
             // make a request
             ResponseEntity<String> response = restTemplate.exchange(gatewayTransactionStatusUrl, HttpMethod.POST, entity, String.class);

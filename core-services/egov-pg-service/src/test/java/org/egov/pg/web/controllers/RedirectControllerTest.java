@@ -51,6 +51,21 @@ public class RedirectControllerTest {
     }
 
     @Test
+    public void redirectIciciResolvesMerchantTxnNoTest() throws Exception {
+        Transaction txn = Transaction.builder().txnId("ICICI_TXN").gateway("ICICI").build();
+        when(transactionService.getTransactions(any(TransactionCriteria.class))).thenReturn(Collections.singletonList(txn));
+
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        form.add("merchantTxnNo", "ICICI_TXN");
+        form.add("originalreturnurl", "https://example.org/icici/return");
+
+        mockMvc.perform(post("/transaction/v1/_redirect")
+                        .params(form)
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED))
+                .andExpect(status().isFound());
+    }
+
+    @Test
     public void redirectResolvesTxnIdFromFormDataForPaygov() throws Exception {
         Transaction txn = Transaction.builder().txnId("TXN1").gateway("PAYGOV").build();
         when(transactionService.getTransactions(any(TransactionCriteria.class))).thenReturn(Collections.singletonList(txn));

@@ -53,7 +53,7 @@ class PayGovUtils {
 
     public static String generateCRC32Checksum(String message, String secretKey) {
         String msg = message + "|" + secretKey;
-        log.debug("Input Key : {}", msg);
+        log.debug("Computing PayGov CRC32 checksum for message length={}", message.length());
         byte[] bytes = msg.getBytes(StandardCharsets.UTF_8);
         Checksum checksum = new CRC32();
         checksum.update(bytes, 0, bytes.length);

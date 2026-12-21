@@ -24,7 +24,7 @@ public class AtomSignature {
 			log.debug("String ={}", sb);
 			resp = byteToHexString(encodeWithHMACSHA2(sb.toString(), hashKey));
 		} catch (Exception e) {
-			log.warn("Unable to encode value with key :{} and input :{}", hashKey, sb, e);
+			log.warn("Unable to encode Atom signature (input length={})", sb.length(), e);
 		}
 		return resp;
 	}

@@ -27,9 +27,13 @@ public class RedirectController {
 
     private static final String GATEWAY_PAYGOV = "PAYGOV";
     private static final String GATEWAY_NTTDATA = "NTTDATA";
+    private static final String GATEWAY_ICICI = "ICICI";
     private static final String EG_PG_TXN_ID_PARAM = "eg_pg_txnid";
     private static final String ENC_DATA_PARAM = "encData";
     private static final String MERCH_ID_PARAM = "merchId";
+    private static final String MERCHANT_TXN_NO_PARAM = "merchantTxnNo";
+    private static final String SECURE_HASH_PARAM = "secureHash";
+    private static final String MERCHANT_ID_PARAM = "merchantId";
 
     @Value("${egov.default.citizen.url}")
     private String defaultURL;
@@ -83,6 +87,12 @@ public class RedirectController {
         } else if (returnURL != null && returnURL.contains(PgConstants.PG_TXN_IN_LABEL) && txnId == null) {
             txnId = returnURL.split(PgConstants.PG_TXN_IN_LABEL + "=")[1];
         }
+
+        // ICICI posts txnId as merchantTxnNo in form data, not as eg_pg_txnid
+        if (txnId == null && formData.get(MERCHANT_TXN_NO_PARAM) != null) {
+            txnId = formData.get(MERCHANT_TXN_NO_PARAM).get(0);
+            log.info("txnId resolved from ICICI merchantTxnNo: {}", txnId);
+        }
         return txnId;
     }
 
@@ -103,12 +113,11 @@ public class RedirectController {
                                              String gateway) {
         HttpHeaders httpHeaders = new HttpHeaders();
         if (gateway != null && gateway.equalsIgnoreCase(GATEWAY_PAYGOV)) {
-            String redirectTarget = returnURL;
-            if (returnURL != null) {
-                redirectTarget = returnURL + "&" + EG_PG_TXN_ID_PARAM + "=" + txnId;
-            }
             formData.remove(returnUrlKey);
-            formData.add(EG_PG_TXN_ID_PARAM, txnId);
+            if (txnId != null) {
+                formData.add(EG_PG_TXN_ID_PARAM, txnId);
+            }
+            String redirectTarget = returnURL != null ? returnURL : defaultURL;
             httpHeaders.setLocation(UriComponentsBuilder.fromHttpUrl(redirectTarget)
                     .queryParams(formData).build().encode().toUri());
         } else if (gateway != null && gateway.equalsIgnoreCase(GATEWAY_NTTDATA)) {
@@ -125,6 +134,26 @@ public class RedirectController {
 
             httpHeaders.setLocation(UriComponentsBuilder.fromHttpUrl(redirectTarget)
                     .queryParams(formData).build().encode().toUri());
+        } else if (gateway != null && gateway.equalsIgnoreCase(GATEWAY_ICICI)) {
+            String redirectTarget;
+            if (returnURL != null) {
+                redirectTarget = returnURL;
+                if (txnId != null && !returnURL.contains(EG_PG_TXN_ID_PARAM)) {
+                    redirectTarget = returnURL + (returnURL.contains("?") ? "&" : "?") + EG_PG_TXN_ID_PARAM + "="
+                            + txnId;
+                }
+                log.info("returnUrl in ICICI redirect::::{}", redirectTarget);
+            } else {
+                redirectTarget = defaultURL;
+                log.info("returnUrl is null in ICICI redirect, using default::::{}", defaultURL);
+            }
+            formData.remove(returnUrlKey);
+            formData.remove(SECURE_HASH_PARAM);
+            formData.remove(MERCHANT_ID_PARAM);
+            formData.remove(MERCHANT_TXN_NO_PARAM);
+
+            httpHeaders.setLocation(UriComponentsBuilder.fromHttpUrl(redirectTarget)
+                    .build().encode().toUri());
         } else {
             String fallbackUrl = returnURL;
             if (fallbackUrl == null && formData.get(returnUrlKey) != null) {
