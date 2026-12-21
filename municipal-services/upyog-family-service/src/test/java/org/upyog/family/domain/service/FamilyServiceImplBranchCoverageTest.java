@@ -1,12 +1,12 @@
 package org.upyog.family.domain.service;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.request.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -25,6 +25,7 @@ import org.upyog.family.web.contract.CitizenProfile;
 import org.upyog.family.web.contract.Family;
 import org.upyog.family.web.contract.FamilyMember;
 import org.upyog.family.web.contract.FamilySearchCriteria;
+import org.upyog.family.web.contract.UserDocument;
 import org.upyog.family.web.contract.UserIncomeDetail;
 import org.upyog.family.web.contract.UserProperty;
 import org.upyog.family.web.contract.UserVehicleDetail;
@@ -32,6 +33,7 @@ import org.upyog.family.web.contract.Workflow;
 import org.upyog.family.web.contract.workflow.State;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -41,7 +43,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -65,13 +71,14 @@ class FamilyServiceImplBranchCoverageTest {
     @Mock
     private FamilyMemberAssetService familyMemberAssetService;
 
-    @InjectMocks
     private FamilyServiceImpl familyService;
 
     @BeforeEach
     void setUp() {
         FamilyServiceImpl.resetCachedWorkflowEnabled();
         lenient().when(configuration.getIsWorkflowEnabled()).thenReturn(false);
+        familyService = new FamilyServiceImpl(familyRepository, familyValidator, idGenRepository, userClient,
+                kafkaProducer, configuration, workflowService, new ObjectMapper(), familyMemberAssetService);
     }
 
     @Test
@@ -214,5 +221,98 @@ class FamilyServiceImplBranchCoverageTest {
                 ri, family, workflow, "emp", 99L, true);
         assertEquals("APPROVED", family.getApplicationStatus());
         assertEquals("emp", family.getApprovedBy());
+    }
+
+    @Test
+    void legacyConstructor_withoutAssetService() {
+        FamilyServiceImpl legacy = new FamilyServiceImpl(familyRepository, familyValidator, idGenRepository,
+                userClient, kafkaProducer, configuration, workflowService, new ObjectMapper());
+        assertNotNull(legacy);
+    }
+
+    @Test
+    void searchFamilies_mobileLookupBranches() {
+        FamilySearchCriteria criteria = FamilySearchCriteria.builder().tenantId("pg").mobileNumber("9876543210").build();
+        when(userClient.searchUsersByMobile(any(), any(), any())).thenReturn(Collections.emptyList());
+        assertTrue(familyService.searchFamilies(criteria, RequestInfo.builder().build()).isEmpty());
+
+        when(userClient.searchUsersByMobile(any(), any(), any()))
+                .thenReturn(List.of(CitizenProfile.builder().uuid("u-mobile").build()));
+        when(familyRepository.search(any())).thenReturn(Collections.emptyList());
+        assertTrue(familyService.searchFamilies(criteria, RequestInfo.builder().build()).isEmpty());
+    }
+
+    @Test
+    void assignMemberIdentifiers_idGenFallback() {
+        when(idGenRepository.generateMemberIds(any(), anyString(), anyInt())).thenThrow(new RuntimeException("down"));
+        List<FamilyMember> members = new ArrayList<>(List.of(FamilyMember.builder().build()));
+        ReflectionTestUtils.invokeMethod(familyService, "assignMemberIdentifiers", members, RequestInfo.builder().build(), "pg");
+        assertNotNull(members.get(0).getMemberId());
+    }
+
+    @Test
+    void enrichCitizenDemographics_detailedAndBasic() {
+        Family fam = Family.builder().tenantId("pg").familyId("F1")
+                .members(List.of(FamilyMember.builder().userUuid("u").build())).build();
+        FamilySearchCriteria detailedCrit = FamilySearchCriteria.builder().tenantId("pg").familyId("F1").build();
+        lenient().when(userClient.searchFullProfilesByUuids(any(), any(), any())).thenReturn(Collections.emptyMap());
+        ReflectionTestUtils.invokeMethod(familyService, "enrichCitizenDemographics", List.of(fam), detailedCrit,
+                RequestInfo.builder().build(), true);
+        verify(familyMemberAssetService).enrichFamilyMemberAssets(anyList(), any());
+
+        ReflectionTestUtils.invokeMethod(familyService, "enrichCitizenDemographics", List.of(fam), detailedCrit,
+                RequestInfo.builder().build(), false);
+        assertNotNull(fam.getMembers().get(0).getProperties());
+
+        assertFalse(booleanResult(ReflectionTestUtils.invokeMethod(familyService, "isDetailedSearch", (FamilySearchCriteria) null)));
+        assertTrue(booleanResult(ReflectionTestUtils.invokeMethod(familyService, "isDetailedSearch",
+                FamilySearchCriteria.builder().applicationNo("APP").build())));
+
+        Family strip = Family.builder().members(List.of(FamilyMember.builder().userUuid("u")
+                .properties(List.of(UserProperty.builder().build())).build())).build();
+        ReflectionTestUtils.invokeMethod(familyService, "stripDetailedFieldsForBasicSearch", strip);
+        assertTrue(strip.getMembers().get(0).getProperties().isEmpty());
+    }
+
+    @Test
+    void hasDeclaredAssets_memberLevelBranches() {
+        FamilyMember docs = FamilyMember.builder()
+                .citizenDetails(CitizenProfile.builder()
+                        .documents(List.of(UserDocument.builder().filestoreId("f").build()))
+                        .isSpeciallyAbled(true).build())
+                .build();
+        assertTrue(booleanResult(ReflectionTestUtils.invokeMethod(familyService, "hasDeclaredAssets", docs)));
+    }
+
+    @Test
+    void isMemberAssetModified_objectMapperBranches() throws Exception {
+        ObjectMapper failingMapper = new ObjectMapper() {
+            @Override
+            public JsonNode valueToTree(Object fromValue) {
+                throw new IllegalStateException("boom");
+            }
+        };
+        familyService = new FamilyServiceImpl(familyRepository, familyValidator, idGenRepository, userClient,
+                kafkaProducer, configuration, workflowService, failingMapper, familyMemberAssetService);
+        FamilyMember incoming = FamilyMember.builder().userUuid("u")
+                .properties(List.of(UserProperty.builder().id("p1").build())).build();
+        FamilyMember existing = FamilyMember.builder().userUuid("u")
+                .properties(List.of(UserProperty.builder().id("p2").build())).build();
+        assertTrue(booleanResult(ReflectionTestUtils.invokeMethod(familyService, "isMemberAssetModified", incoming, existing)));
+
+        familyService = new FamilyServiceImpl(familyRepository, familyValidator, idGenRepository, userClient,
+                kafkaProducer, configuration, workflowService, new ObjectMapper(), familyMemberAssetService);
+        FamilyMember citizenChange = FamilyMember.builder().userUuid("u")
+                .citizenDetails(CitizenProfile.builder().emailId("a@b.com").build()).build();
+        assertTrue(booleanResult(ReflectionTestUtils.invokeMethod(familyService, "isMemberAssetModified", citizenChange,
+                FamilyMember.builder().userUuid("u").build())));
+    }
+
+    @Test
+    void getCachedWorkflowEnabled_cachesFlag() {
+        when(configuration.getIsWorkflowEnabled()).thenReturn(true);
+        assertTrue(booleanResult(ReflectionTestUtils.invokeMethod(familyService, "getCachedWorkflowEnabled")));
+        assertTrue(booleanResult(ReflectionTestUtils.invokeMethod(familyService, "getCachedWorkflowEnabled")));
+        FamilyServiceImpl.resetCachedWorkflowEnabled();
     }
 }
