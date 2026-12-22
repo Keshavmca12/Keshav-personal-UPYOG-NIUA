@@ -1,4 +1,4 @@
-id: venue-booking
+﻿id: venue-booking
 displayName: Community hall and venue booking
 description: Search and create venue bookings. Cancellation is not available in this release.
 allowedRolesHint:
@@ -73,6 +73,90 @@ operations:
     examples:
       - tenantId: pg.mohali
         bookingNo: CHB-1508-001015
+
+  slot_search:
+    type: READ
+    description: Check available community hall or venue slots by venue code and date range.
+    readOnly: true
+    destructive: false
+    requiresConfirmation: false
+    httpMethod: POST
+    gatewayPath: /chb-services/booking/v1/_slot-search
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required: [tenantId, venueCode, unitCode, bookingStartDate, bookingEndDate, fromTime, toTime]
+      properties:
+        tenantId:
+          type: string
+          minLength: 1
+          maxLength: 128
+        venueCode:
+          type: string
+          minLength: 1
+          maxLength: 128
+        unitCode:
+          type: string
+          minLength: 1
+          maxLength: 128
+        bookingStartDate:
+          type: string
+          minLength: 1
+          maxLength: 32
+        bookingEndDate:
+          type: string
+          minLength: 1
+          maxLength: 32
+        fromTime:
+          type: string
+          maxLength: 16
+        toTime:
+          type: string
+          maxLength: 16
+        bookingId:
+          type: string
+          maxLength: 128
+        isTimerRequired:
+          type: boolean
+    query:
+      tenantId:
+        "$payload": tenantId
+      venueCode:
+        "$payload": venueCode
+      unitCode:
+        "$payload": unitCode
+      bookingStartDate:
+        "$payload": bookingStartDate
+      bookingEndDate:
+        "$payload": bookingEndDate
+      fromTime:
+        "$payload": fromTime
+      toTime:
+        "$payload": toTime
+      bookingId:
+        "$payload": bookingId
+      isTimerRequired:
+        "$payload": isTimerRequired
+    response:
+      listPath: hallSlotAvailabiltityDetails
+      keep:
+        - venueCode
+        - code
+        - bookingDate
+        - fromTime
+        - toTime
+        - tenantId
+        - slotStaus
+    examples:
+      - tenantId: pg.citya
+        venueCode: DAV_SPORTS_GROUND
+        unitCode: Stadium_Code-4002
+        bookingStartDate: "2026-12-23"
+        bookingEndDate: "2026-12-23"
+        fromTime: "06:00"
+        toTime: "12:00"
+        isTimerRequired: false
+
   create:
     type: WRITE
     description: Create a venue booking. Slot and purpose codes must come from lookup_master.
@@ -131,7 +215,7 @@ operations:
               capacity:
                 type: string
               status:
-                type: string 
+                type: string
         applicantDetail:
           type: object
           additionalProperties: false
@@ -253,3 +337,35 @@ operations:
             unitCode: "CP_Park_Section-2001"
             capacity: ""
             status: "BOOKING_CREATED"
+        applicantDetail:
+          applicantName: Citizen Name
+          applicantMobileNo: "9999999999"
+          applicantEmailId: citizen@example.com
+          accountNumber: "1234567890"
+          ifscCode: SBIN0000001
+          bankName: State Bank of India
+          bankBranchName: Main Branch
+          accountHolderName: Citizen Name
+        address:
+          city: City A
+          cityCode: "1013"
+          locality: Preet Nagar
+          localityCode: JLC478
+          pincode: "110001"
+          houseNo: "1"
+          streetName: Street
+          addressLine1: "1, Street, Preet Nagar"
+          landmark: NA
+        documents:
+          - documentType: APPLICANT.IDENTITYPROOF.AADHAAR
+            fileName: identity.pdf
+            contentType: application/pdf
+            contentBase64: "<base64-encoded-pdf>"
+          - documentType: APPLICANT.ADDRESSPROOF.ELECTRICITYBILL
+            fileName: address.pdf
+            contentType: application/pdf
+            contentBase64: "<base64-encoded-pdf>"
+          - documentType: APPLICANT.BANKACCOUNTPROOF.BANKPASSBOOK
+            fileName: bank.pdf
+            contentType: application/pdf
+            contentBase64: "<base64-encoded-pdf>"
