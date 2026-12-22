@@ -16,11 +16,17 @@ paths:
   /v1/family/_create:
     post:
       summary: Create family unit
+      description: |
+        When any member declares a **URBAN** property (`localityType: URBAN`), a property OTP **consentToken** is mandatory
+        on `UserProperty.consentToken` and/or `urbanPropertyDetail.consentToken` (urban-detail wins when both are set).
+        Obtain the token via `/v1/urban-property/otp/_send` and `/v1/urban-property/otp/_verify`.
       tags: [Family]
       responses:
         "201": { description: Family created }
         "400":
-          description: Validation failure
+          description: |
+            Validation failure. Urban property consent errors (see `Errors[].code`):
+            `PROPERTY_CONSENT_TOKEN_REQUIRED`, `INVALID_PROPERTY_CONSENT_TOKEN`.
           schema:
             $ref: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/ErrorRes"
   /v1/family/_search:
@@ -74,15 +80,28 @@ paths:
   /v1/member/_add:
     post:
       summary: Add family member
+      description: |
+        Urban declared assets require the same **consentToken** rules as family create (`PROPERTY_CONSENT_TOKEN_REQUIRED`,
+        `INVALID_PROPERTY_CONSENT_TOKEN`). Adult members still require Aadhaar OTP consent on the add request separately.
       tags: [Family Member]
       responses:
         "200": { description: Member added }
+        "400":
+          description: Validation failure including urban property consent errors
+          schema:
+            $ref: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/ErrorRes"
   /v1/member/_join:
     post:
       summary: Join existing family
+      description: |
+        Urban declared assets require property OTP **consentToken** validation before join is accepted.
       tags: [Family Member]
       responses:
         "200": { description: Member joined }
+        "400":
+          description: Validation failure including urban property consent errors
+          schema:
+            $ref: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/ErrorRes"
   /v1/member/_leave:
     post:
       summary: Leave family
@@ -200,6 +219,8 @@ paths:
   /v1/urban-property/consent/_validate:
     post:
       summary: Validate urban property owner consent token
+      description: |
+        Optional pre-check; family create/add/join validators call the in-process urban property consent registry via `UserClient`.
       tags: [Urban Property]
       responses:
         "200": { description: Consent validated }
@@ -245,3 +266,42 @@ paths:
       tags: [Ops]
       responses:
         "200": { description: Version metadata }
+
+definitions:
+  UrbanPropertyConsentErrors:
+    type: object
+    description: Error codes returned when urban property OTP consent is missing or invalid
+    properties:
+      codes:
+        type: array
+        items:
+          type: string
+          enum:
+            - PROPERTY_CONSENT_TOKEN_REQUIRED
+            - INVALID_PROPERTY_CONSENT_TOKEN
+  UserPropertyAsset:
+    type: object
+    description: Declared property on a member or join payload
+    properties:
+      localityType:
+        type: string
+        enum: [URBAN, RURAL]
+      consentToken:
+        type: string
+        description: |
+          Mandatory for URBAN when linking a PT assessment. Issued by urban property OTP verify (`propertyConsentToken`).
+          May be supplied on this object or nested `urbanPropertyDetail.consentToken` (nested value takes precedence).
+      urbanPropertyDetail:
+        type: object
+        properties:
+          upyogPropertyId:
+            type: string
+          consentToken:
+            type: string
+            description: Optional override for property-level consentToken
+  UrbanPropertyConsentFlow:
+    type: object
+    description: |
+      1. POST `/v1/urban-property/otp/_send` with propertyId and owner mobile.
+      2. POST `/v1/urban-property/otp/_verify` → `propertyConsentToken`.
+      3. Attach token to urban `UserProperty` on create/add/join.
