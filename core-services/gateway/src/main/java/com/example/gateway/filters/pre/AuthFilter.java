@@ -1,6 +1,5 @@
 package com.example.gateway.filters.pre;
 
-import com.example.gateway.config.GatewayFilterTypes;
 import com.example.gateway.filters.pre.helpers.AuthCheckFilterHelper;
 import com.example.gateway.filters.pre.helpers.UpyogMcpGatewayAuthHelper;
 import com.example.gateway.utils.UpyogMcpGatewaySupport;
@@ -48,7 +47,7 @@ public class AuthFilter implements GlobalFilter, Ordered {
             return chain.filter(exchange);
         }
 
-        if (Boolean.TRUE.equals(doAuth)) {
+        if(doAuth) {
 
             String contentType = exchange.getRequest().getHeaders().getFirst(HttpHeaders.CONTENT_TYPE);
 
@@ -61,8 +60,7 @@ public class AuthFilter implements GlobalFilter, Ordered {
 
 
             return modifyRequestBodyFilter.apply(new ModifyRequestBodyGatewayFilterFactory.Config()
-                            .setRewriteFunction(GatewayFilterTypes.STRING_OBJECT_MAP,
-                                    GatewayFilterTypes.STRING_OBJECT_MAP, authCheckFilterHelper))
+                            .setRewriteFunction(Map.class, Map.class, authCheckFilterHelper))
                     .filter(exchange, chain);
         }
         else {

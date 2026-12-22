@@ -1,7 +1,6 @@
 package com.example.gateway.filters.pre;
 
 import com.example.gateway.config.ApplicationProperties;
-import com.example.gateway.config.GatewayFilterTypes;
 import com.example.gateway.filters.pre.helpers.AuthPreCheckFilterHelper;
 import com.example.gateway.utils.UpyogMcpGatewaySupport;
 import lombok.extern.slf4j.Slf4j;
@@ -39,7 +38,6 @@ public class AuthPreCheckFilter implements GlobalFilter, Ordered {
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
 
-        String authToken;
         String endPointPath = exchange.getRequest().getPath().value();
 
         if (applicationProperties.getOpenEndpointsWhitelist().contains(endPointPath)) {
@@ -66,8 +64,7 @@ public class AuthPreCheckFilter implements GlobalFilter, Ordered {
 
 
             return modifyRequestBodyFilter.apply(new ModifyRequestBodyGatewayFilterFactory.Config()
-                            .setRewriteFunction(GatewayFilterTypes.STRING_OBJECT_MAP,
-                                    GatewayFilterTypes.STRING_OBJECT_MAP, authPreCheckFilterHelper))
+                            .setRewriteFunction(Map.class, Map.class, authPreCheckFilterHelper))
                             .filter(exchange, chain);
         }
     }

@@ -14,38 +14,36 @@ import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
-
 import java.util.Map;
 
 @Slf4j
 @Component
-public class PreHookFilterHelper implements RewriteFunction<Map<String, Object>, Map<String, Object>> {
+public class PreHookFilterHelper implements RewriteFunction<Map, Map> {
 
-    private final RestTemplate restTemplate;
-    private final ObjectMapper objectMapper;
-    private final URLProvider urlProvider;
+    private RestTemplate restTemplate;
 
-    public PreHookFilterHelper(RestTemplate restTemplate, ObjectMapper objectMapper, URLProvider urlProvider) {
+    private ObjectMapper objectMapper;
+
+    public PreHookFilterHelper(RestTemplate restTemplate, ObjectMapper objectMapper) {
         this.restTemplate = restTemplate;
         this.objectMapper = objectMapper;
-        this.urlProvider = urlProvider;
     }
 
     @Override
-    public Publisher<Map<String, Object>> apply(ServerWebExchange exchange, Map<String, Object> body) {
+    public Publisher<Map> apply(ServerWebExchange exchange, Map body) {
         String uri = exchange.getRequest().getURI().toString();
         PreHookFilterRequest preHookFilterRequest;
         try {
-            preHookFilterRequest = PreHookFilterRequest.builder()
-                    .requestPayload(objectMapper.writeValueAsString(body)).build();
+            preHookFilterRequest = PreHookFilterRequest.builder().Request(objectMapper.writeValueAsString(body)).build();
         } catch (JsonProcessingException e) {
             throw new CustomException("PARSING_ERROR", "Failed to parse request body");
         }
 
+        String response;
+
         try {
-            String hookUrl = urlProvider.getUrlPreHooksMap().get(uri);
-            log.debug("Executing pre-hook filter. Sending request to - {}", hookUrl);
-            String response = restTemplate.postForObject(hookUrl, preHookFilterRequest, String.class);
+            log.debug("Executing pre-hook filter. Sending request to - " + URLProvider.getUrlPreHooksMap().get(uri));
+            response = restTemplate.postForObject(URLProvider.getUrlPreHooksMap().get(uri), preHookFilterRequest, String.class);
             return Mono.just(objectMapper.convertValue(response, Map.class));
 
         } catch (HttpClientErrorException | HttpServerErrorException e) {

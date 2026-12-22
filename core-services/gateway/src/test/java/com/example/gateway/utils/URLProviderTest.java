@@ -1,5 +1,6 @@
 package com.example.gateway.utils;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -12,7 +13,6 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
-import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -31,7 +31,14 @@ class URLProviderTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        urlProvider = new URLProvider(resourceLoader);
+        resetStaticMaps();
+        urlProvider = new URLProvider();
+        setField(urlProvider, "resourceLoader", resourceLoader);
+    }
+
+    @AfterEach
+    void tearDown() throws Exception {
+        resetStaticMaps();
     }
 
     @Test
@@ -41,23 +48,25 @@ class URLProviderTest {
 
         urlProvider.loadUrls();
 
-        assertThat(urlProvider.getUrlPostHooksMap())
+        assertThat(URLProvider.getUrlPostHooksMap())
                 .containsEntry("postA", "http://post-a")
                 .containsEntry("postB", "http://host:8080/hook");
-        assertThat(urlProvider.getUrlPreHooksMap()).isEmpty();
-        assertThatThrownBy(() -> urlProvider.getUrlPostHooksMap().put("extra", "http://nope"))
+        assertThat(URLProvider.getUrlPreHooksMap()).isEmpty();
+        assertThatThrownBy(() -> URLProvider.getUrlPostHooksMap().put("extra", "http://nope"))
                 .isInstanceOf(UnsupportedOperationException.class);
     }
 
     @Test
-    void loadUrls_inlinePreAndPostHooks_setsBothMaps() throws Exception {
+    void loadUrls_inlinePreHookConfig_overwritesPostHookMap() throws Exception {
         setField(urlProvider, "postHookUrls", "postA:http://post-a");
         setField(urlProvider, "preHookUrls", "preA:http://pre-a");
 
         urlProvider.loadUrls();
 
-        assertThat(urlProvider.getUrlPreHooksMap()).containsExactly(Map.entry("preA", "http://pre-a"));
-        assertThat(urlProvider.getUrlPostHooksMap()).containsEntry("postA", "http://post-a");
+        assertThat(URLProvider.getUrlPreHooksMap()).containsExactlyEntriesOf(MapOf.preOnly());
+        assertThat(URLProvider.getUrlPostHooksMap())
+                .containsEntry("preA", "http://pre-a")
+                .doesNotContainKey("postA");
     }
 
     @Test
@@ -67,6 +76,7 @@ class URLProviderTest {
 
         assertThatThrownBy(() -> urlProvider.loadUrls())
                 .isInstanceOf(ArrayIndexOutOfBoundsException.class);
+        assertThat(URLProvider.getUrlPostHooksMap()).isNull();
     }
 
     @Test
@@ -79,8 +89,8 @@ class URLProviderTest {
 
         urlProvider.loadUrls();
 
-        assertThat(urlProvider.getUrlPostHooksMap()).containsEntry("postA", "http://post-a");
-        assertThat(urlProvider.getUrlPreHooksMap()).isEmpty();
+        assertThat(URLProvider.getUrlPostHooksMap()).containsEntry("postA", "http://post-a");
+        assertThat(URLProvider.getUrlPreHooksMap()).isEmpty();
     }
 
     @Test
@@ -88,26 +98,36 @@ class URLProviderTest {
         setField(urlProvider, "postHookUrls", "classpath:hooks.json");
         setField(urlProvider, "preHookUrls", "");
         when(resourceLoader.getResource("classpath:hooks.json")).thenReturn(resource);
-        IOException diskFailure = new IOException("disk");
-        when(resource.getInputStream()).thenThrow(diskFailure);
+        when(resource.getInputStream()).thenThrow(new IOException("disk"));
 
         urlProvider.loadUrls();
 
-        assertThat(urlProvider.getUrlPostHooksMap()).isEmpty();
-        assertThat(urlProvider.getUrlPreHooksMap()).isEmpty();
+        assertThat(URLProvider.getUrlPostHooksMap()).isEmpty();
+        assertThat(URLProvider.getUrlPreHooksMap()).isEmpty();
     }
 
     @Test
     void loadUrls_unsetProperties_returnsEmptyMaps() {
         urlProvider.loadUrls();
 
-        assertThat(urlProvider.getUrlPostHooksMap()).isEmpty();
-        assertThat(urlProvider.getUrlPreHooksMap()).isEmpty();
+        assertThat(URLProvider.getUrlPostHooksMap()).isEmpty();
+        assertThat(URLProvider.getUrlPreHooksMap()).isEmpty();
     }
 
     private static void setField(Object target, String name, Object value) throws Exception {
         Field field = URLProvider.class.getDeclaredField(name);
         field.setAccessible(true);
         field.set(target, value);
+    }
+
+    private static void resetStaticMaps() throws Exception {
+        setField(null, "urlPostHooksMap", null);
+        setField(null, "urlPreHooksMap", null);
+    }
+
+    private static final class MapOf {
+        private static java.util.Map<String, String> preOnly() {
+            return java.util.Map.of("preA", "http://pre-a");
+        }
     }
 }

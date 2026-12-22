@@ -10,11 +10,6 @@ info:
     incoming HTTP requests to downstream UPYOG microservices configured in
     routes.properties, enriching requests with user and correlation headers and
     applying auth/RBAC filters before forwarding traffic.
-
-    Operational routes (see `application.properties`):
-    - `management.endpoints.web.base-path` exposes actuator under `/gateway`
-    - `otel.instrumentation.http.server.ignore-urls` documents `/gateway/health` and `/gateway/promethus`
-    - Spring Cloud Gateway route predicates in `classpath:routes.properties` forward domain APIs
   contact:
     name: UPYOG NUDM Team
     email: cdg-contact@niua.org
@@ -27,10 +22,7 @@ paths:
   /health:
     get:
       summary: Health check
-      description: |
-        Gateway health endpoint used for liveness and readiness probes.
-        Mapped via Spring Boot Actuator; ignored by OpenTelemetry HTTP tracing
-        (`otel.instrumentation.http.server.ignore-urls`).
+      description: Gateway health endpoint used for liveness and readiness probes.
       responses:
         '200':
           description: Gateway is healthy
@@ -41,9 +33,7 @@ paths:
   /promethus:
     get:
       summary: Prometheus metrics
-      description: |
-        Exposes Prometheus metrics for gateway monitoring (typo preserved for
-        backward compatibility with existing scrape configs and OTEL ignore URLs).
+      description: Exposes Prometheus metrics for gateway monitoring.
       produces:
         - text/plain
       responses:

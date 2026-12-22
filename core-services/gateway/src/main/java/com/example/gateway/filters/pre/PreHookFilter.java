@@ -1,6 +1,5 @@
 package com.example.gateway.filters.pre;
 
-import com.example.gateway.config.GatewayFilterTypes;
 import com.example.gateway.filters.pre.helpers.PreHookFilterHelper;
 import org.apache.http.HttpHeaders;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
@@ -32,8 +31,7 @@ public class PreHookFilter implements GlobalFilter, Ordered {
             return chain.filter(exchange);
         } else {
             return modifyRequestBodyFilter.apply(new ModifyRequestBodyGatewayFilterFactory.Config()
-                            .setRewriteFunction(GatewayFilterTypes.STRING_OBJECT_MAP,
-                                    GatewayFilterTypes.STRING_OBJECT_MAP, preHookFilterHelper))
+                            .setRewriteFunction(Map.class, Map.class, preHookFilterHelper))
                             .filter(exchange, chain);
         }
 

@@ -11,12 +11,16 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpEntity;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.client.RestTemplate;
 
+import java.util.Collections;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
@@ -33,12 +37,15 @@ class UserUtilsTest {
 
     @Mock
     private MultiStateInstanceUtil multiStateInstanceUtil;
+    @Mock
+    private com.example.gateway.utils.UserAuthCache userAuthCache;
 
     private UserUtils userUtils;
 
     @BeforeEach
     void setUp() {
-        userUtils = new UserUtils(restTemplate, applicationProperties, multiStateInstanceUtil);
+        userUtils = new UserUtils(restTemplate, applicationProperties, userAuthCache);
+        ReflectionTestUtils.setField(userUtils, "multiStateInstanceUtil", multiStateInstanceUtil);
     }
 
     @Test
@@ -48,6 +55,10 @@ class UserUtilsTest {
         User expected = User.builder().uuid("user-1").userName("citizen").build();
         when(restTemplate.postForObject(
                 "http://auth-host/user/_details?access_token=token-1", null, User.class)).thenReturn(expected);
+        when(userAuthCache.get(eq("token-1"), any())).thenAnswer(invocation -> {
+            java.util.function.Function<String, User> loader = invocation.getArgument(1);
+            return loader.apply("token-1");
+        });
 
         User actual = userUtils.getUser("token-1");
 
@@ -64,6 +75,10 @@ class UserUtilsTest {
         when(restTemplate.postForObject(
                 "http://auth-host/user/_details?access_token=token-1", null, User.class))
                 .thenThrow(new RuntimeException("auth down"));
+        when(userAuthCache.get(eq("token-1"), any())).thenAnswer(invocation -> {
+            java.util.function.Function<String, User> loader = invocation.getArgument(1);
+            return loader.apply("token-1");
+        });
 
         assertThatThrownBy(() -> userUtils.getUser("token-1"))
                 .isInstanceOfSatisfying(CustomException.class, exception -> {
@@ -73,15 +88,41 @@ class UserUtilsTest {
     }
 
     @Test
-    void fetchSystemUser_centralInstance_postsSearchRequest() {
+    void fetchSystemUser_returnsFirstSystemUser() {
+        when(applicationProperties.getUserSearchURI()).thenReturn("http://user-host/user/_search");
+        when(multiStateInstanceUtil.getIsEnvironmentCentralInstance()).thenReturn(false);
+        User systemUser = User.builder().uuid("sys-1").userName("system").build();
+        UserDetailResponse response = org.mockito.Mockito.mock(UserDetailResponse.class);
+        when(response.getUser()).thenReturn(List.of(systemUser));
+        when(restTemplate.postForObject(eq("http://user-host/user/_search"), org.mockito.ArgumentMatchers.any(HttpEntity.class),
+                eq(UserDetailResponse.class))).thenReturn(response);
+
+        User actual = userUtils.fetchSystemUser("pg.city", "corr-1");
+
+        assertThat(actual).isSameAs(systemUser);
+    }
+
+    @Test
+    void fetchSystemUser_centralInstance_addsTenantHeader() {
+        when(applicationProperties.getUserSearchURI()).thenReturn("http://user-host/user/_search");
         when(multiStateInstanceUtil.getIsEnvironmentCentralInstance()).thenReturn(true);
-        when(applicationProperties.getUserSearchURI()).thenReturn("http://user-search");
-        UserDetailResponse response = new UserDetailResponse(null, List.of(User.builder().uuid("sys-1").build()));
-        when(restTemplate.postForObject(eq("http://user-search"), org.mockito.ArgumentMatchers.any(), eq(UserDetailResponse.class)))
-                .thenReturn(response);
+        UserDetailResponse response = org.mockito.Mockito.mock(UserDetailResponse.class);
+        when(response.getUser()).thenReturn(Collections.emptyList());
+        when(restTemplate.postForObject(eq("http://user-host/user/_search"), org.mockito.ArgumentMatchers.any(HttpEntity.class),
+                eq(UserDetailResponse.class))).thenReturn(response);
 
-        User user = userUtils.fetchSystemUser("pg", "corr-1");
+        User actual = userUtils.fetchSystemUser("pg.city", "corr-2");
 
-        assertThat(user.getUuid()).isEqualTo("sys-1");
+        assertThat(actual).isNull();
+    }
+
+    @Test
+    void fetchSystemUser_restFailure_returnsNull() {
+        when(applicationProperties.getUserSearchURI()).thenReturn("http://user-host/user/_search");
+        when(multiStateInstanceUtil.getIsEnvironmentCentralInstance()).thenReturn(false);
+        when(restTemplate.postForObject(eq("http://user-host/user/_search"), org.mockito.ArgumentMatchers.any(HttpEntity.class),
+                eq(UserDetailResponse.class))).thenThrow(new RuntimeException("down"));
+
+        assertThat(userUtils.fetchSystemUser("pg", "corr-3")).isNull();
     }
 }

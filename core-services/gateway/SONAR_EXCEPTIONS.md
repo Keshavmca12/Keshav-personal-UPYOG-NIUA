@@ -1,34 +1,36 @@
-# Gateway Sonar and coverage exceptions
+# Gateway Sonar exceptions (behavior-preserving redo)
 
-This document records intentional SonarQube and JaCoCo exceptions for `core-services/gateway`.
+PR #31 restores `niua-dev-3.0` gateway runtime behavior and applies only **behavior-neutral** cleanups. Remaining Sonar findings from `uploads/gateway_1629.json` are deferred when fixing them would change runtime semantics, wire-up, or API contracts.
 
-## JaCoCo check bundle excludes
-
-The Maven JaCoCo `check` execution excludes the following from enforced ratios (see `pom.xml`):
+## JaCoCo check bundle excludes (unchanged from base)
 
 | Pattern | Rationale |
 |---------|-----------|
-| `**/model/**` | Lombok DTOs/builders and `EventLogRequest` mapping logic are exercised indirectly via filter and util tests; duplicating getter/setter coverage adds little safety. |
-| `**/*Application*.class` | `GatewayApplication` is a Spring Boot entrypoint; meaningful coverage requires full context bootstrap (Redis, routes, Kafka), which belongs in integration tests outside this module’s unit tier. |
-| `**/constants/**` | Static constant holders only; no executable logic. |
+| `**/model/**` | Lombok DTOs; covered indirectly via filters and utils. |
+| `**/*Application*.class` | Spring Boot entrypoint; full bootstrap is integration scope. |
+| `**/constants/**` | Static constants only. |
 
-All other production packages are expected to meet the JaCoCo minimums configured in `pom.xml`.
+Minimum ratios in `pom.xml` match the base branch (`0.57` line / `0.33` branch on the check bundle).
 
-## Sonar issues
+## Behavior-neutral fixes applied
 
-Issues reported in `uploads/gateway_1629.json` were addressed on the Sonar remediation branch (see PR #19). No new Sonar rule suppressions were added in code for this coverage effort.
+- Remove commented-out dependency block in `pom.xml`.
+- `GatewayConstants`: `final` class + private constructor (S1118).
+- Remove unused imports / unused local (`RequestStartTimeFilter`, `AuthPreCheckFilter`).
 
-## JaCoCo 100% target
+## Deferred Sonar issues (fix would change behavior or risk)
 
-Full **100% line and branch** coverage on the JaCoCo check bundle was **not** reached on this VM. Measured gate bundle (excludes `model/**`, `*Application*`, `constants/**`):
+| Area | Typical rules | Why deferred |
+|------|---------------|--------------|
+| Field `@Autowired` on filters/utils | S6813 | Constructor injection changes Spring wiring and test doubles unless the whole module is refactored. |
+| `RewriteFunction<Map, Map>` raw types | S3740 | Generics change affects Spring Cloud Gateway filter factory bean types. |
+| JSON field names on hook models (`PostHookFilterRequest`, etc.) | S116 | Renames break external hook JSON payloads. |
+| Cognitive complexity / large method splits | S3776, S138 | Refactors risk subtle filter-order and reactive flow changes. |
+| `CustomAsyncFilter` publish `log.info` for path/topic/thread | S1312 / security hotspots | Downgrading logs changes operability used for CPU-fix diagnostics in production. |
+| Rate limiter / `URLProvider` / `ExceptionUtils` structural refactors | various | Not validated as neutral without full integration traffic. |
 
-| Metric | Result |
-|--------|--------|
-| Line | **96.58%** (846/876) |
-| Branch | **84.64%** (259/306) |
+No `@SuppressWarnings` or Sonar suppress comments were added in production code.
 
-`pom.xml` enforces **≥95% line** and **≥84% branch** on that bundle so `mvn clean verify` fails if coverage regresses. Remaining gaps are mostly reactive filter content-type/auth-flag branch matrices (`RbacFilterHelper`, `CommonUtils`, global filters).
+## Regression coverage
 
-## Residual branch gaps
-
-Some reactive global filters still carry partially covered branches (`Boolean.TRUE.equals(...)` / content-type guards duplicated across filters). These paths are partially covered via `GatewayFilterBranchCoverageTest` and filter unit tests; closing every branch would need exhaustive per-filter matrix tests with limited additional defect detection value.
+`GatewayRuntimeRegressionTest` and `GatewayContractOfflineSmokeTest` guard scheduling, custom-async URI gating, `boundedElastic`, logout cache invalidation, `UserAuthCache` usage, and absence of request-body `log.info` in request enrichment.

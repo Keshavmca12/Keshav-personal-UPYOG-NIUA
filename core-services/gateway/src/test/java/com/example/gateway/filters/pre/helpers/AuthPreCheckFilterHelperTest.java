@@ -1,6 +1,7 @@
 package com.example.gateway.filters.pre.helpers;
 
 import com.example.gateway.config.ApplicationProperties;
+import com.example.gateway.utils.UserUtils;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.egov.tracer.model.CustomException;
 import org.junit.jupiter.api.BeforeEach;
@@ -29,6 +30,9 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class AuthPreCheckFilterHelperTest {
 
+    @Mock
+    private UserUtils userUtils;
+
     private ApplicationProperties applicationProperties;
     private AuthPreCheckFilterHelper helper;
 
@@ -37,7 +41,12 @@ class AuthPreCheckFilterHelperTest {
         applicationProperties = new ApplicationProperties();
         applicationProperties.setOpenEndpointsWhitelist(List.of("/open"));
         applicationProperties.setMixedModeEndpointsWhitelist(List.of("/mixed"));
-        helper = new AuthPreCheckFilterHelper(applicationProperties, new ObjectMapper());
+        helper = new AuthPreCheckFilterHelper(
+                applicationProperties,
+                List.of("/ignored-open"),
+                List.of("/ignored-mixed"),
+                new ObjectMapper(),
+                userUtils);
     }
 
     @Test
@@ -49,7 +58,7 @@ class AuthPreCheckFilterHelperTest {
         Map<?, ?> published = Mono.from(helper.apply(exchange, body)).block();
 
         assertThat(published).isSameAs(body);
-        assertThat(exchange.getAttributes()).containsEntry(AUTH_BOOLEAN_FLAG_NAME, Boolean.FALSE);
+        assertThat(exchange.getAttributes().get(AUTH_BOOLEAN_FLAG_NAME)).isEqualTo(Boolean.FALSE);
     }
 
     @Test
@@ -90,7 +99,7 @@ class AuthPreCheckFilterHelperTest {
         Map<?, ?> published = Mono.from(helper.apply(exchange, body)).block();
 
         assertThat(published).isSameAs(body);
-        assertThat(exchange.getAttributes()).containsEntry(AUTH_BOOLEAN_FLAG_NAME, Boolean.TRUE);
+        assertThat(exchange.getAttributes().get(AUTH_BOOLEAN_FLAG_NAME)).isEqualTo(Boolean.TRUE);
     }
 
     @Test
@@ -103,7 +112,7 @@ class AuthPreCheckFilterHelperTest {
         Object published = Mono.from(helper.apply(exchange, null)).block();
 
         assertThat(published).isNull();
-        assertThat(exchange.getAttributes()).containsEntry(AUTH_BOOLEAN_FLAG_NAME, Boolean.TRUE);
+        assertThat(exchange.getAttributes().get(AUTH_BOOLEAN_FLAG_NAME)).isEqualTo(Boolean.TRUE);
     }
 
     @Test
@@ -114,7 +123,7 @@ class AuthPreCheckFilterHelperTest {
         Map<?, ?> published = Mono.from(helper.apply(exchange, body)).block();
 
         assertThat(published).isSameAs(body);
-        assertThat(exchange.getAttributes()).containsEntry(AUTH_BOOLEAN_FLAG_NAME, Boolean.FALSE);
+        assertThat(exchange.getAttributes().get(AUTH_BOOLEAN_FLAG_NAME)).isEqualTo(Boolean.FALSE);
     }
 
     private static ServerWebExchange exchangeFor(String path) {

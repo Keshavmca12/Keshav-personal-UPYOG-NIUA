@@ -1,6 +1,5 @@
 package com.example.gateway.model;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -12,10 +11,8 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class PostHookFilterRequest {
 
-	@JsonProperty("Request")
-	private String requestPayload;
-
-	@JsonProperty("Response")
-	private String responsePayload;
+	private String Request;
+	
+	private String Response;
 
 }

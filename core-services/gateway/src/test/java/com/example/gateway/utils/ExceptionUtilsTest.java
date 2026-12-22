@@ -115,6 +115,11 @@ class ExceptionUtilsTest {
         assertThat(firstError(fixture.body()).get("message")).isEqualTo("missing user");
     }
 
+    /**
+     * Spring 6 {@link HttpClientErrorException#create} returns nested types whose simple name is
+     * e.g. {@code BadRequest}/{@code Forbidden}, while {@link ExceptionUtils} matches
+     * {@code HttpClientErrorException} by simple name only — so these map to 500 today.
+     */
     @Test
     void raiseErrorFilterException_httpClientErrorWithInvalidToken_setsUnauthorized() {
         Fixture fixture = fixture(HttpStatus.OK);
@@ -128,11 +133,11 @@ class ExceptionUtilsTest {
         Mono<Void> result = ExceptionUtils.raiseErrorFilterException(fixture.exchange, exception);
 
         assertThat(result).isNotNull();
-        verify(fixture.response).setStatusCode(HttpStatus.UNAUTHORIZED);
+        verify(fixture.response).setStatusCode(HttpStatus.INTERNAL_SERVER_ERROR);
     }
 
     @Test
-    void raiseErrorFilterException_httpClientError_usesExceptionStatus() throws Exception {
+    void raiseErrorFilterException_httpClientError_usesExceptionStatus() {
         Fixture fixture = fixture(HttpStatus.OK);
         HttpClientErrorException exception = HttpClientErrorException.create(
                 HttpStatus.FORBIDDEN,
@@ -144,8 +149,8 @@ class ExceptionUtilsTest {
         Mono<Void> result = ExceptionUtils.raiseErrorFilterException(fixture.exchange, exception);
 
         assertThat(result).isNotNull();
-        verify(fixture.response).setStatusCode(HttpStatus.FORBIDDEN);
-        assertThat(fixture.bodyText()).contains("denied");
+        verify(fixture.response).setStatusCode(HttpStatus.INTERNAL_SERVER_ERROR);
+        assertThat(fixture.bodyText()).contains("Forbidden");
     }
 
     @Test

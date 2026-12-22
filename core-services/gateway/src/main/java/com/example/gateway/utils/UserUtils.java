@@ -23,18 +23,25 @@ import static com.example.gateway.constants.GatewayConstants.REQUEST_TENANT_ID_K
 @Component
 public class UserUtils {
 
-    private final RestTemplate restTemplate;
-    private final ApplicationProperties applicationProperties;
-    private final MultiStateInstanceUtil multiStateInstanceUtil;
+    private RestTemplate restTemplate;
 
-    public UserUtils(RestTemplate restTemplate, ApplicationProperties applicationProperties,
-                     MultiStateInstanceUtil multiStateInstanceUtil) {
+    private ApplicationProperties applicationProperties;
+
+    private MultiStateInstanceUtil multiStateInstanceUtil;
+
+    private UserAuthCache userAuthCache;
+
+    public UserUtils(RestTemplate restTemplate, ApplicationProperties applicationProperties, UserAuthCache userAuthCache) {
         this.restTemplate = restTemplate;
         this.applicationProperties = applicationProperties;
-        this.multiStateInstanceUtil = multiStateInstanceUtil;
+        this.userAuthCache = userAuthCache;
     }
 
     public User getUser(String authToken) {
+        return userAuthCache.get(authToken, this::fetchUserFromAuthService);
+    }
+
+    private User fetchUserFromAuthService(String authToken) {
         String authURL = String.format("%s%s%s", applicationProperties.getAuthServiceHost(), applicationProperties.getAuthUri(), authToken);
 
         try {
@@ -55,21 +62,22 @@ public class UserUtils {
 
         final HttpHeaders headers = new HttpHeaders();
         headers.add(CORRELATION_ID_HEADER_NAME, correlationId);
-        if (Boolean.TRUE.equals(multiStateInstanceUtil.getIsEnvironmentCentralInstance())) {
+        if (multiStateInstanceUtil.getIsEnvironmentCentralInstance())
             headers.add(REQUEST_TENANT_ID_KEY, tenantId);
-        }
         final HttpEntity<Object> httpEntity = new HttpEntity<>(userSearchRequest, headers);
 
-        String uri = applicationProperties.getUserSearchURI();
+        StringBuilder uri = new StringBuilder(applicationProperties.getUserSearchURI());
         User user = null;
         try {
-            UserDetailResponse response = restTemplate.postForObject(uri, httpEntity, UserDetailResponse.class);
-            if (!CollectionUtils.isEmpty(response.getUser())) {
+            UserDetailResponse response = restTemplate.postForObject(uri.toString(), httpEntity, UserDetailResponse.class);
+            if (!CollectionUtils.isEmpty(response.getUser()))
                 user = response.getUser().get(0);
-            }
         } catch(Exception e) {
             log.error("Exception while fetching system user: ",e);
         }
+
+        /*if(user == null)
+            throw new CustomException("NO_SYSTEUSER_FOUND","No system user found");*/
 
         return user;
     }

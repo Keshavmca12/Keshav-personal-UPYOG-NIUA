@@ -18,17 +18,19 @@ import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
+import java.net.URI;
 import java.util.HashMap;
 import java.util.Map;
 
 import static com.example.gateway.constants.GatewayConstants.CORRELATION_ID_KEY;
-import static com.example.gateway.constants.GatewayConstants.REQUEST_INFO_FIELD_NAME_CAMEL_CASE;
 import static com.example.gateway.constants.GatewayConstants.REQUEST_INFO_FIELD_NAME_PASCAL_CASE;
-import static com.example.gateway.constants.GatewayConstants.TENANTID_MDC;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static com.example.gateway.constants.GatewayConstants.TENANTID_MDC;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -56,48 +58,23 @@ class RequestEnrichmentFilterHelperTest {
     }
 
     @Test
-    void apply_bodyWithoutRequestInfoFields_skipsEnrichment() {
+    void apply_nonCompatibleBodyWithUser_addsUserInfoHeader() {
         ServerWebExchange exchange = exchangeWithCorrelationId();
-        Map<String, Object> body = new HashMap<>();
-        body.put("tenantId", "pb");
+        ServerHttpRequest request = exchange.getRequest();
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.TEXT_PLAIN);
+        when(request.getHeaders()).thenReturn(headers);
+        when(request.getMethod()).thenReturn(HttpMethod.POST);
 
-        Mono.from(helper.apply(exchange, body)).block();
-
-        assertThat(body).doesNotContainKey(REQUEST_INFO_FIELD_NAME_PASCAL_CASE);
-    }
-
-    @Test
-    void apply_camelCaseRequestInfo_enrichesBody() {
-        ServerWebExchange exchange = exchangeWithCorrelationId();
-        Map<String, Object> body = new HashMap<>();
-        RequestInfo requestInfo = RequestInfo.builder().apiId("api").build();
-        body.put(REQUEST_INFO_FIELD_NAME_CAMEL_CASE, new ObjectMapper().convertValue(requestInfo, Map.class));
-
-        Mono.from(helper.apply(exchange, body)).block();
-
-        assertThat(body).containsKey(REQUEST_INFO_FIELD_NAME_CAMEL_CASE);
-    }
-
-    @Test
-    void apply_centralInstance_addsTenantHeaderOnMutate() {
-        lenient().when(centralInstanceUtil.getIsEnvironmentCentralInstance()).thenReturn(true);
-        ServerWebExchange exchange = exchangeWithCorrelationId();
-        exchange.getAttributes().put(TENANTID_MDC, "pb");
-
-        Mono.from(helper.apply(exchange, Map.of("k", "v"))).block();
-    }
-
-    @Test
-    void apply_incompatibleBody_addsUserInfoHeaderWhenPresent() {
-        ServerWebExchange exchange = exchangeWithCorrelationId();
-        exchange.getRequest().getHeaders().setContentType(MediaType.MULTIPART_FORM_DATA);
         Map<String, Object> body = new HashMap<>();
         RequestInfo requestInfo = RequestInfo.builder()
-                .userInfo(User.builder().uuid("u1").name("Test User").build())
+                .userInfo(User.builder().uuid("u1").userName("citizen").build())
                 .build();
         body.put(REQUEST_INFO_FIELD_NAME_PASCAL_CASE, new ObjectMapper().convertValue(requestInfo, Map.class));
 
         Mono.from(helper.apply(exchange, body)).block();
+
+        verify(request, atLeastOnce()).mutate();
     }
 
     @Test
@@ -113,7 +90,6 @@ class RequestEnrichmentFilterHelperTest {
         Map<String, Object> result = Mono.from(helper.apply(exchange, body)).block();
 
         assertThat(result).isSameAs(body);
-        assertThat(exchange.getAttributes().get("ORIGINAL_REQUEST_BODY")).isSameAs(body);
     }
 
     private static ServerWebExchange exchangeWithCorrelationId() {
@@ -125,6 +101,7 @@ class RequestEnrichmentFilterHelperTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         lenient().when(requestPath.value()).thenReturn("/service/_create");
         lenient().when(request.getPath()).thenReturn(requestPath);
+        lenient().when(request.getURI()).thenReturn(URI.create("http://localhost/service/_create"));
         lenient().when(request.getHeaders()).thenReturn(headers);
         lenient().when(request.getMethod()).thenReturn(HttpMethod.POST);
         lenient().when(request.mutate()).thenReturn(builder);

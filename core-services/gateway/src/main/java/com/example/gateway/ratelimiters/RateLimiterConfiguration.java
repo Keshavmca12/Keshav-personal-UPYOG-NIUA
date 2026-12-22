@@ -18,28 +18,42 @@ import static com.example.gateway.constants.GatewayConstants.REQUEST_INFO_FIELD_
 @Configuration
 public class RateLimiterConfiguration {
 
-    private final ModifyRequestBodyGatewayFilterFactory modifyRequestBodyFilter;
-    private final ObjectMapper objectMapper;
+    private ModifyRequestBodyGatewayFilterFactory modifyRequestBodyFilter;
+
+    private ObjectMapper objectMapper;
 
     public RateLimiterConfiguration(ModifyRequestBodyGatewayFilterFactory modifyRequestBodyFilter, ObjectMapper objectMapper) {
         this.modifyRequestBodyFilter = modifyRequestBodyFilter;
         this.objectMapper = objectMapper;
     }
 
+    /**
+     * IP limit
+     * @return
+     */
     @Bean
     @Primary
     public KeyResolver ipKeyResolver() {
         return exchange -> Mono.just(Objects.requireNonNull(exchange.getRequest().getRemoteAddress()).getAddress().getHostAddress());
     }
 
+
+    /**
+     * user limit
+     * @return
+     */
     @Bean
     public KeyResolver userKeyResolver() {
-        return exchange -> Mono.just(modifyRequestBodyFilter.apply(
-                new ModifyRequestBodyGatewayFilterFactory.Config()
-                        .setRewriteFunction(Map.class, String.class, (serverWebExchange, s) -> {
-                            RequestInfo requestInfo = objectMapper.convertValue(s.get(REQUEST_INFO_FIELD_NAME_PASCAL_CASE), RequestInfo.class);
-                            return Mono.just(requestInfo.getUserInfo().getUuid());
-                        })).toString());
+
+        return exchange -> {
+            return Mono.just(modifyRequestBodyFilter.apply(
+                    new ModifyRequestBodyGatewayFilterFactory
+                            .Config()
+                            .setRewriteFunction(Map.class, String.class, (serverWebExchange, s) -> {
+                                RequestInfo requestInfo = objectMapper.convertValue(s.get(REQUEST_INFO_FIELD_NAME_PASCAL_CASE), RequestInfo.class);
+                                return Mono.just(requestInfo.getUserInfo().getUuid());
+                            })).toString());
+        };
     }
 
 }

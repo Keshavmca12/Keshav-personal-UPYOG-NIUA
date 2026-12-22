@@ -1,6 +1,5 @@
 package com.example.gateway.filters.pre;
 
-import com.example.gateway.config.GatewayFilterTypes;
 import com.example.gateway.filters.pre.helpers.RbacFilterHelper;
 import com.example.gateway.utils.UpyogMcpGatewaySupport;
 import lombok.extern.slf4j.Slf4j;
@@ -38,14 +37,13 @@ public class RbacFilter implements GlobalFilter , Ordered {
         if (UpyogMcpGatewaySupport.isMcpPath(exchange.getRequest().getPath().value())) {
             if (Boolean.TRUE.equals(rbacFlag)) {
                 return modifyRequestBodyFilter.apply(new ModifyRequestBodyGatewayFilterFactory.Config()
-                                .setRewriteFunction(GatewayFilterTypes.STRING_OBJECT_MAP,
-                                    GatewayFilterTypes.STRING_OBJECT_MAP, rbacFilterHelper))
+                                .setRewriteFunction(Map.class, Map.class, rbacFilterHelper))
                         .filter(exchange, chain);
             }
             return chain.filter(exchange);
         }
 
-        if (Boolean.TRUE.equals(rbacFlag)) {
+        if(rbacFlag) {
             String contentType = exchange.getRequest().getHeaders().getFirst(HttpHeaders.CONTENT_TYPE);
 
             // Skip body modification for multipart/form-data and application/x-www-form-urlencoded
@@ -57,8 +55,7 @@ public class RbacFilter implements GlobalFilter , Ordered {
 
 
             return modifyRequestBodyFilter.apply(new ModifyRequestBodyGatewayFilterFactory.Config()
-                    .setRewriteFunction(GatewayFilterTypes.STRING_OBJECT_MAP,
-                                    GatewayFilterTypes.STRING_OBJECT_MAP, rbacFilterHelper))
+                    .setRewriteFunction(Map.class, Map.class, rbacFilterHelper))
                     .filter(exchange, chain);
 
         }

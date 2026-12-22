@@ -13,10 +13,7 @@ import static com.example.gateway.constants.GatewayConstants.CURRENT_REQUEST_STA
 @Component
 public class RequestStartTimeFilter implements GlobalFilter, Ordered {
 
-    /** Spring component; default constructor retained for framework instantiation. */
-    public RequestStartTimeFilter() {
-        // no-op
-    }
+    public RequestStartTimeFilter() {}
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {

@@ -1,5 +1,7 @@
 package com.example.gateway.filters.post;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,19 +21,23 @@ public class ResponseEnhancementFilter implements GlobalFilter , Ordered {
     private static final String CORRELATION_HEADER_NAME = "x-correlation-id";
     private static final String RECEIVED_RESPONSE_MESSAGE = "Received response code: {} from upstream URI {}";
 
-    private final Logger logger = LoggerFactory.getLogger(this.getClass());
+    private Logger logger = LoggerFactory.getLogger(this.getClass());
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
+
         try {
             logger.info(RECEIVED_RESPONSE_MESSAGE, exchange.getResponse().getStatusCode(), exchange.getRequest().getURI());
             exchange.getResponse().getHeaders().add(CORRELATION_HEADER_NAME, exchange.getAttributes().getOrDefault(CORRELATION_ID_KEY,"").toString());
             exchange.getResponse().getHeaders().add("Cache-Control", "no-cache, no-store, max-age=0, must-revalidate");
             return chain.filter(exchange);
         } catch (Exception e) {
+
             logger.error("Error in filter", e);
-            return Mono.error(e);
+            return Mono.error(e); // Return an error Mono
+
         }
+
     }
 
     @Override

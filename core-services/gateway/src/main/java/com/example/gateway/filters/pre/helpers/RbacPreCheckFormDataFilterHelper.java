@@ -16,10 +16,11 @@ import static com.example.gateway.constants.GatewayConstants.SKIP_RBAC;
 
 @Slf4j
 @Component
-public class RbacPreCheckFormDataFilterHelper implements RewriteFunction<MultiValueMap<String, String>, MultiValueMap<String, String>> {
+public class RbacPreCheckFormDataFilterHelper implements RewriteFunction<MultiValueMap,MultiValueMap> {
 
-    private final List<String> anonymousEndpointsWhitelist;
-    private final ApplicationProperties applicationProperties;
+    private List<String> anonymousEndpointsWhitelist;
+
+    private ApplicationProperties applicationProperties;
 
     public RbacPreCheckFormDataFilterHelper(List<String> anonymousEndpointsWhitelist, ApplicationProperties applicationProperties) {
         this.anonymousEndpointsWhitelist = anonymousEndpointsWhitelist;
@@ -27,14 +28,14 @@ public class RbacPreCheckFormDataFilterHelper implements RewriteFunction<MultiVa
     }
 
     @Override
-    public Publisher<MultiValueMap<String, String>> apply(ServerWebExchange exchange, MultiValueMap<String, String> body) {
+    public Publisher<MultiValueMap> apply(ServerWebExchange exchange, MultiValueMap body) {
         String endPointPath = exchange.getRequest().getPath().value();
 
-        if (applicationProperties.getOpenEndpointsWhitelist().contains(endPointPath)
-                || anonymousEndpointsWhitelist.contains(endPointPath)) {
+        if(applicationProperties.getOpenEndpointsWhitelist().contains(endPointPath) || anonymousEndpointsWhitelist.contains(endPointPath)){
             exchange.getAttributes().put(RBAC_BOOLEAN_FLAG_NAME, false);
             log.info(SKIP_RBAC, endPointPath);
-        } else {
+        }
+        else {
             exchange.getAttributes().put(RBAC_BOOLEAN_FLAG_NAME, true);
         }
         return Mono.just(body);

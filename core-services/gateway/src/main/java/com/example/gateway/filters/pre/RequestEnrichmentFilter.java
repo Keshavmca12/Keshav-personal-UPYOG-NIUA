@@ -1,6 +1,5 @@
 package com.example.gateway.filters.pre;
 
-import com.example.gateway.config.GatewayFilterTypes;
 import com.example.gateway.filters.pre.helpers.RequestEnrichmentFilterHelper;
 import com.example.gateway.utils.UpyogMcpGatewaySupport;
 import lombok.extern.slf4j.Slf4j;
@@ -39,8 +38,7 @@ public class RequestEnrichmentFilter implements GlobalFilter , Ordered {
             return chain.filter(exchange);
         } else {
             return modifyRequestBodyFilter.apply(new ModifyRequestBodyGatewayFilterFactory.Config()
-                            .setRewriteFunction(GatewayFilterTypes.STRING_OBJECT_MAP,
-                                    GatewayFilterTypes.STRING_OBJECT_MAP, requestEnrichmentFilterHelper))
+                            .setRewriteFunction(Map.class, Map.class, requestEnrichmentFilterHelper))
                             .filter(exchange, chain);
         }
 

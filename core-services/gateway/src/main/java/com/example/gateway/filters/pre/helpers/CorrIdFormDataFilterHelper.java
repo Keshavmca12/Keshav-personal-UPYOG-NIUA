@@ -2,51 +2,63 @@ package com.example.gateway.filters.pre.helpers;
 
 import com.example.gateway.config.ApplicationProperties;
 import com.example.gateway.utils.CommonUtils;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.JsonNodeType;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import lombok.extern.slf4j.Slf4j;
 import org.egov.common.utils.MultiStateInstanceUtil;
 import org.egov.tracer.model.CustomException;
 import org.reactivestreams.Publisher;
 import org.slf4j.MDC;
 import org.springframework.cloud.gateway.filter.factory.rewrite.RewriteFunction;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 import static com.example.gateway.constants.GatewayConstants.*;
 
 @Slf4j
 @Component
-public class CorrIdFormDataFilterHelper implements RewriteFunction<MultiValueMap<String, String>, MultiValueMap<String, String>> {
+public class CorrIdFormDataFilterHelper implements RewriteFunction<MultiValueMap, MultiValueMap> {
 
-    private final ApplicationProperties applicationProperties;
-    private final MultiStateInstanceUtil centralInstanceUtil;
-    private final CommonUtils commonUtils;
+    private ApplicationProperties applicationProperties;
+
+    private MultiStateInstanceUtil centralInstanceUtil;
+
+    private ObjectMapper objectMapper;
+
+    private CommonUtils commonUtils;
 
     public CorrIdFormDataFilterHelper(ApplicationProperties applicationProperties, MultiStateInstanceUtil centralInstanceUtil,
-                                      CommonUtils commonUtils) {
+                                      ObjectMapper objectMapper, CommonUtils commonUtils) {
         this.applicationProperties = applicationProperties;
         this.centralInstanceUtil = centralInstanceUtil;
+        this.objectMapper = objectMapper;
         this.commonUtils = commonUtils;
     }
 
     @Override
-    public Publisher<MultiValueMap<String, String>> apply(ServerWebExchange exchange, MultiValueMap<String, String> body) {
+    public Publisher<MultiValueMap> apply(ServerWebExchange exchange, MultiValueMap body) {
 
         String requestURI = exchange.getRequest().getPath().value();
         String requestPath = exchange.getRequest().getPath().toString();
-        boolean isOpenRequest = applicationProperties.getOpenEndpointsWhitelist().contains(requestPath);
-        boolean isMixModeRequest = applicationProperties.getMixedModeEndpointsWhitelist().contains(requestPath);
+        Boolean isOpenRequest = applicationProperties.getOpenEndpointsWhitelist().contains(requestPath);
+        Boolean isMixModeRequest = applicationProperties.getMixedModeEndpointsWhitelist().contains(requestPath);
 
         if (centralInstanceUtil.getIsEnvironmentCentralInstance() && (isOpenRequest || isMixModeRequest)
                 && !requestURI.equalsIgnoreCase("/user/oauth/token")) {
-            Map<String, Object> singleValueMap = Map.copyOf(body.toSingleValueMap());
-            Set<String> tenantIds = commonUtils.getTenantIdsFromRequest(exchange.getRequest(), singleValueMap);
+            /*
+             * Adding tenantid to header for open urls, authorized urls will get ovverrided
+             * in RBAC filter
+             */
+            Set<String> tenantIds = commonUtils.getTenantIdsFromRequest(exchange.getRequest(), body.toSingleValueMap());
 
             if (CollectionUtils.isEmpty(tenantIds) && isOpenRequest) {
                 throw new CustomException("INVALID_TENANT_ID", "No tenantId in the request");

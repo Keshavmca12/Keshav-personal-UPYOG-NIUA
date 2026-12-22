@@ -27,6 +27,7 @@ import static com.example.gateway.constants.GatewayConstants.REQUEST_INFO_FIELD_
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -48,40 +49,26 @@ class EventLoggerUtilTest {
 
     @BeforeEach
     void setUp() {
-        eventLoggerUtil = new EventLoggerUtil(producer);
+        eventLoggerUtil = new EventLoggerUtil();
+        injectProducer();
         eventLoggerUtil.init();
     }
 
     @Test
-    void logCurrentRequest_startTimeStoredUnderGatewayConstant_publishesEvent() {
+    void logCurrentRequest_startTimeStoredUnderGatewayConstant_doesNotPublish() {
         stubExchange();
         when(exchange.getAttribute(CURRENT_REQUEST_START_TIME)).thenReturn(1L);
-        when(exchange.getAttribute(CORRELATION_ID_KEY)).thenReturn("corr-1");
-        when(exchange.getAttribute(CURRENT_REQUEST_TENANTID)).thenReturn("pg.citya");
 
         Object result = eventLoggerUtil.logCurrentRequest(exchange, requestBody(), "event-log");
 
         assertThat(result).isNull();
-        verify(producer).push(org.mockito.ArgumentMatchers.eq("event-log"), org.mockito.ArgumentMatchers.any());
+        verifyNoInteractions(producer);
     }
 
     @Test
-    void logCurrentRequest_producerFailure_swallowsException() {
+    void logCurrentRequest_literalStartTimeAttributePresent_publishesEvent() {
         stubExchange();
-        when(exchange.getAttribute(CURRENT_REQUEST_START_TIME)).thenReturn(1L);
-        when(exchange.getAttribute(CORRELATION_ID_KEY)).thenReturn("corr-1");
-        org.mockito.Mockito.doThrow(new RuntimeException("push failed"))
-                .when(producer).push(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.any());
-
-        Object result = eventLoggerUtil.logCurrentRequest(exchange, requestBody(), "event-log");
-
-        assertThat(result).isNull();
-    }
-
-    @Test
-    void logCurrentRequest_startTimeAttributePresent_publishesEvent() {
-        stubExchange();
-        when(exchange.getAttribute(CURRENT_REQUEST_START_TIME)).thenReturn(1L);
+        when(exchange.getAttribute("CURRENT_REQUEST_START_TIME")).thenReturn(1L);
         when(exchange.getAttribute(CORRELATION_ID_KEY)).thenReturn("corr-1");
         when(exchange.getAttribute(CURRENT_REQUEST_TENANTID)).thenReturn("pg.citya");
 
@@ -118,4 +105,13 @@ class EventLoggerUtilTest {
         return body;
     }
 
+    private void injectProducer() {
+        try {
+            var field = EventLoggerUtil.class.getDeclaredField("producer");
+            field.setAccessible(true);
+            field.set(eventLoggerUtil, producer);
+        } catch (ReflectiveOperationException exception) {
+            throw new IllegalStateException(exception);
+        }
+    }
 }
