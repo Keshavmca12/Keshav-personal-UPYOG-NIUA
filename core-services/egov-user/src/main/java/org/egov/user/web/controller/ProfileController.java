@@ -9,26 +9,37 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.egov.common.contract.response.ResponseInfo;
+import org.egov.tracer.model.Error;
 import org.egov.user.domain.model.User;
 import org.egov.user.domain.service.profile.ProfileService;
 import org.egov.user.domain.service.utils.UserConstants;
+import org.egov.user.util.MaskUtils;
 import org.egov.user.web.contract.UserSearchResponseContent;
+import org.egov.user.web.contract.profile.AadhaarCitizenVerifyRequest;
+import org.egov.user.web.contract.profile.AadhaarCitizenVerifyResponse;
+import org.egov.user.web.contract.profile.AadhaarEkycMarkVerifiedRequest;
+import org.egov.user.web.contract.profile.AadhaarSearchRequest;
 import org.egov.user.web.contract.profile.ProfileCreateRequest;
+import org.egov.user.web.contract.profile.ProfileIncludeEntity;
 import org.egov.user.web.contract.profile.ProfileInitRequest;
 import org.egov.user.web.contract.profile.ProfileResyncRequest;
 import org.egov.user.web.contract.profile.ProfileResponse;
 import org.egov.user.web.contract.profile.ProfileSearchRequest;
 import org.egov.user.web.contract.profile.ProfileUpdateRequest;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.egov.tracer.model.CustomException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.util.CollectionUtils;
+import org.springframework.web.bind.annotation.*;
 
+import static org.egov.tracer.http.HttpUtils.isInterServiceCall;
+
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -48,6 +59,7 @@ import java.util.stream.Collectors;
  *   <li>{@code POST /profile/_update} - Profile demographic updates with Section 8 non-editable field locking</li>
  *   <li>{@code POST /profile/_search} - Profile search with decrypted PII</li>
  *   <li>{@code POST /profile/_resync} - Explicit Aadhaar re-sync trigger for UI</li>
+ *   <li>{@code POST /profile/family/_details} - Retrieve complete family unit details and member assets</li>
  * </ul>
  *
  * @author UPYOG Team
@@ -61,6 +73,11 @@ public class ProfileController {
 
     private final ProfileService profileService;
 
+    /**
+     * Constructs the profile controller with the citizen profile domain service.
+     *
+     * @param profileService citizen profile domain service
+     */
     @Autowired
     public ProfileController(ProfileService profileService) {
         this.profileService = profileService;
@@ -89,7 +106,7 @@ public class ProfileController {
             request.unpackUserIfPresent();
         }
         log.info("[PROFILE-CONTROLLER] Received profile create request for mobile: {}, tenant: {}",
-                maskMobile(request != null ? request.getMobileNumber() : null),
+                MaskUtils.maskMobile(request != null ? request.getMobileNumber() : null),
                 request != null ? request.getTenantId() : null);
 
         User user = profileService.createProfile(request);
@@ -118,7 +135,7 @@ public class ProfileController {
             request.unpackUserIfPresent();
         }
         log.info("[PROFILE-CONTROLLER] Received profile init request for mobile: {}, tenant: {}",
-                maskMobile(request != null ? request.getMobileNumber() : null),
+                MaskUtils.maskMobile(request != null ? request.getMobileNumber() : null),
                 request != null ? request.getTenantId() : null);
 
         User user = profileService.initProfile(request);
@@ -143,48 +160,82 @@ public class ProfileController {
             @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @PostMapping("/_update")
-    public ResponseEntity<ProfileResponse> updateProfile(@RequestBody @Valid ProfileUpdateRequest request) {
-        log.info("[PROFILE-CONTROLLER] Received profile update request. isResync: {}",
-                request != null ? request.getIsResync() : false);
+    public ResponseEntity<ProfileResponse> updateProfile(@RequestBody @Valid ProfileUpdateRequest request,
+                                                         @RequestHeader(required = false) HttpHeaders headers) {
+        boolean interServiceCall = headers != null && isInterServiceCall(headers);
+        log.info("[PROFILE-CONTROLLER] Received profile update request. isResync: {}, interService: {}",
+                request != null ? request.getIsResync() : false, interServiceCall);
 
-        User user = profileService.updateProfile(request);
+        User user = profileService.updateProfile(request, interServiceCall);
         return buildSingleUserResponse(user);
     }
 
     /**
      * Searches citizen profiles based on criteria.
+     * <p>
+     * Supports modular entity inclusion via the {@code include} parameter:
+     * <ul>
+     *   <li>Allowed values: {@code PROFILE}, {@code ADDRESS}, {@code DOCUMENT}</li>
+     *   <li>Default value: {@code [PROFILE]} if {@code include} is omitted or empty</li>
+     *   <li>{@code ADDRESS}: Enriches response with active postal addresses of matched citizens</li>
+     *   <li>{@code DOCUMENT}: Enriches response with active uploaded KYC and identity proof documents</li>
+     * </ul>
+     * <p>
+     * Supports graceful degradation: if enrichment of an included section fails (such as address or document service
+     * encountering an error), the partial user profile response is returned along with diagnostic error details
+     * under {@code errors} and status {@code PARTIAL_SUCCESS}.
      *
-     * @param request profile search request payload
-     * @return response containing list of matched decrypted profiles
+     * @param request profile search request payload containing filter criteria and optional include sections
+     * @return response containing list of matched decrypted profiles and any partial enrichment errors
      */
     @Operation(
             summary = "Search Profile",
-            description = "Searches citizen profiles by UUID, tenant ID, or mobile number, with automated PII decryption for authorized consumers."
+            description = "Searches a citizen profile by UUID, tenant ID, or mobile number, with automated PII decryption for authorized consumers. " +
+                    "Only a single user profile can be searched at a time, using UUID (searching by internal userId/id is not supported). " +
+                    "The optional 'include' parameter controls which entity sections are returned (allowed values: PROFILE, ADDRESS, DOCUMENT; default: [PROFILE]). " +
+                    "Specifying ADDRESS enriches the response with citizen address details, while DOCUMENT enriches with uploaded KYC document proofs. " +
+                    "If enrichment of any included section fails, a partial response is returned with status PARTIAL_SUCCESS and diagnostic error details."
     )
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Profiles retrieved successfully",
+            @ApiResponse(responseCode = "200", description = "Profiles retrieved successfully (including partial success with enrichment errors)",
                     content = @Content(schema = @Schema(implementation = ProfileResponse.class))),
-            @ApiResponse(responseCode = "400", description = "Invalid search criteria"),
+            @ApiResponse(responseCode = "400", description = "Invalid search criteria or invalid include entity"),
             @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @PostMapping("/_search")
-    public ResponseEntity<ProfileResponse> searchProfile(@RequestBody @Valid ProfileSearchRequest request) {
-        log.info("[PROFILE-CONTROLLER] Received profile search request. tenant: {}, mobile: {}",
+    public ResponseEntity<ProfileResponse> searchProfile(@RequestBody @Valid ProfileSearchRequest request,
+                                                         @RequestHeader(required = false) HttpHeaders headers) {
+        log.info("[PROFILE-CONTROLLER] Received profile search request. tenant: {}, mobile: {}, include: {}",
                 request != null ? request.getTenantId() : null,
-                maskMobile(request != null ? request.getMobileNumber() : null));
+                MaskUtils.maskMobile(request != null ? request.getMobileNumber() : null),
+                request != null ? request.getInclude() : null);
 
-        List<User> users = profileService.searchProfile(request);
+        if (request != null && request.getActive() == null) {
+            request.setActive(true);
+        }
+
+        boolean interServiceCall = headers != null && isInterServiceCall(headers);
+        Set<ProfileIncludeEntity> normalizedIncludes = profileService.resolveIncludes(request != null ? request.getInclude() : null);
+        List<Error> enrichmentErrors = new ArrayList<>();
+        List<User> users = profileService.searchProfile(request, normalizedIncludes, enrichmentErrors, interServiceCall);
+
         List<UserSearchResponseContent> contents = users != null
-                ? users.stream().map(UserSearchResponseContent::new).collect(Collectors.toList())
+                ? users.stream().map(u -> new UserSearchResponseContent(u, normalizedIncludes)).collect(Collectors.toList())
                 : Collections.emptyList();
 
+        String status = !CollectionUtils.isEmpty(enrichmentErrors) ? UserConstants.STATUS_PARTIAL_SUCCESS : UserConstants.STATUS_SUCCESS;
+
         ProfileResponse response = ProfileResponse.builder()
-                .responseInfo(ResponseInfo.builder().status("SUCCESS").build())
+                .responseInfo(ResponseInfo.builder().status(status).build())
                 .user(contents)
+                .errors(!CollectionUtils.isEmpty(enrichmentErrors) ? enrichmentErrors : null)
                 .build();
 
         return new ResponseEntity<>(response, HttpStatus.OK);
     }
+
+
+
 
     /**
      * Dedicated endpoint to re-synchronize citizen profile with Aadhaar e-KYC.
@@ -215,6 +266,138 @@ public class ProfileController {
         return buildSingleUserResponse(user);
     }
 
+    /**
+     * Verifies Aadhaar OTP and resolves citizen identity during Head of Family (HOF) member addition or verification.
+     * If the citizen profile exists, returns their full profile details including active familyId (isNewUser=false).
+     * If no citizen profile exists, auto-provisions a new verified citizen profile and returns their details (isNewUser=true).
+     *
+     * @param request Aadhaar citizen verification request containing referenceId, OTP, and optional Aadhaar/mobile
+     * @return response containing verified citizen profile details and isNewUser flag
+     */
+    @Operation(
+            summary = "Verify Aadhaar OTP and Resolve Citizen Profile",
+            description = "Verifies Aadhaar OTP via identity gateway. Returns full citizen demographics and active familyId. Auto-provisions user if not found."
+    )
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Aadhaar OTP verified and citizen profile resolved",
+                    content = @Content(schema = @Schema(implementation = AadhaarCitizenVerifyResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Invalid OTP, missing referenceId, or verification failed"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
+    })
+    @PostMapping("/aadhaar/_verify")
+    public ResponseEntity<AadhaarCitizenVerifyResponse> verifyAadhaarCitizen(@RequestBody @Valid AadhaarCitizenVerifyRequest request) {
+        log.info("[PROFILE-CONTROLLER] Received Aadhaar citizen verify request. refId: {}, aadhaar: {}",
+                request != null ? MaskUtils.maskIdentifier(request.getReferenceId()) : null,
+                MaskUtils.maskAadhaar(request != null ? request.getAadhaarNumber() : null));
+
+        AadhaarCitizenVerifyResponse response = profileService.verifyAndResolveAadhaarCitizen(request);
+        return new ResponseEntity<>(response, HttpStatus.OK);
+    }
+
+    /**
+     * Verifies Aadhaar OTP and links Aadhaar to the currently logged-in citizen's profile.
+     * Enforces strict validation that the mobile number registered with Aadhaar matches the logged-in mobile number.
+     * On successful verification, updates the citizen's profile in the database with verified status and e-KYC demographics.
+     *
+     * @param request Aadhaar citizen verification request containing referenceId, OTP, and RequestInfo
+     * @return response containing verified citizen profile details and identity verification status
+     */
+    @Operation(
+            summary = "Verify Logged-in Citizen Profile with Aadhaar",
+            description = "Verifies Aadhaar OTP for an authenticated citizen who logged in with mobile number. Validates that the Aadhaar-registered mobile matches the logged-in mobile before linking Aadhaar and updating profile in the database."
+    )
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Profile verified with Aadhaar and updated successfully",
+                    content = @Content(schema = @Schema(implementation = AadhaarCitizenVerifyResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Aadhaar mobile mismatch, invalid OTP, or verification failure"),
+            @ApiResponse(responseCode = "401", description = "Unauthorized caller context"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
+    })
+    /**
+     * Inter-service endpoint invoked after requester-services-dx Aadhaar OTP verification to persist verified identity.
+     *
+     * @param request inter-service mark-verified payload
+     * @param headers HTTP headers used to validate inter-service origin
+     * @return empty OK response
+     */
+    @PostMapping("/aadhaar/_markVerifiedAfterEkyc")
+    public ResponseEntity<Void> markVerifiedAfterEkyc(@RequestBody @Valid AadhaarEkycMarkVerifiedRequest request,
+                                                      @RequestHeader HttpHeaders headers) {
+        if (!isInterServiceCall(headers)) {
+            throw new CustomException(UserConstants.ERROR_UNAUTHORIZED_ACCESS, UserConstants.MSG_INTER_SERVICE_REQUIRED);
+        }
+        profileService.markCitizenVerifiedAfterAadhaarEkyc(
+                request.getUserUuid(),
+                request.getAadhaarNumber(),
+                request.getTenantId(),
+                request.getRequestInfo());
+        return new ResponseEntity<>(HttpStatus.OK);
+    }
+
+    /**
+     * Verifies a logged-in citizen profile with UIDAI Aadhaar via OTP authentication.
+     *
+     * @param request Aadhaar verification request payload
+     * @return HTTP response containing Aadhaar verification result and demographic details
+     */
+    @PostMapping("/aadhaar/_verifyProfile")
+    public ResponseEntity<AadhaarCitizenVerifyResponse> verifyProfileWithAadhaar(@RequestBody @Valid AadhaarCitizenVerifyRequest request) {
+        log.info("[PROFILE-CONTROLLER] Received profile Aadhaar verification request. refId: {}, aadhaar: {}",
+                request != null ? MaskUtils.maskIdentifier(request.getReferenceId()) : null,
+                MaskUtils.maskAadhaar(request != null ? request.getAadhaarNumber() : null));
+
+        AadhaarCitizenVerifyResponse response = profileService.verifyLoggedInCitizenProfile(request);
+        return new ResponseEntity<>(response, HttpStatus.OK);
+    }
+
+    /**
+     * Dedicated secure endpoint to look up a citizen by Aadhaar number.
+     * Access is restricted strictly to trusted internal microservices.
+     *
+     * @param request Aadhaar search request payload containing 12-digit Aadhaar number
+     * @param headers HTTP headers used to validate inter-service origin
+     * @return {@link ProfileResponse} containing the resolved citizen profile, or empty list if not found
+     */
+    @Operation(
+            summary = "Search Citizen by Aadhaar (Internal Services Only)",
+            description = "Dedicated secure endpoint to lookup a citizen profile by UIDAI Aadhaar number. Strictly restricted to trusted internal microservices."
+    )
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Citizen profile resolved successfully",
+                    content = @Content(schema = @Schema(implementation = ProfileResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Invalid Aadhaar number or missing parameters"),
+            @ApiResponse(responseCode = "401", description = "Unauthorized caller context - inter-service call required"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
+    })
+    @PostMapping("/aadhaar/_search")
+    public ResponseEntity<ProfileResponse> searchByAadhaar(@RequestBody @Valid AadhaarSearchRequest request,
+                                                           @RequestHeader HttpHeaders headers) {
+        if (!isInterServiceCall(headers)) {
+            throw new CustomException(UserConstants.ERROR_UNAUTHORIZED_ACCESS, UserConstants.MSG_SEARCH_CITIZEN_BY_AADHAAR_RESTRICTED);
+        }
+        log.info("[PROFILE-CONTROLLER] Received dedicated Aadhaar citizen search request. tenant: {}, aadhaar: {}",
+                request != null ? request.getTenantId() : null,
+                MaskUtils.maskAadhaar(request != null ? request.getAadhaarNumber() : null));
+
+        List<User> users = profileService.searchProfileByAadhaar(request);
+        List<UserSearchResponseContent> contents = users != null
+                ? users.stream().map(UserSearchResponseContent::new).collect(Collectors.toList())
+                : Collections.emptyList();
+
+        ProfileResponse response = ProfileResponse.builder()
+                .responseInfo(ResponseInfo.builder().status(UserConstants.STATUS_SUCCESS).build())
+                .user(contents)
+                .build();
+
+        return new ResponseEntity<>(response, HttpStatus.OK);
+    }
+
+    /**
+     * Builds a standardized single-user {@link ProfileResponse} wrapper for internal service search endpoints.
+     *
+     * @param user domain user entity (may be null)
+     * @return HTTP 200 response enclosing the user search response content
+     */
     private ResponseEntity<ProfileResponse> buildSingleUserResponse(User user) {
         List<UserSearchResponseContent> contents = user != null
                 ? Collections.singletonList(new UserSearchResponseContent(user))
@@ -226,10 +409,5 @@ public class ProfileController {
                 .build();
 
         return new ResponseEntity<>(response, HttpStatus.OK);
-    }
-
-    private String maskMobile(String mobile) {
-        if (mobile == null || mobile.length() < 4) return "****";
-        return mobile.substring(0, 2) + "******" + mobile.substring(mobile.length() - 2);
     }
 }

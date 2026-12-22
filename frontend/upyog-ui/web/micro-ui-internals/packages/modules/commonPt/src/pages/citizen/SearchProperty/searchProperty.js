@@ -9,7 +9,7 @@ const description = {
   description: "PT_SEARCH_OR_DESC",
   descriptionStyles: {
     fontWeight: "300",
-    color: "#505A5F",
+    color: "var(--text-secondary)",
     marginTop: "0px",
     textAlign: "center",
     marginBottom: "20px",
@@ -114,23 +114,30 @@ const SearchProperty = ({ config: propsConfig, onSelect, redirectToUrl }) => {
                 { code: 1, name: t('PT_SEARCH_DOOR_NO') },
               ],
             },
-            component: (props, customProps) => (
-              <RadioButtons
-                {...customProps}
-                selectedOption={props.value}
-                onSelect={(d) => {
-                  props.onChange(d);
-                  props?.setValue("city", {});
-                  props?.setValue("locality", {});
-                  props?.setValue("mobileNumber", "");
-                  props?.setValue("propertyIds", "");
-                  props?.setValue("doorNumber", "");
-                  props?.setValue("oldPropertyId", "");
-                  props?.setValue("name", "");
-                  navigate(`${location.pathname}?action=${d.code}`, { replace: true });
-                }}
-              />
-            ),
+            component: (props, customProps) => {
+              const selectedOption =
+                customProps?.options?.find((opt) => String(opt.code) === String(action)) ||
+                (props.value?.code !== undefined ? customProps?.options?.find((opt) => String(opt.code) === String(props.value.code)) : null) ||
+                customProps?.options?.[0];
+              return (
+                <RadioButtons
+                  {...customProps}
+                  name={props.name || "addParam"}
+                  selectedOption={selectedOption}
+                  onSelect={(d) => {
+                    props.onChange && props.onChange(d);
+                    props?.setValue("city", {});
+                    props?.setValue("locality", {});
+                    props?.setValue("mobileNumber", "");
+                    props?.setValue("propertyIds", "");
+                    props?.setValue("doorNumber", "");
+                    props?.setValue("oldPropertyId", "");
+                    props?.setValue("name", "");
+                    navigate(`${location.pathname}?action=${d.code}`, { replace: true });
+                  }}
+                />
+              );
+            },
           },
         },
         {
@@ -181,7 +188,7 @@ const SearchProperty = ({ config: propsConfig, onSelect, redirectToUrl }) => {
             <div className="tooltip" /* className="custom-style" */>
               <div className="cmnpt-search-property-flex-container">
                 <h2>{t(property.label)}</h2>
-                <InfoBannerIcon fill="#0b0c0c" />
+                <InfoBannerIcon fill="var(--text-primary)" />
                 <span className="tooltiptext cmnpt-search-property-spacing">
                   {t(property.description) + " " + "PG-PT-xxxx-xxxxxx"}
                 </span>
@@ -227,23 +234,30 @@ const SearchProperty = ({ config: propsConfig, onSelect, redirectToUrl }) => {
                 { code: 1, name: t('PT_SEARCH_DOOR_NO') },
               ],
             },
-            component: (props, customProps) => (
-              <RadioButtons
-                {...customProps}
-                selectedOption={props.value}
-                onSelect={(d) => {
-                  props.onChange(d);
-                  props?.setValue("city", {});
-                  props?.setValue("locality", {});
-                  props?.setValue("mobileNumber", "");
-                  props?.setValue("propertyIds", "");
-                  props?.setValue("doorNumber", "");
-                  props?.setValue("oldPropertyId", "");
-                  props?.setValue("name", "");
-                  navigate(`${location.pathname}?action=${d.code}`, { replace: true });
-                }}
-              />
-            ),
+            component: (props, customProps) => {
+              const selectedOption =
+                customProps?.options?.find((opt) => String(opt.code) === String(action)) ||
+                (props.value?.code !== undefined ? customProps?.options?.find((opt) => String(opt.code) === String(props.value.code)) : null) ||
+                customProps?.options?.[1];
+              return (
+                <RadioButtons
+                  {...customProps}
+                  name={props.name || "addParam"}
+                  selectedOption={selectedOption}
+                  onSelect={(d) => {
+                    props.onChange && props.onChange(d);
+                    props?.setValue("city", {});
+                    props?.setValue("locality", {});
+                    props?.setValue("mobileNumber", "");
+                    props?.setValue("propertyIds", "");
+                    props?.setValue("doorNumber", "");
+                    props?.setValue("oldPropertyId", "");
+                    props?.setValue("name", "");
+                    navigate(`${location.pathname}?action=${d.code}`, { replace: true });
+                  }}
+                />
+              );
+            },
           },
         },
         {

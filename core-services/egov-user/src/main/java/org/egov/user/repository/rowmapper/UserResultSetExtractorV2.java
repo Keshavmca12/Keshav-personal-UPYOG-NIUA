@@ -127,6 +127,9 @@ public class UserResultSetExtractorV2 implements ResultSetExtractor<List<User>> 
                 if (hasColumn(rs, "identity_verified_date")) {
                     user.setIdentityVerifiedDate(rs.getTimestamp("identity_verified_date"));
                 }
+                if (hasColumn(rs, "identity_verified_source")) {
+                    user.setIdentityVerifiedSource(rs.getString("identity_verified_source"));
+                }
                 if (hasColumn(rs, "last_resync_date")) {
                     user.setLastResyncDate(rs.getTimestamp("last_resync_date"));
                 }
@@ -200,6 +203,9 @@ public class UserResultSetExtractorV2 implements ResultSetExtractor<List<User>> 
                 .locality(rs.getString("addr_locality"))
                 .build();
 
+        if (hasColumn(rs, "addr_ward")) {
+            address.setWard(rs.getString("addr_ward"));
+        }
         if (hasColumn(rs, "addr_latitude")) {
             double lat = rs.getDouble("addr_latitude");
             if (!rs.wasNull()) address.setLatitude(lat);

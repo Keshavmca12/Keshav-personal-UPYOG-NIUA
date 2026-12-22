@@ -96,7 +96,7 @@ const OwnerForm1 = (_props) => {
   } = _props;
 
   const { control, formState: localFormState, watch, setError: setLocalError, clearErrors: clearLocalErrors, setValue, trigger, getValues } = useForm();
-  const formValue = watch();
+  const formValue = useWatch({ control });
   const { errors, touchedFields } = localFormState;
   // console.log("errorssssss", errors)
   const isMobile = window.Digit.Utils.browser.isMobile();
@@ -190,11 +190,11 @@ const OwnerForm1 = (_props) => {
                       field.onChange(e);
                       setFocusIndex({ index: consumerdetail.key, type: "mobileNumber" });
                     }}
-                    labelStyle={{ marginTop: "unset", border: "1px solid #464646", borderRight: "none" }}
+                    labelStyle={{ marginTop: "unset", border: "1px solid var(--input-border)", borderRight: "none" }}
                     onBlur={field.onBlur}
                     errorStyle={(touchedFields?.mobileNumber && errors?.mobileNumber?.message) ? true : false}
                     disable={isEdit}
-                  //style={ isMulitpleOwners ? { background: "#FAFAFA" }: ""}
+                  //style={ isMulitpleOwners ? { background: "var(--grey-light)" }: ""}
                   />
                 )}
               />

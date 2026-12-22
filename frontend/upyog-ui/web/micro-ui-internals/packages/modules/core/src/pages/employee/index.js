@@ -14,6 +14,7 @@ import UserProfile from "../citizen/Home/UserProfile";
 import ErrorComponent from "../../components/ErrorComponent";
 import { PrivateRoute } from "@nudmcdgnpm/digit-ui-react-components";
 import EmployeeDashboard from "../../components/EmployeeDashboard";
+import Footer from "../../components/Footer";
 import appContent from "../../config/appContent.json";
 
 const userScreensExempted = ["user/profile", "user/error"];
@@ -85,9 +86,9 @@ const EmployeeApp = ({
     Digit.UserService.setType("employee");
     const { commonConfig = {} } = layout || {};
     const vars = {
-      "--app-btn-primary-gradient": commonConfig?.gradient || "linear-gradient(90deg, #6A4A91 0%, #3E285F 100%)",
-      "--app-layout-primary-background": commonConfig?.commonBackground || "#F3F2FA",
-      "--app-layout-primary-color": commonConfig?.commonColor || "#7F7797",
+      "--app-btn-primary-gradient": commonConfig?.gradient || "linear-gradient(90deg, var(--primary-main) 0%, var(--primary-800) 100%)",
+      "--app-layout-primary-background": commonConfig?.commonBackground || "var(--primary-100)",
+      "--app-layout-primary-color": commonConfig?.commonColor || "var(--primary-main)",
     };
 
     Object.entries(vars).forEach(([k, v]) => {
@@ -163,7 +164,15 @@ const EmployeeApp = ({
                     aria-hidden="true"
                   />
                 )}
-                <div className={`main ${isSidebarCollapsed ? "main--collapsed" : ""} ${DSO ? "m-auto" : ""}`}>
+                <div
+                  className={[
+                    "main",
+                    "employee-main-wrapper",
+                    isSidebarCollapsed ? "main--collapsed employee-main-wrapper--collapsed" : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                >
                   <TopBarSideBar t={t}
                     stateInfo={stateInfo}
                     userDetails={userDetails || Digit.UserService.getUser()}
@@ -209,6 +218,7 @@ const EmployeeApp = ({
                       </Routes>
                     </ErrorBoundary>
                   </div>
+                  {!isEmployeeAuthRoute && <Footer isEmployee={true} />}
                 </div>
               </div>
             </>
