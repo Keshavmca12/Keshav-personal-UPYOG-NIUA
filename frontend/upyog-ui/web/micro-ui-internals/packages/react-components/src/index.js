@@ -3,6 +3,7 @@ import ActionLinks from "./atoms/ActionLinks";
 import AppContainer from "./atoms/AppContainer";
 import ApplyFilterBar from "./atoms/ApplyFilterBar";
 import BackButton from "./atoms/BackButton";
+import SectionAccordion from "./molecules/SectionAccordion";
 import Banner from "./atoms/Banner";
 import Body from "./atoms/Body";
 import BreadCrumb from "./atoms/BreadCrumb";
@@ -240,6 +241,7 @@ import Stepper from "./customComponents/Stepper";
 import Timeline from "./molecules/Timeline";
 
 import DynamicForm from "./molecules/DynamicForm"
+import EmployeeCitizenVerification from "./molecules/EmployeeCitizenVerification"
 export {
   flattenFormConfig,
   findFieldConfig,
@@ -303,6 +305,8 @@ export {
   Menu,
   LinkLabel,
   BackButton,
+  // Shared section panel with collapsible and static modes.
+  SectionAccordion,
   BreakLine,
   Card,
   CardCaption,
@@ -536,5 +540,6 @@ export {
   DynamicObjectRenderer,
   DynamicCheckPage,
   GeoLocationWithDigipin,
-  UserActionCard
+  UserActionCard,
+  EmployeeCitizenVerification
 };
